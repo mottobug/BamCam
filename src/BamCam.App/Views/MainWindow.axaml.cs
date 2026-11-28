@@ -125,6 +125,11 @@ public partial class MainWindow : Window
         Core.Localization.Tr.Changed += OnLanguageChanged;
         Closed += (_, _) => Core.Localization.Tr.Changed -= OnLanguageChanged;
 
+        // The prompt line and the sketch bar lie over the top of the drawing: zooming to fit leaves their height free.
+        OverlayBars.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Avalonia.Visual.BoundsProperty) View.TopInset = OverlayBars.Bounds.Height;
+        };
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnWindowKeyUp, RoutingStrategies.Tunnel);
         Deactivated += (_, _) =>

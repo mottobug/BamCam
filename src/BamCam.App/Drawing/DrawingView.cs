@@ -125,6 +125,12 @@ public sealed partial class DrawingView : Control, IToolHost
 
     // ----------------------------------------------------------------- view commands
 
+    /// <summary>
+    /// Height of what lies over the top of the view (the prompt line and the sketch bar): zooming to fit leaves it free,
+    /// so the drawing does not disappear beneath them.
+    /// </summary>
+    public double TopInset { get; set; }
+
     public void ZoomToFit()
     {
         if (_session == null) return;
@@ -132,8 +138,16 @@ public sealed partial class DrawingView : Control, IToolHost
         foreach (var tp in _session.Toolpaths.Values) box = box.Union(tp.Bounds());
         if (_tool.ExtraBounds is { } extra) box = box.Union(extra);
         if (box.IsEmpty) box = BoundingBox.FromCorners(Settings.GridMin, Settings.GridMax);
-        _view.Fit(box, Bounds.Size);
+        FitBelowInset(box, Bounds.Size);
         InvalidateVisual();
+    }
+
+    /// <summary>Fits the box into the view below <see cref="TopInset"/>.</summary>
+    private void FitBelowInset(BoundingBox box, Size size)
+    {
+        var inset = Math.Clamp(TopInset, 0, Math.Max(0, size.Height - 50));
+        _view.Fit(box, new Size(size.Width, size.Height - inset));
+        _view.Pan = new Point(_view.Pan.X, _view.Pan.Y + inset);
     }
 
     public void ResetView()
@@ -621,7 +635,7 @@ public sealed partial class DrawingView : Control, IToolHost
             }
             else
             {
-                _view.Fit(box, size);
+                FitBelowInset(box, size);
             }
         }
 

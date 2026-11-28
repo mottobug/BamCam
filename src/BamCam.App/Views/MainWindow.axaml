@@ -116,7 +116,7 @@
         <d:DrawingView Grid.Row="1" x:Name="View" />
         <!-- The sketch bar and the prompt of the active tool lie over the top of the drawing, so that the drawing does not
              move when they appear; clicks on the prompt go through to the drawing. -->
-        <StackPanel Grid.Row="1" VerticalAlignment="Top">
+        <StackPanel Grid.Row="1" VerticalAlignment="Top" x:Name="OverlayBars">
           <!-- Sketch mode: drawing, constraint and dimension commands -->
           <Border Background="{StaticResource ChromeBrush}" BorderBrush="{StaticResource ChromeBorderBrush}" BorderThickness="0,0,0,1" Padding="4,2" x:Name="SketchBar" IsVisible="False">
             <WrapPanel x:Name="SketchBarPanel" Orientation="Horizontal" />
