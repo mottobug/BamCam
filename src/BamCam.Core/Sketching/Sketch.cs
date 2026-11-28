@@ -101,6 +101,12 @@ public sealed class SketchConstraint
     /// <summary>A reference dimension shows the measured value and does not drive the geometry.</summary>
     public bool Reference { get; set; }
 
+    /// <summary>
+    /// Name of a dimension (d1, d2, ...), by which the formulas of other dimensions and the variables refer to its
+    /// value (a reference dimension: the measured value).
+    /// </summary>
+    public string? Name { get; set; }
+
     /// <summary>Where the label of a dimension sits, relative to the middle of what it measures.</summary>
     public double LabelX { get; set; }
     public double LabelY { get; set; }
@@ -202,8 +208,38 @@ public sealed class Sketch
     public SketchConstraint AddConstraint(ConstraintKind kind, int[] refs, double[]? data = null, string? expression = null)
     {
         var c = new SketchConstraint { Id = NextId++, Kind = kind, Refs = refs, Data = data ?? [], Expression = expression };
+        if (c.IsDimension) c.Name = NextDimensionName();
         Constraints.Add(c);
         return c;
+    }
+
+    /// <summary>The next free dimension name: d and a number above those used (not the name of a variable).</summary>
+    public string NextDimensionName()
+    {
+        var used = Constraints.Select(c => c.Name).Where(n => n != null).Concat(Variables.Select(v => v.Name))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var k = 1 + Constraints.Select(c => c.Name is { Length: > 1 } n && (n[0] == 'd' || n[0] == 'D') && int.TryParse(n[1..], out var i) ? i : 0)
+            .DefaultIfEmpty(0).Max();
+        while (used.Contains("d" + k)) k++;
+        return "d" + k;
+    }
+
+    /// <summary>
+    /// The values of the variables and of the named dimensions, for formulas: a driving dimension gives the value of
+    /// its formula, a reference dimension the measured one. A variable of the same name comes before a dimension.
+    /// <paramref name="errors"/> lists the variables (not the dimensions) that cannot be evaluated.
+    /// </summary>
+    public Dictionary<string, double> NamedValues(out Dictionary<string, string> errors)
+    {
+        var dimensions = Constraints.Where(c => c.IsDimension && !string.IsNullOrEmpty(c.Name)).Select(c => new SketchVariable
+        {
+            Name = c.Name!,
+            Expression = c.Reference ? Measure(c).ToString("R", System.Globalization.CultureInfo.InvariantCulture) : c.Expression ?? "0",
+        });
+        var values = SketchExpression.EvaluateVariables(Variables.Concat(dimensions), out var all);
+        var variableNames = Variables.Select(v => v.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        errors = all.Where(e => variableNames.Contains(e.Key)).ToDictionary(e => e.Key, e => e.Value, StringComparer.OrdinalIgnoreCase);
+        return values;
     }
 
     /// <summary>
@@ -450,6 +486,9 @@ public sealed class Sketch
         {
             var s = JsonSerializer.Deserialize<Sketch>(text, Json) ?? CreateNew();
             if (s.Point(OriginId) == null) s.Points.Insert(0, new SketchPoint { Id = OriginId, Locked = true });
+            // Sketches from before dimension names: their dimensions get names in the order they were made.
+            foreach (var c in s.Constraints.Where(c => c.IsDimension && string.IsNullOrEmpty(c.Name)).OrderBy(c => c.Id).ToList())
+                c.Name = s.NextDimensionName();
             return s;
         }
         catch (JsonException)

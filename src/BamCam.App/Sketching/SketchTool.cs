@@ -242,7 +242,7 @@ public sealed partial class SketchTool : ViewTool
             return;
         }
         PlaceLabel(copy, c);
-        var value = await _ask(T("Dimension"), T("Value or formula (variables of the sketch can be used):"), c.Expression ?? "");
+        var value = await _ask(F("Dimension {0}", c.Name ?? ""), T("Value or formula (variables of the sketch and other dimensions by name, e.g. d1 / 3):"), c.Expression ?? "");
         if (value == null) return;
         Remember();
         c.Expression = value.Trim();

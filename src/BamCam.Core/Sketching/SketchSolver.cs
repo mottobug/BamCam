@@ -71,7 +71,8 @@ public static class SketchSolver
 
     private static SketchSolveResult Run(Sketch sketch, HashSet<int>? hold, bool analyseOnly = false, SketchSolveResult? previous = null)
     {
-        var variables = SketchExpression.EvaluateVariables(sketch.Variables, out var variableErrors);
+        // Variables and the names of the dimensions (a formula may use another dimension: d1 / 3).
+        var variables = sketch.NamedValues(out var variableErrors);
         var expressionErrors = new Dictionary<int, string>();
 
         // Variables of the solver: x and y of each point that may move, the radius of each circle.

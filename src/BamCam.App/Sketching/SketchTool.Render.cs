@@ -110,6 +110,48 @@ public sealed partial class SketchTool
             dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(40, 255, 176, 32)), new Pen(new SolidColorBrush(SelectedColor), 1, DashStyle.Dash), new Rect(a, b));
         }
         DrawPreview(dc, view);
+
+        DrawSnapMarker(dc);
+    }
+
+    /// <summary>
+    /// While drawing, what a click would join to, in the shapes of the object snap of the drawing: a square on a point
+    /// of the sketch, a triangle on the middle of a line, an hourglass on a line, circle or arc (the point stays on it).
+    /// </summary>
+    private void DrawSnapMarker(DrawingContext dc)
+    {
+        if (Mode == SketchMode.Select) return;
+        var snap = _cursorSnap;
+        if (snap.Point == null && snap.Geo == null) return;
+        var s = ToScreen(snap.Pos);
+        var pen = new Pen(Brushes.Yellow, 1.5);
+        Point P(double dx, double dy) => new(s.X + dx, s.Y + dy);
+        var shape = new StreamGeometry();
+        using (var ctx = shape.Open())
+        {
+            if (snap.Point != null)
+            {
+                ctx.BeginFigure(P(-6, -6), false);
+                ctx.LineTo(P(6, -6));
+                ctx.LineTo(P(6, 6));
+                ctx.LineTo(P(-6, 6));
+            }
+            else if (snap.Mid)
+            {
+                ctx.BeginFigure(P(0, -6), false);
+                ctx.LineTo(P(6, 5));
+                ctx.LineTo(P(-6, 5));
+            }
+            else
+            {
+                ctx.BeginFigure(P(-5, -6), false);
+                ctx.LineTo(P(5, -6));
+                ctx.LineTo(P(-5, 6));
+                ctx.LineTo(P(5, 6));
+            }
+            ctx.EndFigure(true);
+        }
+        dc.DrawGeometry(null, pen, shape);
     }
 
     private static string Symbol(ConstraintKind k) => k switch
@@ -187,9 +229,11 @@ public sealed partial class SketchTool
             ConstraintKind.VerticalDistance => "Y ",
             _ => "",
         };
-        var text = c.Reference ? $"({prefix}{valueText})"
-            : plainNumber || expr.Length == 0 ? prefix + valueText
-            : $"{prefix.TrimEnd()} {expr} = {valueText}".TrimStart();
+        // The name first (d1: ...): other dimensions and the variables refer to the value by it.
+        var name = string.IsNullOrEmpty(c.Name) ? "" : c.Name + ": ";
+        var text = c.Reference ? $"({name}{prefix}{valueText})"
+            : plainNumber || expr.Length == 0 ? name + prefix + valueText
+            : name + $"{prefix.TrimEnd()} {expr} = {valueText}".TrimStart();
 
         Point2 labelAt;
         switch (c.Kind)

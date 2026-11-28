@@ -252,4 +252,66 @@ public class SketchCommandsTests
         var (c2, r2) = s.CircleOf(inside);
         Assert.Equal(Math.Abs(r1 - r2), Point2.Distance(c1, c2), 7);
     }
+
+    [Fact]
+    public void A_dimension_formula_uses_another_dimension_by_its_name()
+    {
+        var s = Sketch.CreateNew();
+        var a = s.AddLine(new(0, 0), new(10, 0));
+        var b = s.AddLine(new(0, 20), new(8, 20));
+        var first = SketchCommands.AddDimension(s, [a.Id], null, out _)!;
+        var second = SketchCommands.AddDimension(s, [b.Id], null, out _)!;
+        Assert.Equal("d1", first.Name);
+        Assert.Equal("d2", second.Name);
+
+        second.Expression = "d1 / 3";
+        var r = SketchCommands.Settle(s, [first.Id, second.Id], out var error);
+        Assert.Null(error);
+        Assert.Empty(r.ExpressionErrors);
+        Assert.Equal(10.0 / 3, s.Measure(second), 7);
+
+        // Changing the first one changes the second one.
+        first.Expression = "12";
+        SketchSolver.Solve(s);
+        Assert.Equal(4, s.Measure(second), 7);
+
+        // A reference dimension gives its measured value; a variable can use dimensions too.
+        var c = s.AddLine(new(0, 40), new(6, 40));
+        var reference = SketchCommands.AddDimension(s, [c.Id], null, out _)!;
+        reference.Reference = true;
+        s.Variables.Add(new SketchVariable { Name = "Half", Expression = $"{reference.Name} / 2" });
+        Assert.Equal(3, s.NamedValues(out _)["Half"], 7);
+    }
+
+    [Fact]
+    public void Dimensions_that_refer_to_each_other_are_an_error()
+    {
+        var s = Sketch.CreateNew();
+        var a = s.AddLine(new(0, 0), new(10, 0));
+        var b = s.AddLine(new(0, 20), new(8, 20));
+        var first = SketchCommands.AddDimension(s, [a.Id], null, out _)!;
+        var second = SketchCommands.AddDimension(s, [b.Id], null, out _)!;
+        first.Expression = "d2 * 2";
+        second.Expression = "d1 / 3";
+        var r = SketchSolver.Solve(s);
+        Assert.Contains(first.Id, r.ExpressionErrors.Keys);
+        Assert.Contains(second.Id, r.ExpressionErrors.Keys);
+    }
+
+    [Fact]
+    public void Dimensions_of_older_sketches_get_names_in_the_order_they_were_made()
+    {
+        var s = Sketch.CreateNew();
+        var a = s.AddLine(new(0, 0), new(10, 0));
+        var b = s.AddLine(new(0, 20), new(8, 20));
+        SketchCommands.AddDimension(s, [b.Id], null, out _);
+        SketchCommands.AddDimension(s, [a.Id], null, out _);
+        // Saved before dimensions had names.
+        foreach (var c in s.Constraints) c.Name = null;
+        var loaded = Sketch.Deserialize(s.Serialize());
+        Assert.Equal(["d1", "d2"], loaded.Constraints.Where(c => c.IsDimension).OrderBy(c => c.Id).Select(c => c.Name));
+        // A new one takes the next number; a variable called d3 is skipped.
+        loaded.Variables.Add(new SketchVariable { Name = "d3", Expression = "1" });
+        Assert.Equal("d4", loaded.NextDimensionName());
+    }
 }

@@ -254,7 +254,7 @@ public static class SketchCommands
         double value;
         try
         {
-            var variables = SketchExpression.EvaluateVariables(s.Variables, out _);
+            var variables = s.NamedValues(out _);
             value = SketchExpression.Evaluate(size, n => variables.TryGetValue(n, out var v) ? v : null);
         }
         catch (FormatException ex)

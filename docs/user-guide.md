@@ -238,6 +238,9 @@ cross together with a point or line. The value may be
   `+ - * / ^`, parentheses, `sqrt`, `abs`, `min`, `max`, `round`, `sin`, `cos`, `tan` and their inverses in degrees,
   `pi`). Double-click a dimension to change it; an empty value makes it a reference dimension, shown in parentheses,
   which only measures. A dimension that would over-constrain the sketch becomes a reference dimension by itself.
+  Every dimension has a **name** shown in front of its label (`d1`, `d2`, ...): a formula can use it, so `d1 / 3`
+  keeps one line a third of the length of the line dimensioned `d1`, also when `d1` changes (a reference dimension
+  gives its measured value). Variables can use dimension names too.
 - **Colours:** green = fully determined, blue = can still move, red = constraints that contradict or repeat each other;
   the bar and the property *Constraint Status* say how many degrees of freedom are left.
 - **Finish** (Enter, or Esc with nothing selected) keeps the sketch as one undo step; **Cancel** drops the changes of this

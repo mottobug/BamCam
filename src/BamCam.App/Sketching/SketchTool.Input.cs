@@ -14,8 +14,14 @@ public sealed partial class SketchTool
         public int? Id => Constraint ?? Point ?? Geo;
     }
 
-    /// <summary>Where a click lands while drawing: the position and the sketch point or geometry it snapped to.</summary>
-    private readonly record struct Snapped(Point2 Pos, int? Point, int? Geo);
+    /// <summary>
+    /// Where a click lands while drawing: the position and the sketch point or geometry it snapped to; with
+    /// <paramref name="Mid"/> the middle of the line <paramref name="Geo"/>.
+    /// </summary>
+    private readonly record struct Snapped(Point2 Pos, int? Point, int? Geo, bool Mid = false);
+
+    /// <summary>What the cursor snaps to while drawing (shown with a marker).</summary>
+    private Snapped _cursorSnap;
 
     private enum DragKind { None, Points, Radius, Label, Box }
 
@@ -80,11 +86,15 @@ public sealed partial class SketchTool
 
     private static double Distance(Point a, Point b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
 
-    /// <summary>A click while drawing: onto a sketch point if one is near, else onto geometry, else the (grid) point.</summary>
+    /// <summary>
+    /// A click while drawing: onto a sketch point if one is near, else onto the middle of a line, else onto geometry,
+    /// else the (grid) point.
+    /// </summary>
     private Snapped SnapAt(Point screen, Point2 world)
     {
         var hit = HitAt(screen);
         if (hit.Point is { } p) return new Snapped(_s.P(p), p, null);
+        if (hit.Constraint == null && MidpointAt(screen) is { } mid) return mid;
         if (hit.Geo is { } g && _s.Geo(g) is { } geo)
         {
             // On the geometry: the nearest point of it, so the constraint holds at once.
@@ -92,6 +102,22 @@ public sealed partial class SketchTool
             return new Snapped(Project(geo, local), null, g);
         }
         return new Snapped(ToLocal(world), null, null);
+    }
+
+    /// <summary>The middle of the sketch line nearest to the cursor, within 7 pixels.</summary>
+    private Snapped? MidpointAt(Point screen)
+    {
+        Snapped? best = null;
+        var bestDistance = 7.0;
+        foreach (var g in _s.Geometry.Where(g => g.Kind == SketchGeometryKind.Line))
+        {
+            var m = (_s.P(g.Points[0]) + _s.P(g.Points[1])) / 2;
+            var d = Distance(ToScreen(m), screen);
+            if (d >= bestDistance) continue;
+            bestDistance = d;
+            best = new Snapped(m, null, g.Id, Mid: true);
+        }
+        return best;
     }
 
     private Point2 Project(SketchGeometry g, Point2 p)
@@ -121,6 +147,7 @@ public sealed partial class SketchTool
     private void Attach(List<int> added, int newPoint, Snapped at)
     {
         if (at.Point is { } p) added.Add(_s.AddConstraint(ConstraintKind.Coincident, [newPoint, p]).Id);
+        else if (at.Geo is { } line && at.Mid) added.Add(_s.AddConstraint(ConstraintKind.Midpoint, [newPoint, line]).Id);
         else if (at.Geo is { } g) added.Add(_s.AddConstraint(ConstraintKind.PointOnObject, [newPoint, g]).Id);
     }
 
@@ -155,8 +182,8 @@ public sealed partial class SketchTool
     {
         ConstraintKind? hv = null;
         var end = straighten ? Straighten(a.Pos, b.Pos, out hv) : b.Pos;
-        // On an existing point the end stays there; the solver makes it exact.
-        if (b.Point != null) end = b.Pos;
+        // On an existing point or the middle of a line the end stays there; the solver makes it exact.
+        if (b.Point != null || b.Mid) end = b.Pos;
         var line = _s.AddLine(a.Pos, end, ConstructionMode);
         Attach(added, line.Points[0], a);
         Attach(added, line.Points[1], b with { Pos = end });
@@ -342,7 +369,8 @@ public sealed partial class SketchTool
     public override void PointerMoved(Point screen, Point2 world, KeyModifiers mods)
     {
         _cursorScreen = screen;
-        _cursor = Mode == SketchMode.Select ? ToLocal(Host.View.ToWorld(screen)) : SnapAt(screen, world).Pos;
+        _cursorSnap = Mode == SketchMode.Select ? default : SnapAt(screen, world);
+        _cursor = Mode == SketchMode.Select ? ToLocal(Host.View.ToWorld(screen)) : _cursorSnap.Pos;
         if (Mode == SketchMode.Select && _drag == DragKind.None) _hover = HitAt(screen);
         if (Mode == SketchMode.Select && _drag != DragKind.None)
         {
@@ -433,7 +461,7 @@ public sealed partial class SketchTool
     {
         if (_s.Constraint(id) is not { } dim) return;
         var current = dim.Reference ? SketchCommands.Format(_s.Measure(dim)) : dim.Expression ?? "";
-        var value = await _ask(T("Dimension"), T("Value or formula (variables of the sketch can be used); empty = reference dimension:"), current);
+        var value = await _ask(F("Dimension {0}", dim.Name ?? ""), T("Value or formula (variables of the sketch and other dimensions by name, e.g. d1 / 3); empty = reference dimension:"), current);
         if (value == null || _s.Constraint(id) is not { } c) return;
         Remember();
         if (value.Trim().Length == 0)
