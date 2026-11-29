@@ -71,6 +71,10 @@ public partial class MainWindow
         _screenshotMode = true;
         _demoOut = Path.GetFullPath(outDir);
         WindowState = WindowState.Normal;
+        // Off the screen: the window records itself and does not answer the mouse meanwhile, which looked like a
+        // BamCam that hangs. (The recording does not need it on the screen.)
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Position = new PixelPoint(-20000, -20000);
         Opened += async (_, _) =>
         {
             try
@@ -144,7 +148,7 @@ public partial class MainWindow
                     _demoTitle = Pick(arg, language);
                     break;
                 case "open":
-                    OpenPath(Path.Combine(baseDir, arg));
+                    OpenPath(Path.GetFullPath(Path.Combine(baseDir, arg)));
                     await Task.Delay(800);
                     Snap(0.5 * _demoPace);
                     break;
@@ -179,6 +183,58 @@ public partial class MainWindow
                 }
                 case "gcode":
                     await DemoGCode();
+                    break;
+                case "highlight":
+                    _demo.Highlight = DemoArea(arg);
+                    Snap(0.3);
+                    break;
+                case "wheel":
+                {
+                    // wheel x,y steps: the mouse wheel at a drawing coordinate (+ zooms in, - out).
+                    var parts = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    var at = Coordinate(parts[0]);
+                    var steps = int.Parse(parts[1], CultureInfo.InvariantCulture);
+                    MovePointer(View, View.ToViewPoint(at), worldTarget: at);
+                    for (var i = 0; i < Math.Abs(steps); i++)
+                    {
+                        View.ZoomAtViewPoint(View.ToViewPoint(at), steps > 0 ? 1.2 : 1 / 1.2);
+                        Snap(0.12 * _demoPace);
+                    }
+                    Snap(0.3 * _demoPace);
+                    break;
+                }
+                case "rotate":
+                {
+                    // rotate dx,dy: Alt + left drag over (dx, dy) pixels from the middle of the drawing.
+                    var d = arg.Split(',').Select(s => double.Parse(s.Trim(), CultureInfo.InvariantCulture)).ToArray();
+                    var start = new Point(View.Bounds.Width / 2, View.Bounds.Height / 2);
+                    MovePointer(View, start);
+                    _demo.Key = "Alt";
+                    Snap(0.3 * _demoPace);
+                    var frames = (int)(1.2 * _demoPace * _demoFps);
+                    var from = _demo.Pointer!.Value;
+                    for (var i = 1; i <= frames; i++)
+                    {
+                        View.RotateByDrag(d[0] / frames, d[1] / frames);
+                        _demo.Pointer = from + new Vector(d[0] * i / frames, d[1] * i / frames);
+                        Snap(1.0 / _demoFps);
+                    }
+                    _demo.Key = null;
+                    Snap(0.3 * _demoPace);
+                    break;
+                }
+                case "axis":
+                {
+                    // axis XY|XZ|YZ|ISO: a click on the axis indicator.
+                    MovePointer(View, View.AxisIndicatorPoint(arg));
+                    _demo.ClickPhase = 0;
+                    Snap(1.0 / _demoFps);
+                    View.SetStandardView(arg.ToUpperInvariant());
+                    Ring();
+                    break;
+                }
+                case "tree":
+                    await DemoTree(arg);
                     break;
                 case "close":
                     // The windows BamCam opened (the simulation) and the G-code shown: closed again.
@@ -355,6 +411,38 @@ public partial class MainWindow
         Snap(0.5 * _demoPace);
     }
 
+    /// <summary>A part of the window for <c>highlight</c>, in window coordinates; "none" (or unknown) = nothing.</summary>
+    private Rect? DemoArea(string name)
+    {
+        Rect? Of(Control c) => c.TranslatePoint(new Point(0, 0), this) is { } p ? new Rect(p, c.Bounds.Size) : null;
+        Rect? Union(Rect? a, Rect? b) => a is { } x && b is { } y ? x.Union(y) : a ?? b;
+        return name.ToLowerInvariant() switch
+        {
+            "menu" => Union(Of(MainMenu), Of(ToolbarPanel)),
+            "toolbar" => Of(ToolbarPanel),
+            "tree" => Of(LeftTabs),
+            "properties" => Of(Properties),
+            "drawing" => Of(View),
+            "messages" => Union(Of(MessagesHeader), Of(Messages)),
+            "status" => StatusText.Parent is Control bar ? Of(bar) : Of(StatusText),
+            _ => null,
+        };
+    }
+
+    /// <summary>Clicks the entry of the drawing tree with this text (a layer, object, part or operation).</summary>
+    private async Task DemoTree(string text)
+    {
+        var label = DrawingTree.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.IsEffectivelyVisible && t.Text == text)
+                    ?? throw new FormatException($"No '{text}' in the drawing tree.");
+        var item = label.FindAncestorOfType<TreeViewItem>() ?? throw new FormatException($"'{text}' is no tree entry.");
+        MovePointer(label, new Point(Math.Min(label.Bounds.Width / 2, 40), label.Bounds.Height / 2));
+        _demo!.ClickPhase = 0;
+        Snap(1.0 / _demoFps);
+        DrawingTree.SelectedItem = item;
+        await Task.Delay(150);
+        Ring();
+    }
+
     /// <summary>
     /// Produces the G-code with the toolbar button, into the recording's folder (no file dialog), and shows the start of
     /// the file.
@@ -464,7 +552,8 @@ public partial class MainWindow
         var clips = _demoSpeech.Select(s => (s.Start, Wav: ReadWav(s.Wav))).Where(c => c.Wav != null).ToList();
         if (clips.Count == 0) return null;
         var rate = clips[0].Wav!.Value.Rate;
-        var track = new short[(int)Math.Ceiling(_demoTime * rate) + rate];
+        // Exactly as long as the video: ffmpeg needs no -shortest (which hung with some lengths).
+        var track = new short[(int)Math.Ceiling(_demoTime * rate)];
         foreach (var (startTime, wav) in clips)
         {
             var at = (int)(startTime * rate);
@@ -573,7 +662,7 @@ public partial class MainWindow
         List<string> args = ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "frames.txt"];
         if (narration != null) args.AddRange(["-i", narration]);
         args.AddRange(["-vf", $"fps={_demoFps},scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20"]);
-        if (narration != null) args.AddRange(["-c:a", "aac", "-b:a", "96k", "-shortest"]);
+        if (narration != null) args.AddRange(["-c:a", "aac", "-b:a", "96k"]);
         args.Add(video);
         try
         {
@@ -581,7 +670,12 @@ public partial class MainWindow
             {
                 WorkingDirectory = _demoOut, UseShellExecute = false,
             });
-            ffmpeg?.WaitForExit();
+            // Never wait forever: a hanging ffmpeg is stopped (and the window does not hang with it).
+            if (ffmpeg != null && !ffmpeg.WaitForExit(TimeSpan.FromMinutes(10)))
+            {
+                ffmpeg.Kill();
+                ffmpeg.WaitForExit();
+            }
             Log(ffmpeg is { ExitCode: 0 } ? $"Video: {video}" : "ffmpeg failed.");
         }
         catch (System.ComponentModel.Win32Exception)
