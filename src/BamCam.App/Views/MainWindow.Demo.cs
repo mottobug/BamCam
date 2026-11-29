@@ -18,7 +18,10 @@ namespace BamCam.App.Views;
 /// it picture by picture (the window renders itself, with the mouse pointer, clicks, keys, captions and value prompts
 /// shown over it), then makes a video with ffmpeg when it is installed. The script is a text file, one step per line:
 /// <list type="bullet">
-/// <item><c>size 1280 720</c>, <c>fps 25</c>: the size of the video and the pictures per second</item>
+/// <item><c>title de: Titel | en: Title</c>: the title (for the list of tutorials on the website)</item>
+/// <item><c>size 1280 720</c>, <c>fps 25</c>: the size of the video and the pictures per second; <c>pace 1.4</c>: slower than
+/// the plain timings</item>
+/// <item><c>voice de: de_DE-thorsten-medium | en: ...</c>: the Piper voice (else the first one of the language)</item>
 /// <item><c>open file.cb</c>: opens a drawing (relative to the script)</item>
 /// <item><c>caption de: Text | en: Text</c>: the caption from now on (<c>caption</c> alone removes it)</item>
 /// <item><c>wait 1.5</c>: seconds as it is</item>
@@ -58,6 +61,10 @@ public partial class MainWindow
 
     private string? _demoVoice;
 
+    /// <summary>The title of the tutorial (for the list on the website).</summary>
+    private string _demoTitle = "";
+    private string _demoLanguage = "en";
+
     /// <summary>Plays a tutorial script, records it and closes the window.</summary>
     public void RunDemoAndExit(string script, string language, string outDir)
     {
@@ -89,6 +96,8 @@ public partial class MainWindow
         var lines = File.ReadAllLines(script);
         var baseDir = Path.GetDirectoryName(script)!;
         Tr.SetLanguage(language);
+        _demoLanguage = language;
+        _demoTitle = Path.GetFileNameWithoutExtension(script);
         Directory.CreateDirectory(_demoOut);
         foreach (var old in Directory.GetFiles(_demoOut, "f*.png")) File.Delete(old);
         if (Directory.Exists(Path.Combine(_demoOut, "speech"))) Directory.Delete(Path.Combine(_demoOut, "speech"), recursive: true);
@@ -130,6 +139,9 @@ public partial class MainWindow
                     break;
                 case "voice":
                     _demoVoice = Pick(arg, language);
+                    break;
+                case "title":
+                    _demoTitle = Pick(arg, language);
                     break;
                 case "open":
                     OpenPath(Path.Combine(baseDir, arg));
@@ -433,6 +445,14 @@ public partial class MainWindow
             srt.Append(CultureInfo.InvariantCulture, $"{i + 1}\n{Time(from)} --> {Time(to)}\n{text}\n\n");
         }
         File.WriteAllText(Path.Combine(_demoOut, "captions.srt"), srt.ToString());
+        // The same for web pages (WebVTT: a header and a point before the milliseconds).
+        var vtt = "WEBVTT\n\n" + System.Text.RegularExpressions.Regex.Replace(srt.ToString(), @"(\d\d:\d\d:\d\d),(\d\d\d)", "$1.$2");
+        File.WriteAllText(Path.Combine(_demoOut, "captions.vtt"), vtt);
+        // Title, language and length, for the list of tutorials on the website.
+        File.WriteAllText(Path.Combine(_demoOut, "info.json"), System.Text.Json.JsonSerializer.Serialize(new
+        {
+            title = _demoTitle, language = _demoLanguage, seconds = Math.Round(_demoTime, 1),
+        }));
 
         var name = Path.GetFileName(_demoOut.TrimEnd(Path.DirectorySeparatorChar)) + ".mp4";
         var video = Path.Combine(Path.GetDirectoryName(_demoOut)!, name);

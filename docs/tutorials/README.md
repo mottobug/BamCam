@@ -1,0 +1,40 @@
+# Video tutorials
+
+The video tutorials on the [website](https://mottobug.github.io/BamCam/#tutorials) are made from the scripts in this
+folder: BamCam plays a script in its window and records itself (the mouse pointer, clicks, keys pressed, value prompts
+and captions are drawn over the window), the captions are spoken with [Piper](https://github.com/rhasspy/piper) and
+ffmpeg makes the video. The website build (`.github/workflows/pages.yml`) records every script in English and German
+on each change of the scripts and after each release, so the videos always show the current program; they are not
+kept in the repository.
+
+## A script
+
+One step per line; `#` starts a comment. Coordinates are drawing coordinates in mm.
+
+| Step | Does |
+|---|---|
+| `title de: Titel \| en: Title` | The title in the list of tutorials |
+| `size 1280 720`, `fps 25` | Size of the video, pictures per second |
+| `pace 1.4` | Slower than the plain timings (waits, pointer moves, typing) |
+| `voice de: de_DE-thorsten-medium \| en: en_US-lessac-medium` | The Piper voice (else the first one of the language) |
+| `open file.cb` | Opens a drawing (relative to the script) |
+| `caption de: Text \| en: Text` | Shows and speaks a caption; the steps after it start when it has been spoken |
+| `wait 1.5` | Seconds as it is |
+| `sketch` | Starts a new sketch |
+| `button Rectangle` | Moves to the button whose tooltip starts with this text (translated into the language of the video) and clicks it; in the sketch mode the sketch bar first |
+| `move x,y`, `click x,y` | Moves the pointer to (and clicks) a drawing coordinate; the tool sees the pointer move (rubber bands, dimension previews) |
+| `key H` | Presses a key (`H`, `Escape`, `Enter`, ...) |
+| `answer 12` | Answers the next value prompt, typed visibly; put it **before** the click that opens the prompt |
+| `zoom` | Zoom to fit |
+
+## Recording one yourself
+
+```
+BamCam --demo docs/tutorials/sketch-constraints.demo --demo-lang de [--demo-out <folder>]
+```
+
+writes the pictures, `frames.txt`, the captions (`captions.srt`, `captions.vtt`) and `info.json` into the folder
+(default: next to the script, `<name>-<lang>`), and `<folder>.mp4` when ffmpeg is installed. Piper is looked for in
+`BAMCAM_PIPER`, else in `%LOCALAPPDATA%/BamCamTutorials/piper` (`piper/piper(.exe)` and `voices/*.onnx`); without
+it the video has no sound. Use a settings file of its own (`BAMCAM_SETTINGS=...`) so that your own settings stay as
+they are.

@@ -3,6 +3,7 @@
 # Steps: see src/BamCam.App/Views/MainWindow.Demo.cs; "answer" comes before the click that opens the prompt. Coordinates are drawing coordinates in mm; they follow the
 # geometry as the dimensions change it (the rectangle stays at the origin).
 
+title de: Skizze mit Bedingungen und Maßen | en: Sketch with constraints and dimensions
 size 1280 720
 fps 25
 # Slower than the plain timings (waits, pointer moves); the captions are spoken with Piper when it is installed.

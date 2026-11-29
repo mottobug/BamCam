@@ -1,10 +1,17 @@
 name: pages
 
-# Publishes the project website (site/ plus the screenshots and the icon) to GitHub Pages.
+# Publishes the project website (site/ plus the screenshots and the icon) to GitHub Pages, with the video tutorials:
+# BamCam plays each script of docs/tutorials in German and English on a virtual screen and records it (demo mode,
+# src/BamCam.App/Views/MainWindow.Demo.cs), spoken with Piper, encoded with ffmpeg. The videos are made here and are
+# not kept in the repository, so they always show the current program.
 on:
   push:
     branches: [main]
-    paths: ["site/**", "docs/screenshots/**", "src/BamCam.App/Assets/bamcam.png", ".github/workflows/pages.yml"]
+    paths: ["site/**", "docs/screenshots/**", "docs/tutorials/**", "src/BamCam.App/Assets/bamcam.png", ".github/workflows/pages.yml"]
+  # After a release has been built: the videos show the released program.
+  workflow_run:
+    workflows: [build]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -20,6 +27,8 @@ concurrency:
 
 jobs:
   deploy:
+    # A finished build of a release tag (v...), not every build of main or a pull request.
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -32,6 +41,65 @@ jobs:
           cp -r site/. _site/
           cp docs/screenshots/*.png _site/screenshots/
           cp src/BamCam.App/Assets/bamcam.png _site/
+
+      # ---- video tutorials -------------------------------------------------------------------------------------
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+      # Piper (offline speech synthesis, MIT) and its voices at fixed versions and checksums, as the AppImage tools
+      # of the build: a changed file stops here. For other versions, update the URLs and the checksums together.
+      - name: Tutorial tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libice6 libsm6 libfontconfig1 ffmpeg
+          mkdir -p "$RUNNER_TEMP/piper/voices"
+          cd "$RUNNER_TEMP/piper"
+          curl -fsSL -o piper.tar.gz https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz
+          for v in de/de_DE/thorsten/medium/de_DE-thorsten-medium en/en_US/lessac/medium/en_US-lessac-medium; do
+            for ext in .onnx .onnx.json; do
+              curl -fsSL -o "voices/$(basename "$v")$ext" "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/$v$ext"
+            done
+          done
+          sha256sum --check --strict <<'EOF'
+          a50cb45f355b7af1f6d758c1b360717877ba0a398cc8cbe6d2a7a3a26e225992  piper.tar.gz
+          7e64762d8e5118bb578f2eea6207e1a35a8e0c30595010b666f983fc87bb7819  voices/de_DE-thorsten-medium.onnx
+          974adee790533adb273a1ac88f49027d2a1b8f0f2cf4905954a4791e79264e85  voices/de_DE-thorsten-medium.onnx.json
+          5efe09e69902187827af646e1a6e9d269dee769f9877d17b16b1b46eeaaf019f  voices/en_US-lessac-medium.onnx
+          efe19c417bed055f2d69908248c6ba650fa135bc868b0e6abb3da181dab690a0  voices/en_US-lessac-medium.onnx.json
+          EOF
+          tar -xzf piper.tar.gz
+      # A failed recording leaves the website without (new) videos but does not stop it.
+      - name: Record tutorials
+        continue-on-error: true
+        run: |
+          dotnet build src/BamCam.App -c Release -o "$RUNNER_TEMP/bamcam" -nologo -v q
+          mkdir -p _site/tutorials "$RUNNER_TEMP/tutorials"
+          export BAMCAM_PIPER="$RUNNER_TEMP/piper" BAMCAM_SETTINGS="$RUNNER_TEMP/settings.json"
+          for script in docs/tutorials/*.demo; do
+            name=$(basename "$script" .demo)
+            for lang in en de; do
+              out="$RUNNER_TEMP/tutorials/$name-$lang"
+              timeout 15m xvfb-run -a -s "-screen 0 1920x1080x24" dotnet "$RUNNER_TEMP/bamcam/BamCam.dll" \
+                --demo "$script" --demo-lang "$lang" --demo-out "$out" || echo "::warning::recording $name ($lang) failed"
+              if [ -f "$out.mp4" ]; then
+                cp "$out.mp4" "_site/tutorials/$name-$lang.mp4"
+                cp "$out/captions.vtt" "_site/tutorials/$name-$lang.vtt"
+                cp "$out/info.json" "_site/tutorials/$name-$lang.json"
+              else
+                tail -n 20 "$out/demo.log" 2>/dev/null || true
+              fi
+            done
+          done
+          # The list of tutorials for the website: [{ name, language, title, seconds }, ...].
+          shopt -s nullglob
+          files=(_site/tutorials/*.json)
+          if [ ${#files[@]} -gt 0 ]; then
+            for f in "${files[@]}"; do
+              n=$(basename "$f" .json); jq --arg name "${n%-*}" '. + {name: $name}' "$f"
+            done | jq -s 'sort_by(.name)' > _site/tutorials/index.json
+            ls -la _site/tutorials
+          fi
+
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

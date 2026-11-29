@@ -88,7 +88,16 @@ section p.sub { color: var(--muted); margin: 0 0 28px; }
 code { background: var(--code); padding: 1px 6px; border-radius: 4px; font-size: 14px; }
 footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: 14px; }
 footer p { margin: 6px 0; }
+.lang { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 20px; }
+.lang button { font: inherit; font-size: 14px; padding: 6px 14px; border: 0; background: var(--surface); color: var(--muted); cursor: pointer; }
+.lang button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+.videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 18px; }
+.videos figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.videos video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
+.videos figcaption { padding: 10px 14px; font-size: 15px; }
+.videos figcaption span { color: var(--muted); font-size: 14px; margin-left: 6px; }
 @media (max-width: 600px) {
+  .videos { grid-template-columns: 1fr; }
   header.top nav a:not(.gh) { display: none; }
   .hero { padding-top: 36px; }
 }
@@ -102,6 +111,7 @@ footer p { margin: 6px 0; }
     <nav>
       <a href="#features">Features</a>
       <a href="#screenshots">Screenshots</a>
+      <a href="#tutorials" id="tutorials-link" hidden>Tutorials</a>
       <a href="#start">Get started</a>
       <a class="gh" href="https://github.com/mottobug/BamCam">GitHub</a>
     </nav>
@@ -180,6 +190,58 @@ footer p { margin: 6px 0; }
     </div>
   </div>
 </section>
+
+<!-- Video tutorials: made by the website build from docs/tutorials (tutorials/index.json); hidden without them. -->
+<section id="tutorials" hidden>
+  <div class="wrap">
+    <h2>Video tutorials</h2>
+    <p class="sub">Recorded by BamCam itself from the current version, spoken and with subtitles.</p>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">English</button>
+      <button type="button" data-lang="de" aria-pressed="false">Deutsch</button>
+    </div>
+    <div class="videos" id="videos"></div>
+  </div>
+</section>
+<script>
+(async () => {
+  let list;
+  try {
+    const response = await fetch("tutorials/index.json", { cache: "no-cache" });
+    if (!response.ok) return;
+    list = await response.json();
+  } catch { return; }
+  if (!Array.isArray(list) || list.length === 0) return;
+  const section = document.getElementById("tutorials");
+  const box = document.getElementById("videos");
+  const buttons = section.querySelectorAll(".lang button");
+  const minutes = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+  function show(lang) {
+    buttons.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+    box.replaceChildren(...list.filter(t => t.language === lang).map(t => {
+      const figure = document.createElement("figure");
+      const video = document.createElement("video");
+      video.controls = true; video.preload = "metadata";
+      video.src = `tutorials/${t.name}-${lang}.mp4`;
+      const track = document.createElement("track");
+      track.kind = "subtitles"; track.srclang = lang; track.label = lang === "de" ? "Deutsch" : "English";
+      track.src = `tutorials/${t.name}-${lang}.vtt`;
+      video.append(track);
+      const caption = document.createElement("figcaption");
+      caption.textContent = t.title;
+      const length = document.createElement("span");
+      length.textContent = minutes(t.seconds);
+      caption.append(length);
+      figure.append(video, caption);
+      return figure;
+    }));
+  }
+  buttons.forEach(b => b.addEventListener("click", () => show(b.dataset.lang)));
+  show(navigator.language.toLowerCase().startsWith("de") && list.some(t => t.language === "de") ? "de" : "en");
+  section.hidden = false;
+  document.getElementById("tutorials-link").hidden = false;
+})();
+</script>
 
 <section id="start">
   <div class="wrap">
