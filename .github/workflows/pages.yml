@@ -21,14 +21,15 @@ permissions:
   # deploy-pages looks up the uploaded site among the artifacts of the run.
   actions: read
 
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
 jobs:
   deploy:
     # A finished build of a release tag (v...), not every build of main or a pull request.
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    # On the job, not the workflow: a run skipped by the condition above must not cancel a running one (it did, as
+    # every build of main starts this workflow too). Queued, not cancelled: a recording takes a few minutes.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment:
       name: github-pages
