@@ -70,7 +70,20 @@ public sealed partial class SketchTool : ViewTool
 
     public SketchSolveResult Result => _result;
 
-    public override BoundingBox? ExtraBounds => _entity.Bounds();
+    /// <summary>The sketch and the labels of its dimensions, so that zooming to fit shows them all.</summary>
+    public override BoundingBox? ExtraBounds
+    {
+        get
+        {
+            var b = _entity.Bounds();
+            foreach (var c in _s.Constraints.Where(c => c.IsDimension))
+            {
+                var at = LabelAnchor(_s, c) + new Point2(c.LabelX, c.LabelY);
+                b = b.Include(_m.Transform(at.ToPoint3()));
+            }
+            return b;
+        }
+    }
 
     // ------------------------------------------------------------------ coordinates
 
