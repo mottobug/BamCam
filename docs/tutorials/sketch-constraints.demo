@@ -1,0 +1,92 @@
+# BamCam tutorial: a sketch with constraints and dimensions.
+# Recorded with:  BamCam --demo docs/tutorials/sketch-constraints.demo --demo-lang de|en
+# Steps: see src/BamCam.App/Views/MainWindow.Demo.cs; "answer" comes before the click that opens the prompt. Coordinates are drawing coordinates in mm; they follow the
+# geometry as the dimensions change it (the rectangle stays at the origin).
+
+size 1280 720
+fps 25
+# Slower than the plain timings (waits, pointer moves); the captions are spoken with Piper when it is installed.
+pace 1.4
+
+caption de: Eine Skizze: Geometrie, die von Bedingungen und Maßen gehalten wird | en: A sketch: geometry held by constraints and dimensions
+wait 1.5
+button Sketch
+wait 0.5
+
+caption de: Rechteck: zwei Ecken anklicken – die erste auf dem Ursprung | en: Rectangle: click two corners – the first on the origin
+button Rectangle
+click 0,0
+click 60,40
+wait 1
+
+caption de: Maß-Werkzeug: Linie anklicken, darunter platzieren = Maß in X | en: Dimension tool: click a line, place it below = along X
+button Dimension
+click 30,0
+answer 80
+click 30,-9
+wait 0.8
+
+caption de: Links daneben platziert = Maß in Y | en: Placed left of it = along Y
+click 0,20
+answer 50
+click -10,20
+wait 0.5
+zoom
+wait 1
+
+caption de: Zwei Kreise: Mittelpunkt, dann ein Punkt auf dem Kreis | en: Two circles: centre, then a point on the circle
+button Circle
+click 20,25
+click 27,25
+click 60,25
+click 64,25
+wait 0.8
+
+caption de: Im Kreis platziert = Radius | en: Placed in the circle = radius
+button Dimension
+click 27,25
+answer 6
+click 21,27
+wait 1
+
+caption de: Bedingung zuerst, dann die Elemente: „Gleich“, dann beide Kreise | en: Constraint first, then the elements: "Equal", then both circles
+button Equal
+click 26,25
+click 64,25
+wait 1.2
+
+caption de: „Horizontal“, dann die beiden Mittelpunkte | en: "Horizontal", then both centres
+button Horizontal
+click 20,25
+click 60,25
+wait 1
+
+caption de: Abstand Mittelpunkt – linke Kante | en: Distance centre – left edge
+button Dimension
+click 20,25
+click 0,25
+answer 20
+click 10,33
+wait 1
+
+caption de: Ein Maß kann ein anderes über seinen Namen nutzen: d1 / 4 | en: A dimension can use another by its name: d1 / 4
+click 20,25
+click 30,50
+answer d1 / 4
+click 24,58
+wait 1.2
+
+caption de: Abstand der Mittelpunkte, darüber platziert = in X | en: Distance of the centres, placed above = along X
+click 20,30
+click 60,30
+answer 40
+click 40,42
+wait 1.2
+
+zoom
+wait 0.6
+caption de: Grün: voll bestimmt. Enter beendet die Skizze. | en: Green: fully determined. Enter finishes the sketch.
+key Escape
+wait 1.5
+key Enter
+wait 1.5

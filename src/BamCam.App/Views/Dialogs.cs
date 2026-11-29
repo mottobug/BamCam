@@ -38,9 +38,14 @@ public static class Dialogs
     /// <summary>Diagnostics: answers for the next text prompts (instead of showing them).</summary>
     public static Queue<string>? DiagnosticTexts { get; set; }
 
+    /// <summary>A recorded tutorial: answers text prompts (title, question, default value) instead of showing them.</summary>
+    public static Func<string, string, string?, Task<string?>>? DemoPrompt { get; set; }
+
     /// <summary>Asks for a text value; remembers the last value per prompt unless <paramref name="remember"/> is false.</summary>
     public static async Task<string?> Prompt(Window owner, string title, string label, string? defaultValue = null, bool remember = true)
     {
+        // A recorded tutorial answers it and shows it being typed (MainWindow.Demo.cs).
+        if (DemoPrompt is { } demo) return await demo(title, label, defaultValue);
         if (DiagnosticTexts is { Count: > 0 } texts)
         {
             var answer = texts.Dequeue();

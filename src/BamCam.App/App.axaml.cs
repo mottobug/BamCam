@@ -37,7 +37,7 @@ public partial class App : Application
             // Diagnostic options with a value: --inspect <part/MOP name>, --filter <index>[,<z level>],
             // --drag-tab <fromX,fromY,toX,toY> (drawing coordinates).
             var options = new Dictionary<string, string>();
-            foreach (var name in new[] { "--inspect", "--filter", "--drag-tab", "--config", "--click", "--context", "--pick", "--window", "--tool", "--move", "--align-menu", "--plugin-menu", "--image", "--run-script", "--render-benchmark", "--cancel-after", "--transform", "--view", "--set", "--answers", "--sim-view", "--texts", "--rendering" })
+            foreach (var name in new[] { "--inspect", "--filter", "--drag-tab", "--config", "--click", "--context", "--pick", "--window", "--tool", "--move", "--align-menu", "--plugin-menu", "--image", "--run-script", "--render-benchmark", "--cancel-after", "--transform", "--view", "--set", "--answers", "--sim-view", "--texts", "--rendering", "--demo", "--demo-lang", "--demo-out" })
             {
                 var i = Array.IndexOf(args, name);
                 if (i < 0 || i + 1 >= args.Length) continue;
@@ -47,7 +47,11 @@ public partial class App : Application
             // "-psn_..." is passed by older macOS versions when started from Finder.
             var files = args.Where(a => !a.StartsWith("--") && !a.StartsWith("-psn_")).ToArray();
             if (files.Length > 0) window.OpenFileOnStartup(files[0]);
-            if (screenshotPath != null) window.CaptureScreenshotAndExit(screenshotPath, generate, options);
+            // --demo <script> [--demo-lang de|en] [--demo-out <folder>]: records a tutorial (MainWindow.Demo.cs).
+            if (options.TryGetValue("--demo", out var demo))
+                window.RunDemoAndExit(demo, options.GetValueOrDefault("--demo-lang", "en"),
+                    options.GetValueOrDefault("--demo-out", Path.ChangeExtension(demo, null) + "-" + options.GetValueOrDefault("--demo-lang", "en")));
+            else if (screenshotPath != null) window.CaptureScreenshotAndExit(screenshotPath, generate, options);
         }
         base.OnFrameworkInitializationCompleted();
     }

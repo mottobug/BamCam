@@ -1,0 +1,460 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
+using BamCam.App.Controls;
+using BamCam.Core.Geometry;
+using BamCam.Core.Localization;
+
+namespace BamCam.App.Views;
+
+/// <summary>
+/// Recorded tutorials: <c>--demo script.demo --demo-lang de --demo-out dir</c> plays a script in the window and saves
+/// it picture by picture (the window renders itself, with the mouse pointer, clicks, keys, captions and value prompts
+/// shown over it), then makes a video with ffmpeg when it is installed. The script is a text file, one step per line:
+/// <list type="bullet">
+/// <item><c>size 1280 720</c>, <c>fps 25</c>: the size of the video and the pictures per second</item>
+/// <item><c>open file.cb</c>: opens a drawing (relative to the script)</item>
+/// <item><c>caption de: Text | en: Text</c>: the caption from now on (<c>caption</c> alone removes it)</item>
+/// <item><c>wait 1.5</c>: seconds as it is</item>
+/// <item><c>sketch</c>: starts a new sketch (Draw ▸ Sketch)</item>
+/// <item><c>button Rectangle</c>: moves to the button whose tooltip starts with this text (in the language of the video)
+/// and clicks it</item>
+/// <item><c>move x,y</c>, <c>click x,y</c>: moves to (and clicks) a drawing coordinate</item>
+/// <item><c>key H</c>: presses a key (an Avalonia key name: H, Escape, Enter, D1 ...)</item>
+/// <item><c>answer 12</c>: what the next value prompt is answered with, typed visibly</item>
+/// <item><c>zoom</c>: zoom to fit</item>
+/// </list>
+/// Lines starting with # are comments.
+/// </summary>
+public partial class MainWindow
+{
+    private DemoOverlay? _demo;
+    private string _demoOut = "";
+    private int _demoFps = 25;
+    private readonly List<(string File, double Seconds)> _demoFrames = [];
+    private readonly List<(double From, double To, string Text)> _demoCaptions = [];
+    private double _demoTime;
+    private double _demoCaptionFrom;
+    private readonly Queue<string> _demoAnswers = new();
+
+    /// <summary>How much slower than the plain timings: waits, pointer moves and the pauses after actions.</summary>
+    private double _demoPace = 1.4;
+
+    /// <summary>The spoken captions: where each starts in the video, and its sound file.</summary>
+    private readonly List<(double Start, string Wav)> _demoSpeech = [];
+
+    /// <summary>
+    /// Piper (offline speech synthesis, https://github.com/rhasspy/piper): its folder, with piper/piper(.exe) and
+    /// voices/*.onnx; BAMCAM_PIPER or %LOCALAPPDATA%/BamCamTutorials/piper. Without it the video has no sound.
+    /// </summary>
+    private static string PiperFolder => Environment.GetEnvironmentVariable("BAMCAM_PIPER") is { Length: > 0 } p ? p
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BamCamTutorials", "piper");
+
+    private string? _demoVoice;
+
+    /// <summary>Plays a tutorial script, records it and closes the window.</summary>
+    public void RunDemoAndExit(string script, string language, string outDir)
+    {
+        _screenshotMode = true;
+        _demoOut = Path.GetFullPath(outDir);
+        WindowState = WindowState.Normal;
+        Opened += async (_, _) =>
+        {
+            try
+            {
+                await PlayDemo(Path.GetFullPath(script), language);
+            }
+            catch (Exception ex)
+            {
+                ReportError(ex);
+                Environment.ExitCode = 1;
+            }
+            finally
+            {
+                Dialogs.DemoPrompt = null;
+                _closingConfirmed = true;
+                Close();
+            }
+        };
+    }
+
+    private async Task PlayDemo(string script, string language)
+    {
+        var lines = File.ReadAllLines(script);
+        var baseDir = Path.GetDirectoryName(script)!;
+        Tr.SetLanguage(language);
+        Directory.CreateDirectory(_demoOut);
+        foreach (var old in Directory.GetFiles(_demoOut, "f*.png")) File.Delete(old);
+        if (Directory.Exists(Path.Combine(_demoOut, "speech"))) Directory.Delete(Path.Combine(_demoOut, "speech"), recursive: true);
+
+        // The overlay over the whole window.
+        var content = (Control)Content!;
+        Content = null;
+        _demo = new DemoOverlay();
+        var root = new Grid();
+        root.Children.Add(content);
+        root.Children.Add(_demo);
+        Content = root;
+        Dialogs.DemoPrompt = DemoPromptAsync;
+
+        string? caption = null;
+        foreach (var raw in lines)
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith('#')) continue;
+            var space = line.IndexOf(' ');
+            var command = (space < 0 ? line : line[..space]).ToLowerInvariant();
+            var arg = space < 0 ? "" : line[(space + 1)..].Trim();
+            switch (command)
+            {
+                case "size":
+                {
+                    var wh = arg.Split(' ', 'x').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+                    Width = wh[0];
+                    Height = wh[1];
+                    await Task.Delay(500);
+                    _demo.Pointer ??= new Point(Width / 2, Height / 2);
+                    break;
+                }
+                case "fps":
+                    _demoFps = int.Parse(arg, CultureInfo.InvariantCulture);
+                    break;
+                case "pace":
+                    _demoPace = Seconds(arg);
+                    break;
+                case "voice":
+                    _demoVoice = Pick(arg, language);
+                    break;
+                case "open":
+                    OpenPath(Path.Combine(baseDir, arg));
+                    await Task.Delay(800);
+                    Snap(0.5 * _demoPace);
+                    break;
+                case "caption":
+                {
+                    CloseCaption();
+                    caption = Pick(arg, language);
+                    _demo.Caption = caption;
+                    _demoCaptionFrom = _demoTime;
+                    // First the sentence is spoken (or there is time to read it), then the steps follow.
+                    var speech = caption.Length > 0 ? Speak(caption, language) : null;
+                    Snap(speech is { } seconds ? seconds + 0.4 : Math.Max(1.5, caption.Length * 0.055) * _demoPace);
+                    break;
+                }
+                case "wait":
+                    Snap(Seconds(arg) * _demoPace);
+                    break;
+                case "sketch":
+                    NewSketch();
+                    await Task.Delay(300);
+                    Snap(0.6);
+                    break;
+                case "button":
+                    await DemoButton(arg);
+                    break;
+                case "move":
+                    MovePointer(View, View.ToViewPoint(Coordinate(arg)), worldTarget: Coordinate(arg));
+                    break;
+                case "click":
+                {
+                    var at = Coordinate(arg);
+                    MovePointer(View, View.ToViewPoint(at), worldTarget: at);
+                    _demo.ClickPhase = 0;
+                    Snap(1.0 / _demoFps);
+                    View.SimulateClick(at);
+                    await Task.Delay(50);
+                    Ring();
+                    break;
+                }
+                case "key":
+                {
+                    var key = Enum.Parse<Key>(arg, ignoreCase: true);
+                    _demo.Key = key switch { Key.Escape => "Esc", Key.Enter => "Enter", Key.Delete => "Del", _ => arg.ToUpperInvariant() };
+                    Snap(0.35 * _demoPace);
+                    View.ForwardKeyToTool(key, KeyModifiers.None);
+                    await Task.Delay(50);
+                    Snap(0.5 * _demoPace);
+                    _demo.Key = null;
+                    break;
+                }
+                case "answer":
+                    _demoAnswers.Enqueue(arg);
+                    break;
+                case "zoom":
+                    View.ZoomToFit();
+                    Snap(0.4);
+                    break;
+                default:
+                    throw new FormatException($"Unknown step '{line}' in {script}.");
+            }
+        }
+        CloseCaption();
+        Snap(1.0);
+        WriteDemoFiles();
+    }
+
+    /// <summary>"de: Text | en: Text": the text of the language (else the first one).</summary>
+    private static string Pick(string text, string language)
+    {
+        var parts = text.Split('|').Select(p => p.Trim()).Where(p => p.Length > 0).ToList();
+        foreach (var p in parts)
+            if (p.StartsWith(language + ":", StringComparison.OrdinalIgnoreCase)) return p[(language.Length + 1)..].Trim();
+        var first = parts.FirstOrDefault() ?? "";
+        var colon = first.IndexOf(':');
+        return colon is > 0 and < 4 ? first[(colon + 1)..].Trim() : first;
+    }
+
+    private static double Seconds(string text) => double.Parse(text, CultureInfo.InvariantCulture);
+
+    private static Point2 Coordinate(string text)
+    {
+        var v = text.Split(',').Select(s => double.Parse(s.Trim(), CultureInfo.InvariantCulture)).ToArray();
+        return new Point2(v[0], v[1]);
+    }
+
+    private void CloseCaption()
+    {
+        if (!string.IsNullOrEmpty(_demo?.Caption) && _demoTime > _demoCaptionFrom)
+            _demoCaptions.Add((_demoCaptionFrom, _demoTime, _demo.Caption));
+        if (_demo != null) _demo.Caption = null;
+    }
+
+    /// <summary>Moves the pointer smoothly to a point of <paramref name="relativeTo"/>; in the drawing, previews follow.</summary>
+    private void MovePointer(Visual relativeTo, Point target, Point2? worldTarget = null)
+    {
+        if (_demo == null) return;
+        var to = relativeTo.TranslatePoint(target, this) ?? target;
+        var from = _demo.Pointer ?? to;
+        var distance = Math.Sqrt((to.X - from.X) * (to.X - from.X) + (to.Y - from.Y) * (to.Y - from.Y));
+        var seconds = Math.Clamp(distance / 900, 0.25, 0.9) * _demoPace;
+        var steps = Math.Max(1, (int)Math.Round(seconds * _demoFps));
+        for (var i = 1; i <= steps; i++)
+        {
+            var t = (double)i / steps;
+            t = t * t * (3 - 2 * t); // ease in and out
+            _demo.Pointer = new Point(from.X + (to.X - from.X) * t, from.Y + (to.Y - from.Y) * t);
+            // Over the drawing: the tool sees the mouse move (rubber bands, dimension previews).
+            if (worldTarget != null && this.TranslatePoint(_demo.Pointer.Value, View) is { } inView
+                && inView.X >= 0 && inView.Y >= 0 && inView.X <= View.Bounds.Width && inView.Y <= View.Bounds.Height)
+                View.SimulatePointerAt(inView);
+            Snap(1.0 / _demoFps);
+        }
+    }
+
+    /// <summary>The click ring fading at the pointer.</summary>
+    private void Ring()
+    {
+        if (_demo == null) return;
+        var steps = (int)(0.4 * _demoFps);
+        for (var i = 1; i <= steps; i++)
+        {
+            _demo.ClickPhase = (double)i / steps;
+            Snap(1.0 / _demoFps);
+        }
+        _demo.ClickPhase = null;
+        // A moment to see what the click did.
+        Snap(0.35 * _demoPace);
+    }
+
+    /// <summary>Moves to the button whose tooltip (or text) starts with <paramref name="text"/> (translated) and clicks it.</summary>
+    private async Task DemoButton(string text)
+    {
+        var wanted = Tr.T(text);
+        // In the sketch mode its own buttons first (Rectangle is in the main toolbar too).
+        var buttons = SketchBar.IsVisible
+            ? SketchBarPanel.GetVisualDescendants().OfType<Button>().Concat(this.GetVisualDescendants().OfType<Button>())
+            : this.GetVisualDescendants().OfType<Button>();
+        var button = buttons.FirstOrDefault(b => b.IsEffectivelyVisible
+            && (ToolTip.GetTip(b) is string tip && tip.StartsWith(wanted, StringComparison.OrdinalIgnoreCase)
+                || b.Content is string s && s.Replace("_", "").Equals(wanted.Replace("_", ""), StringComparison.OrdinalIgnoreCase)))
+            ?? throw new FormatException($"No button '{text}' ({wanted}).");
+        MovePointer(button, new Point(button.Bounds.Width / 2, button.Bounds.Height / 2));
+        _demo!.ClickPhase = 0;
+        Snap(1.0 / _demoFps);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Task.Delay(100);
+        Ring();
+    }
+
+    /// <summary>A value prompt during the tutorial: shown over the window, the answer typed letter by letter.</summary>
+    private Task<string?> DemoPromptAsync(string title, string label, string? defaultValue)
+    {
+        var answer = _demoAnswers.Count > 0 ? _demoAnswers.Dequeue() : defaultValue ?? "";
+        if (_demo == null) return Task.FromResult<string?>(answer);
+        _demo.Prompt = (title, label, "");
+        Snap(0.6 * _demoPace);
+        for (var i = 1; i <= answer.Length; i++)
+        {
+            _demo.Prompt = (title, label, answer[..i]);
+            Snap(0.12 * _demoPace);
+        }
+        _demo.Key = "Enter";
+        Snap(0.6 * _demoPace);
+        _demo.Key = null;
+        _demo.Prompt = null;
+        return Task.FromResult<string?>(answer);
+    }
+
+    /// <summary>
+    /// Speaks a caption with Piper into a sound file of the recording, starting now in the video; returns its length in
+    /// seconds, or null when Piper or a voice for the language is not there (the video is then silent).
+    /// </summary>
+    private double? Speak(string text, string language)
+    {
+        var folder = PiperFolder;
+        var exe = Path.Combine(folder, "piper", OperatingSystem.IsWindows() ? "piper.exe" : "piper");
+        var voices = Path.Combine(folder, "voices");
+        if (!File.Exists(exe) || !Directory.Exists(voices)) return null;
+        var voice = _demoVoice is { Length: > 0 } named ? Path.Combine(voices, named + ".onnx")
+            : Directory.GetFiles(voices, language + "_*.onnx").OrderBy(f => f).FirstOrDefault();
+        if (voice == null || !File.Exists(voice)) return null;
+
+        var dir = Path.Combine(_demoOut, "speech");
+        Directory.CreateDirectory(dir);
+        var wav = Path.Combine(dir, $"s{_demoSpeech.Count:D3}.wav");
+        var start = new ProcessStartInfo(exe, ["--model", voice, "--output_file", wav])
+        {
+            RedirectStandardInput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
+            StandardInputEncoding = new UTF8Encoding(false),
+        };
+        using (var piper = Process.Start(start)!)
+        {
+            // Spoken as written, without the dashes and quotes that are there for reading.
+            piper.StandardInput.WriteLine(text.Replace("–", ",").Replace("„", "").Replace("“", "").Replace("\"", ""));
+            piper.StandardInput.Close();
+            piper.StandardError.ReadToEnd();
+            piper.WaitForExit();
+        }
+        if (!File.Exists(wav) || WavSeconds(wav) is not { } seconds) return null;
+        _demoSpeech.Add((_demoTime, wav));
+        return seconds;
+    }
+
+    /// <summary>The length of a PCM wave file in seconds (null when it cannot be read).</summary>
+    private static double? WavSeconds(string wav) => ReadWav(wav) is { } w ? (double)w.Samples.Length / w.Rate : null;
+
+    /// <summary>The samples of a 16 bit PCM wave file (mono, or the first channel) and its sample rate.</summary>
+    private static (short[] Samples, int Rate)? ReadWav(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        if (bytes.Length < 44 || Encoding.ASCII.GetString(bytes, 0, 4) != "RIFF") return null;
+        int rate = 0, channels = 1, bits = 16, pos = 12;
+        while (pos + 8 <= bytes.Length)
+        {
+            var id = Encoding.ASCII.GetString(bytes, pos, 4);
+            var size = BitConverter.ToInt32(bytes, pos + 4);
+            if (id == "fmt ")
+            {
+                channels = BitConverter.ToInt16(bytes, pos + 10);
+                rate = BitConverter.ToInt32(bytes, pos + 12);
+                bits = BitConverter.ToInt16(bytes, pos + 22);
+            }
+            else if (id == "data" && bits == 16 && rate > 0)
+            {
+                var count = Math.Min(size, bytes.Length - pos - 8) / 2 / channels;
+                var samples = new short[count];
+                for (var i = 0; i < count; i++) samples[i] = BitConverter.ToInt16(bytes, pos + 8 + i * 2 * channels);
+                return (samples, rate);
+            }
+            pos += 8 + size + (size & 1);
+        }
+        return null;
+    }
+
+    /// <summary>The spoken captions as one sound track the length of the video (16 bit mono PCM).</summary>
+    private string? WriteNarration()
+    {
+        if (_demoSpeech.Count == 0) return null;
+        var clips = _demoSpeech.Select(s => (s.Start, Wav: ReadWav(s.Wav))).Where(c => c.Wav != null).ToList();
+        if (clips.Count == 0) return null;
+        var rate = clips[0].Wav!.Value.Rate;
+        var track = new short[(int)Math.Ceiling(_demoTime * rate) + rate];
+        foreach (var (startTime, wav) in clips)
+        {
+            var at = (int)(startTime * rate);
+            var samples = wav!.Value.Samples;
+            for (var i = 0; i < samples.Length && at + i < track.Length; i++) track[at + i] = samples[i];
+        }
+        var path = Path.Combine(_demoOut, "narration.wav");
+        using var file = new BinaryWriter(File.Create(path));
+        file.Write(Encoding.ASCII.GetBytes("RIFF"));
+        file.Write(36 + track.Length * 2);
+        file.Write(Encoding.ASCII.GetBytes("WAVEfmt "));
+        file.Write(16);
+        file.Write((short)1);
+        file.Write((short)1);
+        file.Write(rate);
+        file.Write(rate * 2);
+        file.Write((short)2);
+        file.Write((short)16);
+        file.Write(Encoding.ASCII.GetBytes("data"));
+        file.Write(track.Length * 2);
+        foreach (var s in track) file.Write(s);
+        return path;
+    }
+
+    /// <summary>Saves the window as it is now, shown for <paramref name="seconds"/>.</summary>
+    private void Snap(double seconds)
+    {
+        if (_demo == null || seconds <= 0) return;
+        _demo.InvalidateVisual();
+        View.InvalidateVisual();
+        UpdateLayout();
+        var size = new PixelSize((int)Bounds.Width, (int)Bounds.Height);
+        using var bitmap = new RenderTargetBitmap(size);
+        bitmap.Render(this);
+        var file = $"f{_demoFrames.Count:D5}.png";
+        bitmap.Save(Path.Combine(_demoOut, file));
+        _demoFrames.Add((file, seconds));
+        _demoTime += seconds;
+    }
+
+    /// <summary>The list of pictures for ffmpeg, the captions as subtitles, and the video when ffmpeg is there.</summary>
+    private void WriteDemoFiles()
+    {
+        var list = new StringBuilder();
+        foreach (var (file, seconds) in _demoFrames)
+            list.Append(CultureInfo.InvariantCulture, $"file '{file}'\nduration {seconds:0.####}\n");
+        // ffmpeg takes the duration of the last picture only when it is listed once more.
+        if (_demoFrames.Count > 0) list.Append(CultureInfo.InvariantCulture, $"file '{_demoFrames[^1].File}'\n");
+        File.WriteAllText(Path.Combine(_demoOut, "frames.txt"), list.ToString());
+
+        var srt = new StringBuilder();
+        static string Time(double s) => TimeSpan.FromSeconds(s).ToString(@"hh\:mm\:ss\,fff", CultureInfo.InvariantCulture);
+        for (var i = 0; i < _demoCaptions.Count; i++)
+        {
+            var (from, to, text) = _demoCaptions[i];
+            srt.Append(CultureInfo.InvariantCulture, $"{i + 1}\n{Time(from)} --> {Time(to)}\n{text}\n\n");
+        }
+        File.WriteAllText(Path.Combine(_demoOut, "captions.srt"), srt.ToString());
+
+        var name = Path.GetFileName(_demoOut.TrimEnd(Path.DirectorySeparatorChar)) + ".mp4";
+        var video = Path.Combine(Path.GetDirectoryName(_demoOut)!, name);
+        var narration = WriteNarration();
+        List<string> args = ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "frames.txt"];
+        if (narration != null) args.AddRange(["-i", narration]);
+        args.AddRange(["-vf", $"fps={_demoFps},scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20"]);
+        if (narration != null) args.AddRange(["-c:a", "aac", "-b:a", "96k", "-shortest"]);
+        args.Add(video);
+        try
+        {
+            using var ffmpeg = Process.Start(new ProcessStartInfo("ffmpeg", args)
+            {
+                WorkingDirectory = _demoOut, UseShellExecute = false,
+            });
+            ffmpeg?.WaitForExit();
+            Log(ffmpeg is { ExitCode: 0 } ? $"Video: {video}" : "ffmpeg failed.");
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            Log($"ffmpeg not found: the pictures and frames.txt are in {_demoOut}.");
+        }
+        File.WriteAllText(Path.Combine(_demoOut, "demo.log"), Messages.Text);
+    }
+}

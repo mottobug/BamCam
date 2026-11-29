@@ -1,0 +1,107 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+
+namespace BamCam.App.Controls;
+
+/// <summary>
+/// What a recorded tutorial shows over the window (see MainWindow.Demo.cs): the mouse pointer, a ring where it clicks,
+/// the key pressed, the caption, and a value prompt being typed (the real prompt is a window of its own, which the
+/// recording of the main window would not show). Clicks go through it.
+/// </summary>
+public sealed class DemoOverlay : Control
+{
+    public DemoOverlay()
+    {
+        IsHitTestVisible = false;
+    }
+
+    /// <summary>The pointer in window coordinates; null hides it.</summary>
+    public Point? Pointer { get; set; }
+
+    /// <summary>A click at the pointer: 0 = just pressed .. 1 = the ring has faded; null = none.</summary>
+    public double? ClickPhase { get; set; }
+
+    /// <summary>The key (or keys) pressed, shown in the lower right corner; null = none.</summary>
+    public string? Key { get; set; }
+
+    /// <summary>The caption at the bottom; null or empty = none.</summary>
+    public string? Caption { get; set; }
+
+    /// <summary>A value prompt: its title, its question and the text typed so far; null = none.</summary>
+    public (string Title, string Label, string Typed)? Prompt { get; set; }
+
+    private static readonly Typeface Font = new(FontFamily.Default);
+    private static readonly Typeface Bold = new(FontFamily.Default, FontStyle.Normal, FontWeight.Bold);
+
+    private static FormattedText Text(string text, double size, IBrush brush, Typeface? face = null, double maxWidth = 0)
+    {
+        var t = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face ?? Font, size, brush);
+        if (maxWidth > 0) t.MaxTextWidth = maxWidth;
+        return t;
+    }
+
+    public override void Render(DrawingContext dc)
+    {
+        var size = Bounds.Size;
+
+        if (Prompt is { } prompt)
+        {
+            // As the value prompt of BamCam looks: title, question, text box with the typed value.
+            const double width = 380;
+            var label = Text(prompt.Label, 13, Brushes.Black, maxWidth: width - 32);
+            var height = 74 + label.Height + 34;
+            var box = new Rect((size.Width - width) / 2, (size.Height - height) / 2, width, height);
+            dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(60, 0, 0, 0)), null, box.Translate(new Vector(4, 5)), 6, 6);
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(245, 245, 245)), new Pen(Brushes.Gray, 1), box, 6, 6);
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(225, 230, 238)), null, new Rect(box.X, box.Y, box.Width, 30), 6, 6);
+            dc.DrawText(Text(prompt.Title, 13, Brushes.Black, Bold), new Point(box.X + 12, box.Y + 6));
+            dc.DrawText(label, new Point(box.X + 16, box.Y + 42));
+            var field = new Rect(box.X + 16, box.Y + 50 + label.Height, width - 32, 26);
+            dc.DrawRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(0, 120, 215)), 1.5), field);
+            var typed = Text(prompt.Typed, 14, Brushes.Black);
+            dc.DrawText(typed, new Point(field.X + 6, field.Y + 4));
+            dc.DrawLine(new Pen(Brushes.Black, 1), new Point(field.X + 7 + typed.Width, field.Y + 5), new Point(field.X + 7 + typed.Width, field.Bottom - 5));
+        }
+
+        if (!string.IsNullOrEmpty(Caption))
+        {
+            var text = Text(Caption, 20, Brushes.White, maxWidth: Math.Min(size.Width - 120, 900));
+            var box = new Rect((size.Width - text.Width) / 2 - 16, size.Height - text.Height - 52, text.Width + 32, text.Height + 18);
+            dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(200, 20, 24, 32)), null, box, 8, 8);
+            dc.DrawText(text, new Point(box.X + 16, box.Y + 9));
+        }
+
+        if (!string.IsNullOrEmpty(Key))
+        {
+            var text = Text(Key, 22, Brushes.White, Bold);
+            var w = Math.Max(44, text.Width + 24);
+            var box = new Rect(size.Width - w - 24, size.Height - 150, w, 44);
+            dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(220, 40, 44, 52)), new Pen(Brushes.White, 1.5), box, 7, 7);
+            dc.DrawText(text, new Point(box.X + (w - text.Width) / 2, box.Y + (44 - text.Height) / 2));
+        }
+
+        if (Pointer is not { } p) return;
+        if (ClickPhase is { } phase)
+        {
+            var r = 8 + 22 * phase;
+            var alpha = (byte)(220 * (1 - phase));
+            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)(alpha / 3), 255, 200, 40)), new Pen(new SolidColorBrush(Color.FromArgb(alpha, 255, 190, 0)), 3), p, r, r);
+        }
+        // An arrow pointer, black with a white edge, tip at the point.
+        var arrow = new StreamGeometry();
+        using (var ctx = arrow.Open())
+        {
+            ctx.BeginFigure(p, true);
+            ctx.LineTo(p + new Vector(0, 21));
+            ctx.LineTo(p + new Vector(5, 16));
+            ctx.LineTo(p + new Vector(9, 25));
+            ctx.LineTo(p + new Vector(12.5, 23.5));
+            ctx.LineTo(p + new Vector(8.5, 14.5));
+            ctx.LineTo(p + new Vector(15, 14.5));
+            ctx.EndFigure(true);
+        }
+        dc.DrawGeometry(Brushes.Black, new Pen(Brushes.White, 1.5), arrow);
+    }
+}

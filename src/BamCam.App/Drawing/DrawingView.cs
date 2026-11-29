@@ -261,6 +261,18 @@ public sealed partial class DrawingView : Control, IToolHost
         InvalidateVisual();
     }
 
+    /// <summary>A recorded tutorial: the mouse moved to a point of the view (previews follow, as when moving the mouse).</summary>
+    public void SimulatePointerAt(Point pos)
+    {
+        _cursorScreen = pos;
+        UpdateHoverCursor(pos);
+        _tool.PointerMoved(pos, Snap(_view.ToWorld(pos), pos), KeyModifiers.None);
+        InvalidateVisual();
+    }
+
+    /// <summary>Where a drawing coordinate is in the view (device independent pixels from its top left corner).</summary>
+    public Point ToViewPoint(Point2 worldPoint) => _view.ToScreen(worldPoint);
+
     public void SimulateClick(Point2 worldPoint, KeyModifiers mods = KeyModifiers.None)
     {
         var pos = _view.ToScreen(worldPoint);
