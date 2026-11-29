@@ -3,7 +3,7 @@
 This guide walks through BamCam from the first start to G-code. BamCam works like CamBam: you draw (or import)
 geometry, add machining operations to it, generate toolpaths and let a post processor write the G-code.
 
-**Video tutorials** (English and German, spoken and with subtitles) are on the [website](https://mottobug.github.io/BamCam/#tutorials).
+**Video tutorials** (English and German, spoken and with subtitles) are on the [website](https://mottobug.github.io/BamCam/#tutorials) (Help ▸ Video Tutorials opens them in the language of BamCam).
 
 ## 1. Install and first start
 

@@ -96,6 +96,8 @@ footer p { margin: 6px 0; }
 .videos video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
 .videos figcaption { padding: 10px 14px; font-size: 15px; }
 .videos figcaption span { color: var(--muted); font-size: 14px; margin-left: 6px; }
+.videos figcaption a.link { float: right; font-size: 14px; }
+.videos figure { scroll-margin-top: 16px; }
 @media (max-width: 600px) {
   .videos { grid-template-columns: 1fr; }
   header.top nav a:not(.gh) { display: none; }
@@ -231,15 +233,26 @@ footer p { margin: 6px 0; }
       caption.textContent = t.title;
       const length = document.createElement("span");
       length.textContent = minutes(t.seconds);
-      caption.append(length);
+      // A link of its own (for answers in issues): ?lang=de#tutorial-drawing-to-gcode
+      const link = document.createElement("a");
+      link.href = `?lang=${lang}#tutorial-${t.name}`;
+      link.textContent = "Link";
+      link.className = "link";
+      caption.append(length, link);
+      figure.id = `tutorial-${t.name}`;
       figure.append(video, caption);
       return figure;
     }));
   }
   buttons.forEach(b => b.addEventListener("click", () => show(b.dataset.lang)));
-  show(navigator.language.toLowerCase().startsWith("de") && list.some(t => t.language === "de") ? "de" : "en");
+  const asked = new URLSearchParams(location.search).get("lang");
+  const lang = asked === "de" || asked === "en" ? asked
+    : navigator.language.toLowerCase().startsWith("de") ? "de" : "en";
+  show(list.some(t => t.language === lang) ? lang : "en");
   section.hidden = false;
   document.getElementById("tutorials-link").hidden = false;
+  // The section was hidden while the page loaded: go to the tutorial (or the section) asked for now.
+  if (location.hash.startsWith("#tutorial")) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 })();
 </script>
 

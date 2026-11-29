@@ -173,6 +173,7 @@ public partial class MainWindow
 
         MainMenu.Items.Add(Sub("_Help", [
             Item("User _Guide", OpenUserGuide, "F1"),
+            Item("_Video Tutorials", OpenVideoTutorials),
             "-",
             .. UpdateMenuItems(),
             "-",

@@ -26,9 +26,17 @@ public partial class MainWindow
     }
 
     /// <summary>Help ▸ User Guide (F1): the user guide on GitHub in the browser.</summary>
-    private void OpenUserGuide()
+    private void OpenUserGuide() => OpenInBrowser("https://github.com/mottobug/BamCam/blob/main/docs/user-guide.md");
+
+    /// <summary>
+    /// Help ▸ Video Tutorials: the tutorials on the website, in the language of BamCam (German or English, which the
+    /// tutorials are recorded in).
+    /// </summary>
+    private void OpenVideoTutorials() =>
+        OpenInBrowser("https://mottobug.github.io/BamCam/?lang=" + (Core.Localization.Tr.Language.StartsWith("de", StringComparison.OrdinalIgnoreCase) ? "de" : "en") + "#tutorials");
+
+    private void OpenInBrowser(string url)
     {
-        const string url = "https://github.com/mottobug/BamCam/blob/main/docs/user-guide.md";
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = url, UseShellExecute = true }); }
         catch (Exception ex) { Log(F("Could not open {0}: {1}", url, ex.Message)); }
     }
