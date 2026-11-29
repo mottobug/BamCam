@@ -73,6 +73,30 @@ public sealed partial class DrawingView
     }
 
     /// <summary>
+    /// A recorded tutorial: where to click the axis indicator for a plane (XY, XZ, YZ) or ISO, in view coordinates.
+    /// </summary>
+    public Point AxisIndicatorPoint(string plane)
+    {
+        if (plane.Equals("ISO", StringComparison.OrdinalIgnoreCase)) return AxisIndicatorCentre;
+        var axis = IndicatorAxes.FirstOrDefault(a => a.Plane.Equals(plane, StringComparison.OrdinalIgnoreCase));
+        return axis.Label == null ? AxisIndicatorCentre : AxisIndicatorTip(axis.Direction).Tip;
+    }
+
+    /// <summary>A recorded tutorial: the view rotated as by dragging with Alt over (dx, dy) pixels.</summary>
+    public void RotateByDrag(double dx, double dy)
+    {
+        _view.SetRotation(_view.Yaw + dx * 0.01, _view.Pitch + dy * 0.01);
+        InvalidateVisual();
+    }
+
+    /// <summary>A recorded tutorial: zoomed by <paramref name="factor"/> about a point of the view (the mouse wheel).</summary>
+    public void ZoomAtViewPoint(Point p, double factor)
+    {
+        _view.ZoomAt(p, factor);
+        InvalidateVisual();
+    }
+
+    /// <summary>
     /// A left click on the axis indicator: the plane or "ISO" it chooses, or null when the click is elsewhere. An arrow
     /// pointing at the viewer covers the centre, so the arrow tips are tried first.
     /// </summary>

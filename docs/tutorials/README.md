@@ -29,6 +29,11 @@ One step per line; `#` starts a comment. Coordinates are drawing coordinates in 
 | `property ToolDiameter 6` | Sets a property of what the properties show (the name of the property in the code): scrolls to its row, types the value and enters it |
 | `gcode` | Produces the G-code with the toolbar button (into the recording's folder, without a file dialog) and shows the start of the file |
 | `close` | Closes the windows BamCam opened (the simulation) and the G-code shown |
+| `highlight tree` | Frames a part of the window and dims the rest: `menu`, `toolbar`, `tree`, `properties`, `drawing`, `messages`, `status`; `none` ends it |
+| `wheel x,y 4` | The mouse wheel at a drawing coordinate: steps in (+) or out (−) |
+| `rotate -80,-100` | Alt + left drag over these pixels: rotates the view |
+| `axis XY` | Clicks the axis indicator: `XY` (Z arrow), `XZ`, `YZ`, `ISO` (its centre) |
+| `tree Outline` | Clicks the entry of the drawing tree with this text |
 
 Windows BamCam opens (the 3D simulation) are recorded where they are over the main window.
 

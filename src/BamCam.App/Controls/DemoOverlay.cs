@@ -32,6 +32,9 @@ public sealed class DemoOverlay : Control
     /// <summary>A value prompt: its title, its question and the text typed so far; null = none.</summary>
     public (string Title, string Label, string Typed)? Prompt { get; set; }
 
+    /// <summary>A part of the window pointed out (a frame around it, the rest dimmed); null = none.</summary>
+    public Rect? Highlight { get; set; }
+
     /// <summary>A field being edited in place (a property): where it is and the text typed so far; null = none.</summary>
     public (Rect Box, string Typed)? Field { get; set; }
 
@@ -53,6 +56,17 @@ public sealed class DemoOverlay : Control
     public override void Render(DrawingContext dc)
     {
         var size = Bounds.Size;
+
+        if (Highlight is { } area)
+        {
+            // The rest dimmed, the area framed in the colour of the snap markers.
+            var dim = new SolidColorBrush(Color.FromArgb(110, 0, 0, 0));
+            dc.FillRectangle(dim, new Rect(0, 0, size.Width, area.Top));
+            dc.FillRectangle(dim, new Rect(0, area.Bottom, size.Width, Math.Max(0, size.Height - area.Bottom)));
+            dc.FillRectangle(dim, new Rect(0, area.Top, area.Left, area.Height));
+            dc.FillRectangle(dim, new Rect(area.Right, area.Top, Math.Max(0, size.Width - area.Right), area.Height));
+            dc.DrawRectangle(null, new Pen(new SolidColorBrush(Color.FromRgb(255, 200, 0)), 3), area.Deflate(1.5), 4, 4);
+        }
 
         if (Field is { } edited)
         {

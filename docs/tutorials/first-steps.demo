@@ -1,0 +1,62 @@
+# BamCam tutorial: first steps – the window, the view, the drawing tree, toolpaths.
+# Steps: see docs/tutorials/README.md. Coordinates are drawing coordinates in mm.
+
+title de: Erste Schritte | en: First steps
+size 1280 720
+fps 25
+pace 1.4
+
+open ../../examples/Sketch (mounting plate).cb
+caption de: Willkommen bei BamCam. Zuerst ein Überblick über das Fenster | en: Welcome to BamCam. First, a look at the window
+wait 0.5
+
+highlight menu
+caption de: Oben das Menü und die Werkzeugleiste: zeichnen, Bearbeitungen, Werkzeugwege, G-Code | en: At the top the menu and the toolbar: drawing, machining operations, toolpaths, G-code
+wait 0.5
+
+highlight tree
+caption de: Links der Zeichnungsbaum mit Layern, Objekten und den Bearbeitungen | en: On the left the drawing tree with layers, objects and the machining operations
+wait 0.5
+
+highlight properties
+caption de: Darunter die Eigenschaften dessen, was gewählt ist | en: Below it the properties of what is selected
+wait 0.5
+
+highlight drawing
+caption de: In der Mitte die Zeichnung | en: In the middle the drawing
+wait 0.5
+
+highlight messages
+caption de: Unten die Meldungen: was BamCam getan hat, und Hinweise | en: At the bottom the messages: what BamCam has done, and hints
+wait 0.5
+highlight none
+
+caption de: Mit dem Mausrad zoomen: dort, wo die Maus steht | en: Zoom with the mouse wheel: where the mouse is
+wheel 10,10 4
+wait 0.5
+wheel 10,10 -4
+
+caption de: Alt und linke Maustaste ziehen: die Ansicht drehen | en: Alt and drag with the left button: rotate the view
+rotate -80,-100
+zoom
+wait 1
+
+caption de: Das Achsenkreuz zeigt die Blickrichtung. Ein Klick auf Z: von oben | en: The axis indicator shows the direction of view. A click on Z: from above
+axis XY
+wait 0.8
+
+caption de: Ein Klick auf die Mitte: schräg von oben | en: A click on its centre: from above at an angle
+axis ISO
+wait 0.8
+axis XY
+
+caption de: Ein Klick auf eine Bearbeitung zeigt ihre Eigenschaften | en: A click on a machining operation shows its properties
+tree Holes and bore (inside)
+wait 1.5
+
+caption de: Werkzeugwege erzeugen: grün die Bahnen des Fräsers | en: Generate the toolpaths: in green the paths of the cutter
+button Generate toolpaths (Ctrl+T)
+wait 2
+
+caption de: Mehr unter Hilfe: Video-Tutorials und das Benutzerhandbuch mit F1 | en: More under Help: video tutorials and the user guide with F1
+wait 1.5
