@@ -97,7 +97,7 @@ jobs:
           if [ ${#files[@]} -gt 0 ]; then
             for f in "${files[@]}"; do
               n=$(basename "$f" .json); jq --arg name "${n%-*}" '. + {name: $name}' "$f"
-            done | jq -s 'sort_by(.name)' > _site/tutorials/index.json
+            done | jq -s 'sort_by(.order // 999, .name)' > _site/tutorials/index.json
             ls -la _site/tutorials
           fi
 

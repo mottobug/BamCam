@@ -214,6 +214,8 @@ footer p { margin: 6px 0; }
     list = await response.json();
   } catch { return; }
   if (!Array.isArray(list) || list.length === 0) return;
+  // In the order the scripts ask for (order 1, 2, ...), the others after them by name.
+  list.sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.name.localeCompare(b.name));
   const section = document.getElementById("tutorials");
   const box = document.getElementById("videos");
   const buttons = section.querySelectorAll(".lang button");

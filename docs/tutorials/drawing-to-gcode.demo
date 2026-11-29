@@ -2,6 +2,7 @@
 # Steps: see docs/tutorials/README.md. Coordinates are drawing coordinates in mm.
 
 title de: Von der Zeichnung zum G-Code | en: From the drawing to G-code
+order 2
 size 1280 720
 fps 25
 pace 1.4

@@ -2,6 +2,7 @@
 # Steps: see docs/tutorials/README.md. Coordinates are drawing coordinates in mm.
 
 title de: Erste Schritte | en: First steps
+order 1
 size 1280 720
 fps 25
 pace 1.4

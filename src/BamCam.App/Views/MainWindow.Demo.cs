@@ -19,6 +19,7 @@ namespace BamCam.App.Views;
 /// shown over it), then makes a video with ffmpeg when it is installed. The script is a text file, one step per line:
 /// <list type="bullet">
 /// <item><c>title de: Titel | en: Title</c>: the title (for the list of tutorials on the website)</item>
+/// <item><c>order 1</c>: where it goes in the list on the website (smaller first)</item>
 /// <item><c>size 1280 720</c>, <c>fps 25</c>: the size of the video and the pictures per second; <c>pace 1.4</c>: slower than
 /// the plain timings</item>
 /// <item><c>voice de: de_DE-thorsten-medium | en: ...</c>: the Piper voice (else the first one of the language)</item>
@@ -63,6 +64,9 @@ public partial class MainWindow
 
     /// <summary>The title of the tutorial (for the list on the website).</summary>
     private string _demoTitle = "";
+
+    /// <summary>Where the tutorial goes in the list on the website (smaller first; without it after the others).</summary>
+    private int _demoOrder = 999;
     private string _demoLanguage = "en";
 
     /// <summary>Plays a tutorial script, records it and closes the window.</summary>
@@ -146,6 +150,9 @@ public partial class MainWindow
                     break;
                 case "title":
                     _demoTitle = Pick(arg, language);
+                    break;
+                case "order":
+                    _demoOrder = int.Parse(arg, CultureInfo.InvariantCulture);
                     break;
                 case "open":
                     OpenPath(Path.GetFullPath(Path.Combine(baseDir, arg)));
@@ -653,7 +660,7 @@ public partial class MainWindow
         // Title, language and length, for the list of tutorials on the website.
         File.WriteAllText(Path.Combine(_demoOut, "info.json"), System.Text.Json.JsonSerializer.Serialize(new
         {
-            title = _demoTitle, language = _demoLanguage, seconds = Math.Round(_demoTime, 1),
+            title = _demoTitle, language = _demoLanguage, seconds = Math.Round(_demoTime, 1), order = _demoOrder,
         }));
 
         var name = Path.GetFileName(_demoOut.TrimEnd(Path.DirectorySeparatorChar)) + ".mp4";

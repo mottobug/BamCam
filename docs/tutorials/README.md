@@ -14,6 +14,7 @@ One step per line; `#` starts a comment. Coordinates are drawing coordinates in 
 | Step | Does |
 |---|---|
 | `title de: Titel \| en: Title` | The title in the list of tutorials |
+| `order 1` | Where it goes in that list (smaller first; scripts without it come after the others) |
 | `size 1280 720`, `fps 25` | Size of the video, pictures per second |
 | `pace 1.4` | Slower than the plain timings (waits, pointer moves, typing) |
 | `voice de: de_DE-thorsten-medium \| en: en_US-lessac-medium` | The Piper voice (else the first one of the language) |
