@@ -32,6 +32,14 @@ public sealed class DemoOverlay : Control
     /// <summary>A value prompt: its title, its question and the text typed so far; null = none.</summary>
     public (string Title, string Label, string Typed)? Prompt { get; set; }
 
+    /// <summary>A field being edited in place (a property): where it is and the text typed so far; null = none.</summary>
+    public (Rect Box, string Typed)? Field { get; set; }
+
+    /// <summary>A text shown as a document (the G-code written): its title and lines; null = none.</summary>
+    public (string Title, IReadOnlyList<string> Lines)? Document { get; set; }
+
+    private static readonly Typeface Mono = new("Consolas, Menlo, DejaVu Sans Mono, monospace");
+
     private static readonly Typeface Font = new(FontFamily.Default);
     private static readonly Typeface Bold = new(FontFamily.Default, FontStyle.Normal, FontWeight.Bold);
 
@@ -45,6 +53,30 @@ public sealed class DemoOverlay : Control
     public override void Render(DrawingContext dc)
     {
         var size = Bounds.Size;
+
+        if (Field is { } edited)
+        {
+            dc.DrawRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(0, 120, 215)), 1.5), edited.Box);
+            var typed = Text(edited.Typed, 13, Brushes.Black);
+            dc.DrawText(typed, new Point(edited.Box.X + 4, edited.Box.Y + (edited.Box.Height - typed.Height) / 2));
+            var x = edited.Box.X + 5 + typed.Width;
+            dc.DrawLine(new Pen(Brushes.Black, 1), new Point(x, edited.Box.Y + 4), new Point(x, edited.Box.Bottom - 4));
+        }
+
+        if (Document is { } doc)
+        {
+            // A text window over the drawing: title bar and the first lines.
+            var width = Math.Min(620, size.Width - 80);
+            var lines = doc.Lines.Take(22).ToList();
+            var height = 40 + lines.Count * 18 + 16;
+            var box = new Rect((size.Width - width) / 2 + 120, Math.Max(70, (size.Height - height) / 2 - 20), width, height);
+            dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(60, 0, 0, 0)), null, box.Translate(new Vector(4, 5)), 6, 6);
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(30, 33, 40)), new Pen(Brushes.Gray, 1), box, 6, 6);
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(225, 230, 238)), null, new Rect(box.X, box.Y, box.Width, 30), 6, 6);
+            dc.DrawText(Text(doc.Title, 13, Brushes.Black, Bold), new Point(box.X + 12, box.Y + 6));
+            for (var i = 0; i < lines.Count; i++)
+                dc.DrawText(Text(lines[i], 13, new SolidColorBrush(Color.FromRgb(200, 230, 170)), Mono), new Point(box.X + 14, box.Y + 40 + i * 18));
+        }
 
         if (Prompt is { } prompt)
         {

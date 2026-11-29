@@ -160,7 +160,32 @@ public partial class MainWindow
                     break;
                 }
                 case "wait":
-                    Snap(Seconds(arg) * _demoPace);
+                {
+                    // In real time: work in the background (toolpaths, the simulation) goes on meanwhile.
+                    var seconds = Seconds(arg) * _demoPace;
+                    for (var left = seconds; left > 1e-6; left -= 0.2)
+                    {
+                        var step = Math.Min(0.2, left);
+                        await Task.Delay(TimeSpan.FromSeconds(step));
+                        Snap(step);
+                    }
+                    break;
+                }
+                case "property":
+                {
+                    var space2 = arg.IndexOf(' ');
+                    await DemoProperty(arg[..space2], arg[(space2 + 1)..].Trim());
+                    break;
+                }
+                case "gcode":
+                    await DemoGCode();
+                    break;
+                case "close":
+                    // The windows BamCam opened (the simulation) and the G-code shown: closed again.
+                    foreach (var w in OwnedWindows.ToList()) w.Close();
+                    _demo.Document = null;
+                    await Task.Delay(200);
+                    Snap(0.3);
                     break;
                 case "sketch":
                     NewSketch();
@@ -294,6 +319,59 @@ public partial class MainWindow
         Ring();
     }
 
+    /// <summary>
+    /// Sets a property of what the properties show (e.g. <c>ToolDiameter</c> of a machining operation): moves to its
+    /// row, types the value into its field and enters it.
+    /// </summary>
+    private async Task DemoProperty(string key, string value)
+    {
+        var label = Properties.DisplayNameFor(key) ?? throw new FormatException($"No property '{key}' shown.");
+        var row = Properties.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.IsEffectivelyVisible && t.Text == label)
+                  ?? throw new FormatException($"No row '{label}' in the properties.");
+        // A row further down is scrolled into view first.
+        row.BringIntoView();
+        await Task.Delay(150);
+        UpdateLayout();
+        Snap(0.3 * _demoPace);
+        if (row.TranslatePoint(new Point(0, 0), Properties) is not { } rowAt) throw new FormatException($"Row '{label}' not placed.");
+        // The value column: the right half of the properties, on the height of the label.
+        var field = new Rect(Properties.Bounds.Width * 0.5, rowAt.Y + row.Bounds.Height / 2 - 11, Properties.Bounds.Width * 0.5 - 8, 22);
+        MovePointer(Properties, new Point(field.X + 30, field.Center.Y));
+        _demo!.ClickPhase = 0;
+        Snap(1.0 / _demoFps);
+        Ring();
+        var box = new Rect(Properties.TranslatePoint(field.TopLeft, this) ?? field.TopLeft, field.Size);
+        for (var i = 0; i <= value.Length; i++)
+        {
+            _demo.Field = (box, value[..i]);
+            Snap(i == 0 ? 0.3 * _demoPace : 0.12 * _demoPace);
+        }
+        _demo.Key = "Enter";
+        Snap(0.4 * _demoPace);
+        if (!Properties.SetForDiagnostics(key, value)) throw new FormatException($"Property '{key}' not set.");
+        await Task.Delay(100);
+        _demo.Field = null;
+        _demo.Key = null;
+        Snap(0.5 * _demoPace);
+    }
+
+    /// <summary>
+    /// Produces the G-code with the toolbar button, into the recording's folder (no file dialog), and shows the start of
+    /// the file.
+    /// </summary>
+    private async Task DemoGCode()
+    {
+        var file = Path.Combine(_demoOut, (_session.Document.Name is { Length: > 0 } n ? n : "tutorial") + _settings.DefaultGCodeExtension);
+        if (File.Exists(file)) File.Delete(file);
+        _session.Document.Machining.OutFile = file;
+        await DemoButton("Produce G-code (Ctrl+W)");
+        for (var i = 0; i < 100 && !File.Exists(file); i++) await Task.Delay(100);
+        await Task.Delay(300);
+        if (!File.Exists(file)) throw new FormatException("No G-code was written.");
+        _demo!.Document = (Path.GetFileName(file), File.ReadLines(file).Take(22).ToList());
+        Snap(0.3);
+    }
+
     /// <summary>A value prompt during the tutorial: shown over the window, the answer typed letter by letter.</summary>
     private Task<string?> DemoPromptAsync(string title, string label, string? defaultValue)
     {
@@ -421,6 +499,41 @@ public partial class MainWindow
         var size = new PixelSize((int)Bounds.Width, (int)Bounds.Height);
         using var bitmap = new RenderTargetBitmap(size);
         bitmap.Render(this);
+        // Windows BamCam opened (the simulation) are windows of their own: drawn into the picture where they are.
+        var owned = OwnedWindows.Where(w => w.IsVisible && w.Bounds.Width > 0).ToList();
+        if (owned.Count > 0)
+        {
+            using var composite = new RenderTargetBitmap(size);
+            using (var ctx = composite.CreateDrawingContext())
+            {
+                ctx.DrawImage(bitmap, new Rect(0, 0, size.Width, size.Height));
+                foreach (var w in owned)
+                {
+                    w.UpdateLayout();
+                    using var shot = new RenderTargetBitmap(new PixelSize((int)w.Bounds.Width, (int)w.Bounds.Height));
+                    shot.Render(w);
+                    // Where it is on the screen, relative to this window; centred when the position is not known.
+                    var scale = RenderScaling > 0 ? RenderScaling : 1;
+                    var at = new Point((w.Position.X - Position.X) / scale, (w.Position.Y - Position.Y) / scale);
+                    if (at.X < -w.Bounds.Width / 2 || at.Y < 0 || at.X > Bounds.Width - 40 || at.Y > Bounds.Height - 40)
+                        at = new Point((Bounds.Width - w.Bounds.Width) / 2, (Bounds.Height - w.Bounds.Height) / 2);
+                    var box = new Rect(at, w.Bounds.Size);
+                    ctx.FillRectangle(new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(70, 0, 0, 0)), box.Translate(new Vector(5, 6)));
+                    ctx.DrawImage(shot, box);
+                }
+                // The pointer and the captions stay on top.
+                using var overlay = new RenderTargetBitmap(size);
+                overlay.Render(_demo);
+                ctx.DrawImage(overlay, new Rect(0, 0, size.Width, size.Height));
+            }
+            SaveFrame(composite, seconds);
+            return;
+        }
+        SaveFrame(bitmap, seconds);
+    }
+
+    private void SaveFrame(RenderTargetBitmap bitmap, double seconds)
+    {
         var file = $"f{_demoFrames.Count:D5}.png";
         bitmap.Save(Path.Combine(_demoOut, file));
         _demoFrames.Add((file, seconds));

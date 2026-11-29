@@ -289,6 +289,10 @@ public sealed partial class PropertyGrid : DockPanel
     /// Diagnostic (--set): sets a value of the shown object as typing it would (the text is parsed as the field parses
     /// it, the events are the same). False when the object has no such value.
     /// </summary>
+    /// <summary>The label of a property as shown (translated), for a recorded tutorial to find its row; null if not shown.</summary>
+    public string? DisplayNameFor(string key) =>
+        _target == null ? null : NodesFor(_target, 0, "", null).FirstOrDefault(n => n.Key == key)?.Display;
+
     public bool SetForDiagnostics(string key, string text)
     {
         if (_target == null || NodesFor(_target, 0, "", null).FirstOrDefault(n => n.Key == key) is not { } node) return false;

@@ -1,0 +1,47 @@
+# BamCam tutorial: from the drawing to G-code.
+# Steps: see docs/tutorials/README.md. Coordinates are drawing coordinates in mm.
+
+title de: Von der Zeichnung zum G-Code | en: From the drawing to G-code
+size 1280 720
+fps 25
+pace 1.4
+
+caption de: Von der Zeichnung zum G-Code: eine Platte, außen ausgefräst | en: From the drawing to G-code: a plate, milled out along its outline
+wait 1
+button Rectangle
+
+caption de: Ein Rechteck: zwei Ecken anklicken | en: A rectangle: click two corners
+click 0,0
+click 80,50
+key Escape
+zoom
+wait 0.8
+
+caption de: Das Rechteck ist ausgewählt. Profil legt eine Kontur-Bearbeitung dafür an | en: The rectangle is selected. Profile adds a contour operation for it
+button Profile
+wait 1
+
+caption de: In den Eigenschaften: Werkzeugdurchmesser 6 mm | en: In the properties: a tool diameter of 6 mm
+property ToolDiameter 6
+
+caption de: Bis 6 mm tief, je Durchgang 2 mm | en: Down to 6 mm, 2 mm per pass
+property TargetDepth -6
+property DepthIncrement 2
+wait 0.5
+
+caption de: Werkzeugwege erzeugen: außen um das Rechteck | en: Generate the toolpaths: around the outside of the rectangle
+button Generate toolpaths (Ctrl+T)
+wait 1.5
+
+caption de: Die 3D-Simulation zeigt, was der Fräser abträgt | en: The 3D simulation shows what the cutter takes away
+button 3D simulation (Ctrl+Shift+T)
+wait 4
+close
+
+caption de: G-Code erzeugen: der Postprozessor schreibt die Datei für die Maschine | en: Produce the G-code: the post processor writes the file for the machine
+gcode
+wait 3
+close
+
+caption de: Fertig: die Datei kann zur Maschine | en: Done: the file can go to the machine
+wait 1.5

@@ -19,13 +19,18 @@ One step per line; `#` starts a comment. Coordinates are drawing coordinates in 
 | `voice de: de_DE-thorsten-medium \| en: en_US-lessac-medium` | The Piper voice (else the first one of the language) |
 | `open file.cb` | Opens a drawing (relative to the script) |
 | `caption de: Text \| en: Text` | Shows and speaks a caption; the steps after it start when it has been spoken |
-| `wait 1.5` | Seconds as it is |
+| `wait 1.5` | Seconds as it is (in real time: toolpaths and the simulation go on meanwhile) |
 | `sketch` | Starts a new sketch |
 | `button Rectangle` | Moves to the button whose tooltip starts with this text (translated into the language of the video) and clicks it; in the sketch mode the sketch bar first |
 | `move x,y`, `click x,y` | Moves the pointer to (and clicks) a drawing coordinate; the tool sees the pointer move (rubber bands, dimension previews) |
 | `key H` | Presses a key (`H`, `Escape`, `Enter`, ...) |
 | `answer 12` | Answers the next value prompt, typed visibly; put it **before** the click that opens the prompt |
 | `zoom` | Zoom to fit |
+| `property ToolDiameter 6` | Sets a property of what the properties show (the name of the property in the code): scrolls to its row, types the value and enters it |
+| `gcode` | Produces the G-code with the toolbar button (into the recording's folder, without a file dialog) and shows the start of the file |
+| `close` | Closes the windows BamCam opened (the simulation) and the G-code shown |
+
+Windows BamCam opens (the 3D simulation) are recorded where they are over the main window.
 
 ## Recording one yourself
 
