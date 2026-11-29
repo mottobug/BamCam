@@ -15,6 +15,59 @@ public static class SketchCommands
     private static bool IsPointLike(Sketch s, int id) => s.IsPoint(id) || s.Geo(id) is { Kind: SketchGeometryKind.Point };
 
     /// <summary>
+    /// How a selection fits a constraint or dimension: not at all, not yet (more points or geometry to pick, also an
+    /// empty selection) or completely (it can be added now).
+    /// </summary>
+    public enum Fit { No, Partial, Complete }
+
+    /// <summary>
+    /// Whether the selection fits <paramref name="kind"/> (a constraint, or with <paramref name="dimension"/> a
+    /// dimension; its kind null = any dimension, or a horizontal / vertical distance, radius or diameter). Used to offer
+    /// only the fitting constraints and, when a constraint is chosen first, to know when enough has been picked.
+    /// </summary>
+    public static Fit FitOf(Sketch s, ConstraintKind? kind, bool dimension, IReadOnlyList<int> selection)
+    {
+        var p = selection.Where(id => IsPointLike(s, id)).Select(s.PointOf).Distinct().Count();
+        var l = selection.Count(id => IsLine(s, id));
+        var r = selection.Count(id => IsRound(s, id));
+        var g = l + r;
+        if (p + g == 0) return Fit.Partial;
+        Fit F(bool complete, bool partial) => complete ? Fit.Complete : partial ? Fit.Partial : Fit.No;
+        if (dimension)
+            return kind switch
+            {
+                ConstraintKind.HorizontalDistance or ConstraintKind.VerticalDistance =>
+                    F(p == 2 && g == 0 || l == 1 && p == 0 && r == 0, p == 1 && g == 0),
+                ConstraintKind.Radius or ConstraintKind.Diameter => F(r == 1 && p == 0 && l == 0, false),
+                _ => F(r == 1 && p == 0 && l == 0 || l == 1 && p == 0 && r == 0 || p == 2 && g == 0 || p == 1 && l == 1 && r == 0
+                       || l == 2 && p == 0 && r == 0, p == 1 && g == 0),
+            };
+        return kind switch
+        {
+            ConstraintKind.Coincident => F(p >= 2 && g == 0 || p >= 1 && g == 1, p == 1 && g == 0 || p == 0 && g == 1),
+            ConstraintKind.Horizontal or ConstraintKind.Vertical => F(l > 0 && p == 0 && r == 0 || p == 2 && g == 0, p == 1 && g == 0),
+            ConstraintKind.Parallel or ConstraintKind.Perpendicular => F(l >= 2 && r == 0 && p == 0, l == 1 && r == 0 && p == 0),
+            ConstraintKind.Tangent => F(g == 2 && r >= 1 && p == 0, g == 1 && p == 0),
+            ConstraintKind.Equal => F(p == 0 && (l >= 2 && r == 0 || r >= 2 && l == 0), p == 0 && g == 1),
+            ConstraintKind.Fix => Fit.Complete,
+            ConstraintKind.Midpoint => F(p == 1 && l == 1 && r == 0, p == 1 && g == 0 || p == 0 && l == 1 && r == 0),
+            ConstraintKind.Symmetric => F(p == 2 && l == 1 && r == 0, p <= 2 && l <= 1 && r == 0),
+            ConstraintKind.PointOnObject => F(p >= 1 && g == 1, p >= 1 && g == 0 || p == 0 && g == 1),
+            _ => Fit.No,
+        };
+    }
+
+    /// <summary>What to pick for a constraint or dimension, as the message shown when the selection does not fit.</summary>
+    public static string WhatToPick(ConstraintKind? kind, bool dimension)
+    {
+        var s = Sketch.CreateNew();
+        string? error;
+        if (dimension) AddDimension(s, [], kind, out error);
+        else AddConstraint(s, kind ?? ConstraintKind.Coincident, [], out error);
+        return error ?? "";
+    }
+
+    /// <summary>
     /// Adds the constraints of <paramref name="kind"/> for the selection (no dimensions). Returns the new constraint
     /// ids, or an empty list and the reason in <paramref name="error"/> when the selection does not fit.
     /// </summary>

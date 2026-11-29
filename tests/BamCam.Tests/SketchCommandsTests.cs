@@ -275,12 +275,56 @@ public class SketchCommandsTests
         SketchSolver.Solve(s);
         Assert.Equal(4, s.Measure(second), 7);
 
+        // The name alone takes the value (as "=" in SolidWorks).
+        second.Expression = "d1";
+        SketchSolver.Solve(s);
+        Assert.Equal(12, s.Measure(second), 7);
+
         // A reference dimension gives its measured value; a variable can use dimensions too.
         var c = s.AddLine(new(0, 40), new(6, 40));
         var reference = SketchCommands.AddDimension(s, [c.Id], null, out _)!;
         reference.Reference = true;
         s.Variables.Add(new SketchVariable { Name = "Half", Expression = $"{reference.Name} / 2" });
         Assert.Equal(3, s.NamedValues(out _)["Half"], 7);
+    }
+
+    [Fact]
+    public void A_selection_fits_a_constraint_completely_partly_or_not_at_all()
+    {
+        var s = Sketch.CreateNew();
+        var a = s.AddLine(new(0, 0), new(10, 0));
+        var b = s.AddLine(new(0, 20), new(8, 25));
+        var circle = s.AddCircle(new(30, 0), 5);
+        int p1 = a.Points[0], p2 = b.Points[1];
+        SketchCommands.Fit Fit(ConstraintKind? kind, params int[] sel) => SketchCommands.FitOf(s, kind, false, sel);
+        SketchCommands.Fit Dim(ConstraintKind? kind, params int[] sel) => SketchCommands.FitOf(s, kind, true, sel);
+
+        // Nothing selected: every constraint can be chosen first.
+        Assert.Equal(SketchCommands.Fit.Partial, Fit(ConstraintKind.Parallel));
+        Assert.Equal(SketchCommands.Fit.Complete, Fit(ConstraintKind.Horizontal, b.Id));
+        Assert.Equal(SketchCommands.Fit.Partial, Fit(ConstraintKind.Horizontal, p1));
+        Assert.Equal(SketchCommands.Fit.Complete, Fit(ConstraintKind.Horizontal, p1, p2));
+        Assert.Equal(SketchCommands.Fit.Partial, Fit(ConstraintKind.Parallel, a.Id));
+        Assert.Equal(SketchCommands.Fit.Complete, Fit(ConstraintKind.Parallel, a.Id, b.Id));
+        Assert.Equal(SketchCommands.Fit.No, Fit(ConstraintKind.Parallel, circle.Id));
+        Assert.Equal(SketchCommands.Fit.Complete, Fit(ConstraintKind.Tangent, a.Id, circle.Id));
+        Assert.Equal(SketchCommands.Fit.Partial, Fit(ConstraintKind.Midpoint, p2));
+        Assert.Equal(SketchCommands.Fit.Complete, Fit(ConstraintKind.Midpoint, p2, a.Id));
+        Assert.Equal(SketchCommands.Fit.No, Fit(ConstraintKind.Midpoint, p2, circle.Id));
+        Assert.Equal(SketchCommands.Fit.Partial, Fit(ConstraintKind.Symmetric, p1, p2));
+        Assert.Equal(SketchCommands.Fit.Complete, Fit(ConstraintKind.Coincident, p2, circle.Id));
+
+        // Dimensions: one line is complete (its length), one point waits for a second point or a line.
+        Assert.Equal(SketchCommands.Fit.Complete, Dim(null, a.Id));
+        Assert.Equal(SketchCommands.Fit.Partial, Dim(null, p1));
+        Assert.Equal(SketchCommands.Fit.Complete, Dim(null, a.Id, b.Id));
+        Assert.Equal(SketchCommands.Fit.No, Dim(ConstraintKind.Radius, a.Id));
+        Assert.Equal(SketchCommands.Fit.Complete, Dim(ConstraintKind.Radius, circle.Id));
+
+        // What fits completely can be added.
+        Assert.NotEmpty(SketchCommands.AddConstraint(s, ConstraintKind.Midpoint, [p2, a.Id], out _));
+        Assert.False(string.IsNullOrEmpty(SketchCommands.WhatToPick(ConstraintKind.Parallel, false)));
+        Assert.False(string.IsNullOrEmpty(SketchCommands.WhatToPick(null, true)));
     }
 
     [Fact]

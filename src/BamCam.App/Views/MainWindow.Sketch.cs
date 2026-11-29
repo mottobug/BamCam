@@ -42,6 +42,7 @@ public partial class MainWindow
     }
 
     private readonly List<(ToggleButton Button, SketchMode Mode)> _sketchModeButtons = [];
+    private readonly List<(ToggleButton Button, ConstraintKind? Kind, bool Dimension)> _sketchPickButtons = [];
     private ToggleButton? _constructionButton;
     private TextBlock? _sketchStatus;
 
@@ -50,6 +51,7 @@ public partial class MainWindow
         var p = SketchBarPanel;
         p.Children.Clear();
         _sketchModeButtons.Clear();
+        _sketchPickButtons.Clear();
 
         // The icons of the 24 x 24 box scaled to 18 px, as in the main toolbar; the name is in the tooltip.
         Control Icon(string key)
@@ -88,6 +90,14 @@ public partial class MainWindow
             Setup(b, icon, text, tip, () => tool.SetMode(mode));
             _sketchModeButtons.Add((b, mode));
         }
+        // A constraint or dimension: applied to a fitting selection, or chosen first and then the elements are clicked.
+        void PickButton(string icon, string text, string tip, ConstraintKind? kind, bool dimension, Action action)
+        {
+            var b = new ToggleButton();
+            Setup(b, icon, text, tip, action);
+            ToolTip.SetShowOnDisabled(b, true);
+            _sketchPickButtons.Add((b, kind, dimension));
+        }
         void Gap() => p.Children.Add(new Border { Width = 1, Margin = new Thickness(5, 3), Background = Brushes.Gray });
 
         Cmd(null, T("Finish"), T("Keep the sketch and leave the sketch mode (Enter)"), tool.Finish).FontWeight = FontWeight.Bold;
@@ -105,24 +115,21 @@ public partial class MainWindow
             T("Construction geometry helps with constraints but is not part of the outlines. Switches the selected geometry, or what is drawn next (X)"),
             tool.ToggleConstruction);
         Gap();
-        Cmd("IconSkCoincident", T("Coincident"), T("Selected points on one place, or points on a line, circle or arc (K)"), () => tool.Constrain(ConstraintKind.Coincident));
-        Cmd("IconSkHorizontal", T("Horizontal"), T("Selected lines, or two points, horizontal (H)"), () => tool.Constrain(ConstraintKind.Horizontal));
-        Cmd("IconSkVertical", T("Vertical"), T("Selected lines, or two points, vertical (V)"), () => tool.Constrain(ConstraintKind.Vertical));
-        Cmd("IconSkParallel", T("Parallel"), T("Selected lines parallel"), () => tool.Constrain(ConstraintKind.Parallel));
-        Cmd("IconSkPerpendicular", T("Perpendicular"), T("Two selected lines at right angles"), () => tool.Constrain(ConstraintKind.Perpendicular));
-        Cmd("IconSkTangent", T("Tangent"), T("A line and a circle or arc, or two circles or arcs, touching (T)"), () => tool.Constrain(ConstraintKind.Tangent));
-        Cmd("IconSkEqual", T("Equal"), T("Selected lines of equal length, or circles and arcs of equal radius (E)"), () => tool.Constrain(ConstraintKind.Equal));
-        Cmd("IconSkMidpoint", T("Midpoint"), T("A point in the middle of a line (M)"), () => tool.Constrain(ConstraintKind.Midpoint));
-        Cmd("IconSkSymmetric", T("Symmetric"), T("Two points symmetric about a line"), () => tool.Constrain(ConstraintKind.Symmetric));
-        Cmd("IconSkFix", T("Fix"), T("Selected points (or the points of selected geometry) fixed where they are (F)"), () => tool.Constrain(ConstraintKind.Fix));
+        PickButton("IconSkCoincident", T("Coincident"), T("Selected points on one place, or points on a line, circle or arc (K)"), ConstraintKind.Coincident, false, () => tool.Constrain(ConstraintKind.Coincident));
+        PickButton("IconSkHorizontal", T("Horizontal"), T("Selected lines, or two points, horizontal (H)"), ConstraintKind.Horizontal, false, () => tool.Constrain(ConstraintKind.Horizontal));
+        PickButton("IconSkVertical", T("Vertical"), T("Selected lines, or two points, vertical (V)"), ConstraintKind.Vertical, false, () => tool.Constrain(ConstraintKind.Vertical));
+        PickButton("IconSkParallel", T("Parallel"), T("Selected lines parallel"), ConstraintKind.Parallel, false, () => tool.Constrain(ConstraintKind.Parallel));
+        PickButton("IconSkPerpendicular", T("Perpendicular"), T("Two selected lines at right angles"), ConstraintKind.Perpendicular, false, () => tool.Constrain(ConstraintKind.Perpendicular));
+        PickButton("IconSkTangent", T("Tangent"), T("A line and a circle or arc, or two circles or arcs, touching (T)"), ConstraintKind.Tangent, false, () => tool.Constrain(ConstraintKind.Tangent));
+        PickButton("IconSkEqual", T("Equal"), T("Selected lines of equal length, or circles and arcs of equal radius (E)"), ConstraintKind.Equal, false, () => tool.Constrain(ConstraintKind.Equal));
+        PickButton("IconSkMidpoint", T("Midpoint"), T("A point in the middle of a line (M)"), ConstraintKind.Midpoint, false, () => tool.Constrain(ConstraintKind.Midpoint));
+        PickButton("IconSkSymmetric", T("Symmetric"), T("Two points symmetric about a line"), ConstraintKind.Symmetric, false, () => tool.Constrain(ConstraintKind.Symmetric));
+        PickButton("IconSkFix", T("Fix"), T("Selected points (or the points of selected geometry) fixed where they are (F)"), ConstraintKind.Fix, false, () => tool.Constrain(ConstraintKind.Fix));
         Gap();
         Cmd("IconSkFillet", T("Fillet"), T("Round the selected corners (points where two lines meet, or two lines) with a radius (G)"), () => tool.RoundCorners(chamfer: false));
         Cmd("IconSkChamfer", T("Chamfer"), T("Chamfer the selected corners: the same length off both lines (N)"), () => tool.RoundCorners(chamfer: true));
         Gap();
-        Cmd("IconSkDimension", T("Dimension"), T("Length of a line, distance of two points or a point and a line, diameter of a circle, radius of an arc, angle of two lines (D)"), () => tool.Dimension());
-        Cmd("IconSkDimX", T("Horizontal Dim."), T("Horizontal distance of two points or of the ends of a line"), () => tool.Dimension(ConstraintKind.HorizontalDistance));
-        Cmd("IconSkDimY", T("Vertical Dim."), T("Vertical distance of two points or of the ends of a line"), () => tool.Dimension(ConstraintKind.VerticalDistance));
-        Cmd("IconSkRadius", T("Radius"), T("Radius instead of the diameter of a circle"), () => tool.Dimension(ConstraintKind.Radius));
+        PickButton("IconSkDimension", T("Dimension"), T("Click a line, two points, a point and a line, two lines (angle or distance) or a circle, then place the dimension: above or below along X, left or right along Y, between direct; in a circle the radius, outside the diameter (D)"), null, true, () => tool.Dimension());
         Cmd(null, T("Variables..."), T("Named values the dimensions can use in formulas, e.g. Width = 60, Height = Width / 3"), tool.EditVariables);
         Gap();
         Cmd("IconSkDelete", T("Delete"), T("Delete the selected geometry and constraints (Del)"), tool.DeleteSelection);
@@ -134,7 +141,15 @@ public partial class MainWindow
 
     private void UpdateSketchBar(SketchTool tool)
     {
-        foreach (var (button, mode) in _sketchModeButtons) button.IsChecked = tool.Mode == mode;
+        foreach (var (button, mode) in _sketchModeButtons) button.IsChecked = tool.Mode == mode && !(mode == SketchMode.Select && tool.Picking);
+        // The chosen constraint or dimension is pressed; those that do not fit the selection are greyed out.
+        foreach (var (button, kind, dimension) in _sketchPickButtons)
+        {
+            button.IsChecked = tool.IsPicking(kind, dimension);
+            var fits = tool.Mode != SketchMode.Select || tool.FitOf(kind, dimension) != SketchCommands.Fit.No;
+            button.IsEnabled = fits;
+            button.Opacity = fits ? 1 : 0.35;
+        }
         if (_constructionButton != null) _constructionButton.IsChecked = tool.ConstructionMode;
         if (_sketchStatus != null)
         {

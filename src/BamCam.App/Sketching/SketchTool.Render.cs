@@ -112,6 +112,33 @@ public sealed partial class SketchTool
         DrawPreview(dc, view);
 
         DrawSnapMarker(dc);
+        DrawDimensionPreview(dc);
+    }
+
+    /// <summary>
+    /// While the dimension tool places a dimension: it as it would be with its label at the cursor (along X, along Y or
+    /// direct; radius or diameter), drawn into a copy of the sketch.
+    /// </summary>
+    private void DrawDimensionPreview(DrawingContext dc)
+    {
+        if (!Placing) return;
+        var copy = _s.Clone();
+        if (SketchCommands.AddDimension(copy, _selection.ToList(), DimensionKindAt(_cursor), out _) is not { } c) return;
+        SetLabel(copy, c, _cursor);
+        c.Name = null;
+        var labels = _labels.Count;
+        var real = _s;
+        _s = copy;
+        try
+        {
+            DrawDimension(dc, c, bad: false);
+        }
+        finally
+        {
+            _s = real;
+            // The preview label is not a dimension of the sketch: clicks must not hit it.
+            _labels.RemoveRange(labels, _labels.Count - labels);
+        }
     }
 
     /// <summary>

@@ -224,21 +224,27 @@ operations machine, and drawings also store them as plain polylines, so CamBam s
   *Midpoint* (`M`), *Symmetric* (two points and the line of symmetry) and *Fix* (`F`). A constraint that contradicts
   others or that they already give is not added; the message window says why. A midpoint, or a coincidence with an end of a
   line or arc, replaces a point-on-object it includes.
+  **Two ways:** select first, then click the constraint (only those that fit the selection can be clicked, the others
+  are greyed out); or click the constraint first, then the points and lines it applies to: it is added as soon as they
+  fit, and stays chosen for the next ones (the prompt line says what to click) until `Esc` or *Select*.
 - **Fillet** (`G`) and **Chamfer** (`N`): select corners (points where two lines meet, or two lines that meet) and give
   the radius or the length cut off each line, a number or a formula. The lines are shortened and joined by a tangent
   arc or a straight chamfer; the radius or chamfer length becomes a dimension you can change later. The old corner
   stays as a construction point on both lines, and what held it (dimensions, a corner on the origin, the length of
   a side) holds it still, so the size of the part does not change.
-- **Dimensions** (`D`): one line → its length, two points → their distance, a point and a line → the distance between
-  them, a circle → its diameter (*Radius* for the radius), an arc → its radius, two lines → the angle between them (or
-  their distance when they are parallel). *Horizontal Dim.* and *Vertical Dim.* measure along X or Y only; their labels
-start with `X` or `Y` (e.g. `X 60`), while a direct distance has no mark. To dimension from the origin, select the
-cross together with a point or line. The value may be
+- **Dimensions** (`D`), one tool as Smart Dimension in SolidWorks: click (or select before) what to measure, then the
+  dimension follows the mouse and a click places it; then give its value. One line → its length, two points → their
+  distance, a point and a line → the distance between them, two lines → the angle between them (or their distance
+  when they are parallel), a circle → its diameter or radius, an arc → its radius. Until it is placed, a further line or
+  point can be clicked (the second line of an angle). Where it is placed decides what a length or distance measures:
+  above or below → along X (label `X 60`), left or right → along Y (`Y 30`), between → the direct distance (no mark);
+  in a circle → the radius, outside → the diameter. `Enter` places it beside what it measures. To dimension from the
+  origin, click the cross together with a point or line. The value may be
   a formula of the sketch's **variables** (*Variables...*, one per line: `Width = 60`, `Height = Width / 3 + 5`;
   `+ - * / ^`, parentheses, `sqrt`, `abs`, `min`, `max`, `round`, `sin`, `cos`, `tan` and their inverses in degrees,
   `pi`). Double-click a dimension to change it; an empty value makes it a reference dimension, shown in parentheses,
   which only measures. A dimension that would over-constrain the sketch becomes a reference dimension by itself.
-  Every dimension has a **name** shown in front of its label (`d1`, `d2`, ...): a formula can use it, so `d1 / 3`
+  Every dimension has a **name** shown in front of its label (`d1`, `d2`, ...): a formula can use it: `d1` alone takes its value (as `=` in SolidWorks), `d1 / 3`
   keeps one line a third of the length of the line dimensioned `d1`, also when `d1` changes (a reference dimension
   gives its measured value). Variables can use dimension names too.
 - **Colours:** green = fully determined, blue = can still move, red = constraints that contradict or repeat each other;

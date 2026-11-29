@@ -147,7 +147,7 @@ public sealed partial class SketchTool : ViewTool
         }
     }
 
-    public override string Prompt => (Mode switch
+    public override string Prompt => (_pick is { } pick ? PickPrompt(pick.Kind, pick.Dimension) : Mode switch
     {
         SketchMode.Line => _lineStart == null ? T("Sketch line: click the start point") : T("Sketch line: click the next point  [Enter / Esc = end the chain]"),
         SketchMode.Rectangle => _first == null ? T("Sketch rectangle: click the first corner") : T("Sketch rectangle: click the opposite corner"),
@@ -157,6 +157,11 @@ public sealed partial class SketchTool : ViewTool
         SketchMode.Point => T("Sketch point: click a point"),
         _ => T("Sketch: select and drag geometry; double-click a dimension to change it  [Enter = finish, Del = delete]"),
     }) + "    — " + StatusText;
+
+    /// <summary>What to click while a constraint or dimension is chosen.</summary>
+    private string PickPrompt(ConstraintKind? kind, bool dimension) => Placing
+        ? T("Dimension: click to place it (above or below: along X, left or right: along Y, between: direct; in a circle: radius), or click a further line or point  [Enter = place beside it, Esc = end]")
+        : F("{0}  [Esc = end]", SketchCommands.WhatToPick(kind, dimension));
 
     // A finished or cancelled sketch writes no prompt: Esc finishes and then updated the prompt, which put the sketch's
     // text back into the prompt bar after the next tool had cleared it.
@@ -193,6 +198,7 @@ public sealed partial class SketchTool : ViewTool
     public void SetMode(SketchMode mode)
     {
         Mode = mode;
+        _pick = null;
         ResetDrawing();
         if (mode != SketchMode.Select) _selection.Clear();
         UpdatePrompt();
@@ -215,8 +221,108 @@ public sealed partial class SketchTool : ViewTool
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Adds a constraint of <paramref name="kind"/> to the selection.</summary>
+    // ------------------------------------------------------------------ constraints and dimensions
+
+    /// <summary>
+    /// A constraint or dimension chosen before what it applies to (as in SolidWorks): the clicks then pick the points
+    /// and geometry, and it is added as soon as they fit. It stays chosen for the next ones until Esc.
+    /// </summary>
+    private (ConstraintKind? Kind, bool Dimension)? _pick;
+
+    /// <summary>Whether a constraint or dimension is chosen and waits for its points and geometry.</summary>
+    public bool Picking => _pick != null;
+
+    /// <summary>Whether this constraint or dimension is chosen and waits for its points and geometry.</summary>
+    public bool IsPicking(ConstraintKind? kind, bool dimension) => _pick is { } p && p.Kind == kind && p.Dimension == dimension;
+
+    /// <summary>How the selection fits a constraint or dimension (the sketch bar offers only those that fit).</summary>
+    public SketchCommands.Fit FitOf(ConstraintKind? kind, bool dimension) => SketchCommands.FitOf(_s, kind, dimension, _selection.ToList());
+
+    /// <summary>
+    /// A constraint of <paramref name="kind"/>: added to the selection at once when it fits; otherwise (nothing or not
+    /// enough selected) chosen, and the next clicks pick what it applies to.
+    /// </summary>
     public void Constrain(ConstraintKind kind)
+    {
+        if (_pick == null && FitOf(kind, false) == SketchCommands.Fit.Complete) ApplyConstraint(kind);
+        else StartPick(kind, dimension: false);
+    }
+
+    /// <summary>
+    /// The dimension tool (as Smart Dimension in SolidWorks): what is selected, or what is clicked next, is measured;
+    /// the dimension then follows the mouse, and where it is placed decides along X, along Y or direct, and radius or
+    /// diameter of a circle (see <see cref="DimensionKindAt"/>).
+    /// </summary>
+    public void Dimension() => StartPick(null, dimension: true);
+
+    private void StartPick(ConstraintKind? kind, bool dimension)
+    {
+        if (Mode != SketchMode.Select) SetMode(SketchMode.Select);
+        // What is selected already counts as picked when it can be part of it.
+        _selection.RemoveWhere(id => _s.Constraint(id) != null);
+        if (SketchCommands.FitOf(_s, kind, dimension, _selection.ToList()) == SketchCommands.Fit.No) _selection.Clear();
+        _pick = (kind, dimension);
+        UpdatePrompt();
+        Host.Invalidate();
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void EndPick()
+    {
+        _pick = null;
+        _selection.Clear();
+        UpdatePrompt();
+        Host.Invalidate();
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>The dimension tool has what it measures: the dimension follows the mouse until a click places it.</summary>
+    private bool Placing => _pick is { Dimension: true } && FitOf(null, true) == SketchCommands.Fit.Complete;
+
+    /// <summary>A click while a constraint or dimension is chosen: picks the point or geometry there.</summary>
+    private void PickAt(Point screen)
+    {
+        if (_pick is not { } pick) return;
+        var hit = HitAt(screen);
+        var id = hit.Point ?? hit.Geo;
+        if (pick.Dimension)
+        {
+            // Another line or point that still fits is added (a second line for an angle or a distance); a click
+            // anywhere else places the dimension.
+            // (A click on what is measured already places it too: the label often goes right beside it.)
+            if (id != null && Placing && (_selection.Contains(id.Value) || _selection.Any(g => _s.Geo(g)?.Points.Contains(id.Value) == true)
+                    || SketchCommands.FitOf(_s, null, true, [.. _selection, id.Value]) == SketchCommands.Fit.No))
+                id = null;
+            if (id == null)
+            {
+                if (Placing) _ = ApplyDimension(DimensionKindAt(_cursor), _cursor);
+                UpdatePrompt();
+                Host.Invalidate();
+                StateChanged?.Invoke(this, EventArgs.Empty);
+                return;
+            }
+        }
+        if (id == null) return;
+        if (!_selection.Add(id.Value)) _selection.Remove(id.Value);
+        var fit = FitOf(pick.Kind, pick.Dimension);
+        if (fit == SketchCommands.Fit.No)
+        {
+            // Does not fit with what was picked before: start again with this one, if it can begin it.
+            _log(SketchCommands.WhatToPick(pick.Kind, pick.Dimension));
+            _selection.Clear();
+            _selection.Add(id.Value);
+            fit = FitOf(pick.Kind, pick.Dimension);
+            if (fit == SketchCommands.Fit.No) _selection.Clear();
+        }
+        // A constraint is added as soon as it fits; a dimension waits to be placed.
+        if (fit == SketchCommands.Fit.Complete && !pick.Dimension) ApplyConstraint(pick.Kind!.Value);
+        UpdatePrompt();
+        Host.Invalidate();
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Adds a constraint of <paramref name="kind"/> to the selection.</summary>
+    private void ApplyConstraint(ConstraintKind kind)
     {
         Remember();
         var made = SketchCommands.AddConstraint(_s, kind, _selection.ToList(), out var error);
@@ -224,26 +330,67 @@ public sealed partial class SketchTool : ViewTool
         {
             _undo.RemoveAt(_undo.Count - 1);
             _log(error ?? T("The selection does not fit this constraint."));
+            if (_pick != null) _selection.Clear();
             return;
         }
+        if (_pick != null) _selection.Clear();
         _result = SketchCommands.Settle(_s, made, out var settleError);
         if (settleError != null) _log(settleError);
         AfterChange(solve: false);
     }
 
-    /// <summary>Adds a dimension to the selection and asks for its value.</summary>
-    public async void Dimension(ConstraintKind? kind = null)
+    /// <summary>
+    /// What the dimension of the selection measures when its label is at <paramref name="at"/> (sketch coordinates):
+    /// for two points or a line, above or below them along X, left or right of them along Y, otherwise the direct
+    /// distance; for a circle, inside it the radius, outside the diameter. Null: the usual kind (see
+    /// <see cref="SketchCommands.AddDimension"/>).
+    /// </summary>
+    private ConstraintKind? DimensionKindAt(Point2 at)
+    {
+        var sel = _selection.ToList();
+        var points = sel.Where(id => _s.IsPoint(id) || _s.Geo(id) is { Kind: SketchGeometryKind.Point }).Select(_s.PointOf).Distinct().ToList();
+        var geometry = sel.Select(_s.Geo).Where(g => g is { Kind: not SketchGeometryKind.Point }).Cast<SketchGeometry>().ToList();
+        if (points.Count == 0 && geometry is [{ Kind: SketchGeometryKind.Circle } circle])
+        {
+            var (centre, r) = _s.CircleOf(circle);
+            return Point2.Distance(centre, at) < r ? ConstraintKind.Radius : ConstraintKind.Diameter;
+        }
+        (Point2 A, Point2 B)? ends = points.Count == 2 && geometry.Count == 0 ? (_s.P(points[0]), _s.P(points[1]))
+            : points.Count == 0 && geometry is [{ Kind: SketchGeometryKind.Line } line] ? (_s.P(line.Points[0]), _s.P(line.Points[1]))
+            : null;
+        if (ends is not var (a, b)) return null;
+        var insideX = at.X >= Math.Min(a.X, b.X) && at.X <= Math.Max(a.X, b.X);
+        var insideY = at.Y >= Math.Min(a.Y, b.Y) && at.Y <= Math.Max(a.Y, b.Y);
+        if (insideX && !insideY) return ConstraintKind.HorizontalDistance;
+        if (insideY && !insideX) return ConstraintKind.VerticalDistance;
+        return null;
+    }
+
+    /// <summary>
+    /// Adds a dimension to the selection and asks for its value; its label at <paramref name="at"/>, or placed beside
+    /// what it measures.
+    /// </summary>
+    private async Task ApplyDimension(ConstraintKind? kind, Point2? at = null)
     {
         var copy = _s.Clone();
         var c = SketchCommands.AddDimension(copy, _selection.ToList(), kind, out var error);
+        // Chosen first: the picks are used up whatever the answer is.
+        if (_pick != null) _selection.Clear();
         if (c == null)
         {
             _log(error ?? "");
+            StateChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
-        PlaceLabel(copy, c);
-        var value = await _ask(F("Dimension {0}", c.Name ?? ""), T("Value or formula (variables of the sketch and other dimensions by name, e.g. d1 / 3):"), c.Expression ?? "");
-        if (value == null) return;
+        if (at is { } labelAt) SetLabel(copy, c, labelAt);
+        else PlaceLabel(copy, c);
+        var value = await _ask(F("Dimension {0}", c.Name ?? ""), T("Value or formula (variables of the sketch and other dimensions by name: d1 takes its value, d1 / 3 a third):"), c.Expression ?? "");
+        if (value == null)
+        {
+            Host.Invalidate();
+            StateChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
         Remember();
         c.Expression = value.Trim();
         _s = copy;
@@ -381,6 +528,8 @@ public sealed partial class SketchTool : ViewTool
             case Key.Escape:
                 if (Mode == SketchMode.Line && _lineStart != null || _first != null) ResetDrawing();
                 else if (Mode != SketchMode.Select) SetMode(SketchMode.Select);
+                // A chosen constraint or dimension: first the picks go, then it ends.
+                else if (_pick != null && _selection.Count == 0) EndPick();
                 else if (_selection.Count > 0) _selection.Clear();
                 else
                 {
@@ -389,9 +538,12 @@ public sealed partial class SketchTool : ViewTool
                 }
                 UpdatePrompt();
                 Host.Invalidate();
+                StateChanged?.Invoke(this, EventArgs.Empty);
                 return true;
             case Key.Enter or Key.Return:
                 if (Mode == SketchMode.Line && _lineStart != null) { ResetDrawing(); UpdatePrompt(); Host.Invalidate(); }
+                else if (Placing) _ = ApplyDimension(null);
+                else if (_pick != null) EndPick();
                 else Finish();
                 return true;
             case Key.Delete or Key.Back: DeleteSelection(); return true;

@@ -330,6 +330,13 @@ public sealed partial class SketchTool
             Click(SnapAt(screen, world));
             return;
         }
+        // A constraint or dimension chosen first: the click picks what it applies to (no dragging).
+        if (_pick != null)
+        {
+            _drag = DragKind.None;
+            PickAt(screen);
+            return;
+        }
         _pressScreen = screen;
         _pressLocal = ToLocal(Host.View.ToWorld(screen));
         _pressSnapped = ToLocal(world);
@@ -413,7 +420,7 @@ public sealed partial class SketchTool
 
     public override void PointerReleased(Point screen, Point2 world, MouseButton button, KeyModifiers mods)
     {
-        if (button != MouseButton.Left || Mode != SketchMode.Select) return;
+        if (button != MouseButton.Left || Mode != SketchMode.Select || _pick != null) return;
         var add = mods.HasFlag(KeyModifiers.Control) || mods.HasFlag(KeyModifiers.Shift);
         if (_drag == DragKind.Box && _moved)
         {
@@ -461,7 +468,7 @@ public sealed partial class SketchTool
     {
         if (_s.Constraint(id) is not { } dim) return;
         var current = dim.Reference ? SketchCommands.Format(_s.Measure(dim)) : dim.Expression ?? "";
-        var value = await _ask(F("Dimension {0}", dim.Name ?? ""), T("Value or formula (variables of the sketch and other dimensions by name, e.g. d1 / 3); empty = reference dimension:"), current);
+        var value = await _ask(F("Dimension {0}", dim.Name ?? ""), T("Value or formula (variables of the sketch and other dimensions by name: d1 takes its value, d1 / 3 a third); empty = reference dimension:"), current);
         if (value == null || _s.Constraint(id) is not { } c) return;
         Remember();
         if (value.Trim().Length == 0)
@@ -495,6 +502,34 @@ public sealed partial class SketchTool
     }
 
     /// <summary>Default place of a new dimension's label: a little to the side of what it measures.</summary>
+    /// <summary>The point a dimension's label is placed relative to (as the drawing of the dimension uses it).</summary>
+    private Point2 LabelAnchor(Sketch s, SketchConstraint c)
+    {
+        switch (c.Kind)
+        {
+            case ConstraintKind.Radius or ConstraintKind.Diameter when s.Geo(c.Refs[0]) is { } g:
+                return s.CircleOf(g).Center;
+            case ConstraintKind.Angle when s.Geo(c.Refs[0]) is { } l1 && s.Geo(c.Refs[1]) is { } l2:
+                return Intersection(s.P(l1.Points[0]), s.P(l1.Points[1]), s.P(l2.Points[0]), s.P(l2.Points[1]))
+                       ?? (s.P(l1.Points[0]) + s.P(l2.Points[0])) * 0.5;
+            default:
+            {
+                var (a, b) = c.Refs.Length == 2 && s.Geo(c.Refs[1]) is { Kind: SketchGeometryKind.Line } line
+                    ? (s.P(s.PointOf(c.Refs[0])), Project(s, line, s.P(s.PointOf(c.Refs[0]))))
+                    : s.Ends(c.Refs);
+                return (a + b) * 0.5;
+            }
+        }
+    }
+
+    /// <summary>Puts the label of a dimension at <paramref name="at"/> (sketch coordinates).</summary>
+    private void SetLabel(Sketch s, SketchConstraint c, Point2 at)
+    {
+        var offset = at - LabelAnchor(s, c);
+        c.LabelX = offset.X;
+        c.LabelY = offset.Y;
+    }
+
     private void PlaceLabel(Sketch s, SketchConstraint c)
     {
         var offset = Pixels(30);
