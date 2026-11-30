@@ -147,11 +147,20 @@ public static class TurningSimulation
             default:
             {
                 var toCenter = NoseOffset(op, r);
-                var path = Path2.FromPoints(points.Select(p => p + toCenter), false);
+                var centres = points.Select(p => p + toCenter).ToList();
+                var path = Path2.FromPoints(centres, false);
                 if (points.Count == 1 || path.Count < 2 || path.Length < 1e-9)
-                    yield return Circle(points[0] + toCenter, r);
+                    yield return Circle(centres[0], r);
                 else
                     foreach (var p in Polygons.OffsetOpen(path, Math.Max(r, 1e-3), 0.005)) yield return p;
+                // Without the insert's shape only the nose is known, but the insert and its holder lie behind it: outside
+                // the nose for external turning, towards the axis for internal turning. What is there goes as the tool
+                // passes; otherwise a skin outside the nose stayed on the part (one cut of 1 mm with a 0.8 mm nose left
+                // 0.2 mm of the stock all along).
+                var behind = Internal(op) ? 0.0 : top;
+                foreach (var (a, b) in centres.Zip(centres.Skip(1)))
+                    if (Math.Abs(b.X - a.X) > 1e-9)
+                        yield return Path2.FromPoints([a, b, new Point2(b.X, behind), new Point2(a.X, behind)], true);
                 break;
             }
         }
