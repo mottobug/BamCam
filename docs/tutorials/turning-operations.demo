@@ -1,0 +1,52 @@
+# BamCam tutorial: turning – the operations of a shaft one by one, and the G-code.
+# Steps: see docs/tutorials/README.md. The drawing is examples_to_test/Shaft (turning).cb.
+
+title de: Drehen: die Bearbeitungen im Einzelnen | en: Turning: the operations one by one
+order 5
+size 1280 720
+fps 25
+pace 1.4
+
+open ../../examples_to_test/Shaft (turning).cb
+caption de: Die Welle hat fünf Drehbearbeitungen. Ein Klick zeigt ihre Eigenschaften | en: The shaft has five turning operations. A click shows their properties
+button Generate toolpaths (Ctrl+T)
+wait 1.5
+zoom
+
+caption de: Plandrehen: die Stirnfläche, in Zustellungen von 0,5 mm | en: Facing: the end face, in cuts of 0.5 mm
+tree Facing
+highlight properties
+wait 1.5
+highlight none
+
+caption de: Längsdrehen: die Außenkontur in mehreren Schnitten | en: Turning: the outer outline in several cuts
+tree Turning
+wait 2
+
+caption de: Der Freistich wird in Schritten eingestochen | en: The relief groove is plunged in steps
+tree Relief groove
+wait 2
+
+caption de: Das Gewinde M16x2: Steigung 2 mm, die Tiefe ergibt sich aus der Steigung | en: The thread M16x2: a pitch of 2 mm, the depth follows from the pitch
+tree Thread M16x2
+wait 1.5
+
+caption de: Zwei Leerschnitte am Ende statt einem: für ein sauberes Gewinde | en: Two spring passes at the end instead of one: for a clean thread
+property SpringPasses 2
+wait 0.5
+
+caption de: Die Zentrierbohrung auf der Drehachse | en: The centre hole on the axis of rotation
+tree Centre hole
+wait 2
+
+caption de: Werkzeugwege neu erzeugen | en: Generate the toolpaths again
+button Generate toolpaths (Ctrl+T)
+wait 1.5
+
+caption de: Der G-Code für die Drehmaschine, in der Drehebene G18: X quer zur Achse, Z entlang der Achse | en: The G-code for the lathe, in the turning plane G18: X across the axis, Z along it
+gcode
+wait 3.5
+close
+
+caption de: Fertig: die Datei kann zur Drehmaschine | en: Done: the file can go to the lathe
+wait 1.5

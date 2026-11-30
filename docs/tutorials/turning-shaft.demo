@@ -1,0 +1,40 @@
+# BamCam tutorial: turning – a shaft from the profile to the part (overview).
+# Steps: see docs/tutorials/README.md. The drawing is examples_to_test/Shaft (turning).cb.
+
+title de: Drehen: eine Welle | en: Turning: a shaft
+order 4
+size 1280 720
+fps 25
+pace 1.4
+
+open ../../examples_to_test/Shaft (turning).cb
+caption de: Drehen mit BamCam, am Beispiel einer Welle | en: Turning with BamCam, with a shaft as the example
+wait 0.5
+
+highlight drawing
+caption de: Gezeichnet wird nur die halbe Kontur, auf einer Seite der Drehachse | en: Only half of the outline is drawn, on one side of the axis of rotation
+wait 0.5
+caption de: Die Drehachse ist die X-Achse der Zeichnung, das Rohteil ist der Zylinder in Orange | en: The axis of rotation is the X axis of the drawing, the stock is the cylinder in orange
+wait 0.5
+highlight none
+
+highlight tree
+caption de: Fünf Bearbeitungen: plandrehen, längsdrehen, Freistich, Gewinde und Zentrierbohrung | en: Five operations: facing, turning, a relief groove, a thread and a centre hole
+wait 0.8
+highlight none
+
+caption de: Werkzeugwege erzeugen | en: Generate the toolpaths
+button Generate toolpaths (Ctrl+T)
+wait 1.5
+zoom
+
+caption de: Blau die Schnitte des Drehmeißels, rot gestrichelt die Eilgänge | en: In blue the cuts of the tool, dashed red the rapid moves
+wait 1.5
+
+caption de: Die Drehsimulation zeigt das Werkstück nach jeder Bearbeitung | en: The turning simulation shows the part after each operation
+button 3D simulation (Ctrl+Shift+T)
+wait 5
+close
+
+caption de: Wie die einzelnen Bearbeitungen eingestellt werden, zeigt das nächste Video | en: How each operation is set up is shown in the next video
+wait 1.5
