@@ -22,18 +22,12 @@ permissions:
   actions: read
 
 jobs:
-  deploy:
+  # Building and publishing are two jobs, as in GitHub's own Pages workflow: published in the same job right after
+  # the upload, the site was sometimes not found yet ("No artifacts named github-pages were found").
+  build:
     # A finished build of a release tag (v...), not every build of main or a pull request.
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
-    # On the job, not the workflow: a run skipped by the condition above must not cancel a running one (it did, as
-    # every build of main starts this workflow too). Queued, not cancelled: a recording takes a few minutes.
-    concurrency:
-      group: pages
-      cancel-in-progress: false
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
       - name: Assemble site
@@ -105,5 +99,18 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+
+  deploy:
+    needs: build
+    # On the job, not the workflow: a run skipped by the condition above must not cancel a running one (it did, as
+    # every build of main starts this workflow too). Queued, not cancelled.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5
