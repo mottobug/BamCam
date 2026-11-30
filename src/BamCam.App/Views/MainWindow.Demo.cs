@@ -666,17 +666,21 @@ public partial class MainWindow
         var name = Path.GetFileName(_demoOut.TrimEnd(Path.DirectorySeparatorChar)) + ".mp4";
         var video = Path.Combine(Path.GetDirectoryName(_demoOut)!, name);
         var narration = WriteNarration();
-        List<string> args = ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "frames.txt"];
+        // -nostdin: started by a window program, ffmpeg otherwise polls an input it cannot read for keys (q to quit)
+        // and could spin there for good with the CPU at full load.
+        List<string> args = ["-nostdin", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "frames.txt"];
         if (narration != null) args.AddRange(["-i", narration]);
         args.AddRange(["-vf", $"fps={_demoFps},scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20"]);
-        if (narration != null) args.AddRange(["-c:a", "aac", "-b:a", "96k"]);
+        // The encoder chooses the bitrate: a fixed 96k made the AAC encoder hang with some narrations (mono 22 kHz).
+        if (narration != null) args.AddRange(["-c:a", "aac"]);
         args.Add(video);
         try
         {
             using var ffmpeg = Process.Start(new ProcessStartInfo("ffmpeg", args)
             {
-                WorkingDirectory = _demoOut, UseShellExecute = false,
+                WorkingDirectory = _demoOut, UseShellExecute = false, RedirectStandardInput = true,
             });
+            ffmpeg?.StandardInput.Close();
             // Never wait forever: a hanging ffmpeg is stopped (and the window does not hang with it).
             if (ffmpeg != null && !ffmpeg.WaitForExit(TimeSpan.FromMinutes(10)))
             {
