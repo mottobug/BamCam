@@ -42,9 +42,12 @@ public partial class MainWindow
     }
 
     private readonly List<(ToggleButton Button, SketchMode Mode)> _sketchModeButtons = [];
+    /// <summary>The groups of the sketch bar follow the drawing mode (chosen by its key).</summary>
+    private readonly List<Action<SketchMode>> _sketchGroupFollow = [];
+    /// <summary>The tool last chosen in each group of the sketch bar.</summary>
+    private static readonly Dictionary<string, int> _sketchGroupChoice = [];
     private readonly List<(ToggleButton Button, ConstraintKind? Kind, bool Dimension)> _sketchPickButtons = [];
     private ToggleButton? _constructionButton;
-    private TextBlock? _sketchStatus;
 
     private void BuildSketchBar(SketchTool tool)
     {
@@ -52,6 +55,7 @@ public partial class MainWindow
         p.Children.Clear();
         _sketchModeButtons.Clear();
         _sketchPickButtons.Clear();
+        _sketchGroupFollow.Clear();
 
         // The icons of the 24 x 24 box scaled to 18 px, as in the main toolbar; the name is in the tooltip.
         Control Icon(string key)
@@ -100,15 +104,79 @@ public partial class MainWindow
         }
         void Gap() => p.Children.Add(new Border { Width = 1, Margin = new Thickness(5, 3), Background = Brushes.Gray });
 
-        Cmd(null, T("Finish"), T("Keep the sketch and leave the sketch mode (Enter)"), tool.Finish).FontWeight = FontWeight.Bold;
-        Cmd(null, T("Cancel"), T("Drop the changes of this sketch session"), tool.Cancel);
+        // A group of related tools (as the flyouts of SolidWorks): the button runs the one last chosen, the arrow beside
+        // it lists them all. A drawing mode chosen by its key shows on the button too.
+        void Group(string name, params (string Icon, string Text, string Tip, SketchMode? Mode, Action Action)[] items)
+        {
+            var current = _sketchGroupChoice.TryGetValue(name, out var chosen) && chosen < items.Length ? chosen : 0;
+            var isMode = items.Any(it => it.Mode != null);
+            var main = isMode ? new ToggleButton() : new Button();
+            Setup(main, items[current].Icon, items[current].Text, items[current].Tip, () => items[current].Action());
+            var arrow = new Button
+            {
+                Content = "▾", FontSize = 13, MinWidth = 0, Padding = new Thickness(2, 0), Margin = new Thickness(-1, 1, 1, 1),
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch,
+            };
+            ToolTip.SetTip(arrow, string.Join(", ", items.Select(it => it.Text)));
+            p.Children.Add(arrow);
+            void Choose(int k)
+            {
+                current = k;
+                _sketchGroupChoice[name] = k;
+                main.Content = Icon(items[k].Icon);
+                ToolTip.SetTip(main, $"{items[k].Text}: {items[k].Tip}");
+                if (main is ToggleButton toggle && items[k].Mode is { } m)
+                {
+                    _sketchModeButtons.RemoveAll(x => x.Button == toggle);
+                    _sketchModeButtons.Add((toggle, m));
+                }
+            }
+            if (main is ToggleButton t && items[current].Mode is { } first) _sketchModeButtons.Add((t, first));
+            var menu = new MenuFlyout();
+            for (var k = 0; k < items.Length; k++)
+            {
+                var index = k;
+                var item = new MenuItem { Header = items[k].Text, Icon = Icon(items[k].Icon) };
+                ToolTip.SetTip(item, items[k].Tip);
+                item.Click += (_, _) =>
+                {
+                    Choose(index);
+                    items[index].Action();
+                    View.Focus();
+                };
+                menu.Items.Add(item);
+            }
+            arrow.Flyout = menu;
+            if (isMode)
+                _sketchGroupFollow.Add(mode =>
+                {
+                    var k = Array.FindIndex(items, it => it.Mode == mode);
+                    if (k >= 0 && k != current) Choose(k);
+                });
+        }
+        void Colour(Button b, Color color)
+        {
+            if (b.Content is Avalonia.Controls.Shapes.Path path)
+            {
+                path.Stroke = new SolidColorBrush(color);
+                path.StrokeThickness = 2;
+            }
+        }
+
+        Colour(Cmd("IconSkFinish", T("Finish"), T("Keep the sketch and leave the sketch mode (Enter)"), tool.Finish), Color.FromRgb(20, 140, 40));
+        Colour(Cmd("IconSkCancel", T("Cancel"), T("Drop the changes of this sketch session"), tool.Cancel), Color.FromRgb(200, 30, 30));
         Gap();
         ModeButton("IconSkSelect", T("Select"), T("Select and drag geometry, double-click a dimension to change it (S)"), SketchMode.Select);
         ModeButton("IconSkLine", T("Line"), T("Lines in a chain; nearly horizontal or vertical lines get the constraint (L)"), SketchMode.Line);
-        ModeButton("IconRect", T("Rectangle"), T("Rectangle with horizontal and vertical sides (R)"), SketchMode.Rectangle);
+        Group("rectangle",
+            ("IconRect", T("Rectangle"), T("Rectangle with horizontal and vertical sides (R)"), SketchMode.Rectangle, () => tool.SetMode(SketchMode.Rectangle)),
+            ("IconSkSlot", T("Slot"), T("Straight slot: the centre of one end, of the other end, then the width"), SketchMode.Slot, () => tool.SetMode(SketchMode.Slot)),
+            ("IconSkPolygon", T("Polygon"), T("Regular polygon: the number of sides, then the centre and a corner"), SketchMode.Polygon, tool.StartPolygon));
         ModeButton("IconCircle", T("Circle"), T("Circle: centre, then a point on it (C)"), SketchMode.Circle);
-        ModeButton("IconArc", T("Arc"), T("Arc: start, end, then a point on the arc (A)"), SketchMode.Arc);
-        ModeButton("IconSkArcCenter", T("Arc (Centre)"), T("Arc: centre, start, end, counter-clockwise (Shift+A)"), SketchMode.ArcCenter);
+        Group("arc",
+            ("IconArc", T("Arc"), T("Arc: start, end, then a point on the arc (A)"), SketchMode.Arc, () => tool.SetMode(SketchMode.Arc)),
+            ("IconSkArcCenter", T("Arc (Centre)"), T("Arc: centre, start, end, counter-clockwise (Shift+A)"), SketchMode.ArcCenter, () => tool.SetMode(SketchMode.ArcCenter)),
+            ("IconSkTangentArc", T("Tangent Arc"), T("Arc going on tangent from the end of a line or arc; in a line chain press A"), SketchMode.TangentArc, tool.StartTangentArc));
         ModeButton("IconSkPoint", T("Point"), T("Point (P)"), SketchMode.Point);
         _constructionButton = new ToggleButton();
         Setup(_constructionButton, "IconSkConstruction", T("Construction"),
@@ -124,24 +192,33 @@ public partial class MainWindow
         PickButton("IconSkEqual", T("Equal"), T("Selected lines of equal length, or circles and arcs of equal radius (E)"), ConstraintKind.Equal, false, () => tool.Constrain(ConstraintKind.Equal));
         PickButton("IconSkMidpoint", T("Midpoint"), T("A point in the middle of a line (M)"), ConstraintKind.Midpoint, false, () => tool.Constrain(ConstraintKind.Midpoint));
         PickButton("IconSkSymmetric", T("Symmetric"), T("Two points symmetric about a line"), ConstraintKind.Symmetric, false, () => tool.Constrain(ConstraintKind.Symmetric));
+        PickButton("IconSkConcentric", T("Concentric"), T("Circles and arcs with one centre, or a point on the centre of a circle or arc"), ConstraintKind.Concentric, false, () => tool.Constrain(ConstraintKind.Concentric));
+        PickButton("IconSkCollinear", T("Collinear"), T("Selected lines on one straight line"), ConstraintKind.Collinear, false, () => tool.Constrain(ConstraintKind.Collinear));
         PickButton("IconSkFix", T("Fix"), T("Selected points (or the points of selected geometry) fixed where they are (F)"), ConstraintKind.Fix, false, () => tool.Constrain(ConstraintKind.Fix));
         Gap();
-        Cmd("IconSkFillet", T("Fillet"), T("Round the selected corners (points where two lines meet, or two lines) with a radius (G)"), () => tool.RoundCorners(chamfer: false));
-        Cmd("IconSkChamfer", T("Chamfer"), T("Chamfer the selected corners: the same length off both lines (N)"), () => tool.RoundCorners(chamfer: true));
-        Cmd("IconSkMirror", T("Mirror"), T("Mirror the selected geometry about a line: a selected construction line, or the line clicked next. The copy follows the original"), tool.Mirror);
+        Group("round",
+            ("IconSkFillet", T("Fillet"), T("Round the selected corners (points where two lines meet, or two lines) with a radius (G)"), null, () => tool.RoundCorners(chamfer: false)),
+            ("IconSkChamfer", T("Chamfer"), T("Chamfer the selected corners: the same length off both lines (N)"), null, () => tool.RoundCorners(chamfer: true)));
+        Group("trim",
+            ("IconSkTrim", T("Trim"), T("Click the piece of a line, circle or arc to remove, up to where other geometry crosses it; without crossings it goes"), SketchMode.Trim, () => tool.SetMode(SketchMode.Trim)),
+            ("IconSkExtend", T("Extend"), T("Click a line or arc near the end to extend it to the next geometry"), SketchMode.Extend, () => tool.SetMode(SketchMode.Extend)));
+        Cmd("IconSkOffset", T("Offset"), T("Copy the selected lines, arcs and circles at a distance to the side clicked; joined pieces stay joined, one dimension holds the distance"), tool.Offset);
+        Group("copy",
+            ("IconSkMirror", T("Mirror"), T("Mirror the selected geometry about a line: a selected construction line, or the line clicked next. The copy follows the original"), null, tool.Mirror),
+            ("IconSkLinearPattern", T("Linear Pattern"), T("Copies of the selected geometry in a row: number and spacing; the copies follow the original"), null, tool.LinearPattern),
+            ("IconSkCircularPattern", T("Circular Pattern"), T("Copies of the selected geometry round a centre: number and angle, then the centre; the copies follow the original"), null, tool.CircularPattern));
         Gap();
         PickButton("IconSkDimension", T("Dimension"), T("Click a line, two points, a point and a line, two lines (angle or distance) or a circle, then place the dimension: above or below along X, left or right along Y, between direct; in a circle the radius, outside the diameter (D)"), null, true, () => tool.Dimension());
-        Cmd(null, T("Variables..."), T("Named values the dimensions can use in formulas, e.g. Width = 60, Height = Width / 3"), tool.EditVariables);
+        Cmd("IconSkVariables", T("Variables..."), T("Named values the dimensions can use in formulas, e.g. Width = 60, Height = Width / 3"), tool.EditVariables);
         Gap();
         Cmd("IconSkDelete", T("Delete"), T("Delete the selected geometry and constraints (Del)"), tool.DeleteSelection);
-        _sketchStatus = new TextBlock { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Margin = new Thickness(8, 0) };
-        p.Children.Add(_sketchStatus);
         SketchBar.IsVisible = true;
         UpdateSketchBar(tool);
     }
 
     private void UpdateSketchBar(SketchTool tool)
     {
+        foreach (var follow in _sketchGroupFollow) follow(tool.Mode);
         foreach (var (button, mode) in _sketchModeButtons) button.IsChecked = tool.Mode == mode && !(mode == SketchMode.Select && tool.Picking);
         // The chosen constraint or dimension is pressed; those that do not fit the selection are greyed out.
         foreach (var (button, kind, dimension) in _sketchPickButtons)
@@ -152,15 +229,5 @@ public partial class MainWindow
             button.Opacity = fits ? 1 : 0.35;
         }
         if (_constructionButton != null) _constructionButton.IsChecked = tool.ConstructionMode;
-        if (_sketchStatus != null)
-        {
-            _sketchStatus.Text = tool.StatusText;
-            _sketchStatus.Foreground = tool.Result.Status switch
-            {
-                SketchStatus.FullyConstrained => new SolidColorBrush(Color.FromRgb(30, 140, 50)),
-                SketchStatus.OverConstrained => Brushes.Red,
-                _ => new SolidColorBrush(Color.FromRgb(30, 90, 170)),
-            };
-        }
     }
 }

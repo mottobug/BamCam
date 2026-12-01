@@ -31,12 +31,20 @@ public enum ConstraintKind
     PointOnObject,
     Midpoint,
     Symmetric,
+    Concentric,
+    Collinear,
+    /// <summary>Copies of a pattern: a point shifted k times along a construction line (Data [k] or [k, half]).</summary>
+    LinearCopy,
+    /// <summary>Copies of a pattern: a point turned k times by the angle between two construction lines.</summary>
+    CircularCopy,
     Distance,
     HorizontalDistance,
     VerticalDistance,
     Radius,
     Diameter,
     Angle,
+    /// <summary>An offset contour: one distance for pairs [copy, original, copy, original, ...].</summary>
+    Offset,
 }
 
 /// <summary>A point of a sketch; lines, arcs and circles refer to their points by id.</summary>
@@ -85,6 +93,13 @@ public sealed class SketchGeometry
 /// <item>Distance [point, point], [point, line] (Data = side) or [line]; HorizontalDistance, VerticalDistance
 /// [point, point] or [line] (Data = direction)</item>
 /// <item>Radius, Diameter [circle or arc]</item>
+/// <item>Concentric [circle/arc or point, circle/arc]; Collinear [line, line]</item>
+/// <item>LinearCopy [point, copy, line] Data [k, half]: copy = point + k (line end − line start); CircularCopy [point, copy,
+/// line 1, line 2] Data [k, half]: copy = point turned about the start of line 1 by k times the angle from line 1 to line
+/// 2; half 1 or 2 keeps only X or Y (a copied arc's point that its radius already ties)</item>
+/// <item>Offset [copy, original, copy, original, ...] Data [side, ends, side, ends, ...]: lines parallel at the distance
+/// (side +1: left of the original), circles and arcs concentric with the radius larger (+1) or smaller (−1) by it; ends
+/// (bit 0, 1: the first, second end) holds that end of the copy opposite the same end of the original</item>
 /// </list>
 /// Dimensions take their value from <see cref="Expression"/> (a number or a formula of the sketch's variables);
 /// a reference dimension only shows the measured value.
@@ -113,7 +128,7 @@ public sealed class SketchConstraint
     public double LabelY { get; set; }
 
     [JsonIgnore] public bool IsDimension => Kind is ConstraintKind.Distance or ConstraintKind.HorizontalDistance or ConstraintKind.VerticalDistance
-        or ConstraintKind.Radius or ConstraintKind.Diameter or ConstraintKind.Angle;
+        or ConstraintKind.Radius or ConstraintKind.Diameter or ConstraintKind.Angle or ConstraintKind.Offset;
 }
 
 /// <summary>A named value of a sketch that dimensions can use in their formulas.</summary>
@@ -292,8 +307,43 @@ public sealed class Sketch
                 var a = Math.Atan2(d1.X * d2.Y - d1.Y * d2.X, Point2.Dot(d1, d2)) * 180 / Math.PI;
                 return Math.Abs(a);
             }
+            case ConstraintKind.Offset when r.Length >= 2:
+            {
+                var (from, to) = OffsetEnds(c);
+                return Point2.Distance(from, to);
+            }
         }
         return 0;
+    }
+
+    /// <summary>
+    /// Where the dimension of an offset is drawn: from the original to the middle of the first copy (on a circle or
+    /// arc along its radius).
+    /// </summary>
+    public (Point2 From, Point2 To) OffsetEnds(SketchConstraint c)
+    {
+        if (c.Refs.Length < 2 || Geo(c.Refs[0]) is not { } copy || Geo(c.Refs[1]) is not { } original) return default;
+        if (copy.Kind == SketchGeometryKind.Line && original.Kind == SketchGeometryKind.Line)
+        {
+            var mid = (P(copy.Points[0]) + P(copy.Points[1])) * 0.5;
+            var a = P(original.Points[0]);
+            var d = P(original.Points[1]) - a;
+            var len2 = Point2.Dot(d, d);
+            return (len2 < 1e-24 ? a : a + d * (Point2.Dot(mid - a, d) / len2), mid);
+        }
+        if (copy.Kind is SketchGeometryKind.Circle or SketchGeometryKind.Arc && original.Kind is SketchGeometryKind.Circle or SketchGeometryKind.Arc)
+        {
+            var (centre, r) = CircleOf(copy);
+            var dir = new Point2(0, 1);
+            if (copy.Kind == SketchGeometryKind.Arc)
+            {
+                var s = P(copy.Points[1]);
+                dir = Point2.FromAngle((s - centre).Angle + ArcSweep(centre, s, P(copy.Points[2])) / 2, 1);
+            }
+            var (oc, orad) = CircleOf(original);
+            return (oc + dir * orad, centre + dir * r);
+        }
+        return default;
     }
 
     /// <summary>The two points a horizontal / vertical distance or a distance between points refers to.</summary>

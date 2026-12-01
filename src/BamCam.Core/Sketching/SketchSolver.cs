@@ -538,6 +538,113 @@ public static class SketchSolver
                         });
                     break;
                 }
+                case ConstraintKind.Concentric when r.Length == 2 && CentreOf(r[0]) is { } first && CentreOf(r[1]) is { } second:
+                {
+                    var vars = Union(first.Vars, second.Vars);
+                    Eq(vars, x => first.C(x).X - second.C(x).X);
+                    Eq(vars, x => first.C(x).Y - second.C(x).Y);
+                    break;
+                }
+                case ConstraintKind.Collinear when r.Length == 2 && LineOf(r[0]) is { } l1 && LineOf(r[1]) is { } l2:
+                {
+                    var vars = Union(l1.Vars, l2.Vars);
+                    Eq(vars, x =>
+                    {
+                        var d = l1.B(x) - l1.A(x);
+                        return Cross(d, l2.A(x) - l1.A(x)) / SafeLength(d);
+                    });
+                    Eq(vars, x =>
+                    {
+                        var d = l1.B(x) - l1.A(x);
+                        return Cross(d, l2.B(x) - l1.A(x)) / SafeLength(d);
+                    });
+                    break;
+                }
+                case ConstraintKind.LinearCopy when r.Length == 3 && LineOf(r[2]) is { } line:
+                {
+                    var p = Pt(P(0));
+                    var q = Pt(P(1));
+                    var k = D(0);
+                    var vars = Union(VarsOf(P(0), P(1)), line.Vars);
+                    Point2 Error(double[] x) => q(x) - p(x) - (line.B(x) - line.A(x)) * k;
+                    CopyEquations(eqs, c.Id, vars, Error, (int)D(1, 0));
+                    break;
+                }
+                case ConstraintKind.CircularCopy when r.Length == 4 && LineOf(r[2]) is { } l1 && LineOf(r[3]) is { } l2:
+                {
+                    var p = Pt(P(0));
+                    var q = Pt(P(1));
+                    var k = D(0);
+                    var vars = Union(VarsOf(P(0), P(1)), l1.Vars, l2.Vars);
+                    Point2 Error(double[] x)
+                    {
+                        var centre = l1.A(x);
+                        var d1 = l1.B(x) - centre;
+                        var d2 = l2.B(x) - l2.A(x);
+                        var (sin, cos) = Math.SinCos(k * Math.Atan2(Cross(d1, d2), Point2.Dot(d1, d2)));
+                        var v = p(x) - centre;
+                        return q(x) - (centre + new Point2(v.X * cos - v.Y * sin, v.X * sin + v.Y * cos));
+                    }
+                    CopyEquations(eqs, c.Id, vars, Error, (int)D(1, 0));
+                    break;
+                }
+                case ConstraintKind.Offset:
+                {
+                    for (var k = 0; k + 1 < r.Length; k += 2)
+                    {
+                        var side = D(k);
+                        var ends = (int)D(k + 1, 0);
+                        if (sketch.Geo(r[k]) is not { } copy || sketch.Geo(r[k + 1]) is not { } original) continue;
+                        if (LineOf(r[k]) is { } lc && LineOf(r[k + 1]) is { } lo)
+                        {
+                            var vars = Union(lc.Vars, lo.Vars);
+                            Eq(vars, x =>
+                            {
+                                var d1 = lo.B(x) - lo.A(x);
+                                var d2 = lc.B(x) - lc.A(x);
+                                return Cross(d1, d2) / (SafeLength(d1) * SafeLength(d2));
+                            });
+                            Eq(vars, x =>
+                            {
+                                var d = lo.B(x) - lo.A(x);
+                                return side * Cross(d, lc.A(x) - lo.A(x)) / SafeLength(d) - value;
+                            });
+                            for (var i = 0; i < 2; i++)
+                            {
+                                if ((ends & (1 << i)) == 0) continue;
+                                var q = Pt(copy.Points[i]);
+                                var p = Pt(original.Points[i]);
+                                Eq(vars, x =>
+                                {
+                                    var d = lo.B(x) - lo.A(x);
+                                    return Point2.Dot(q(x) - p(x), d) / SafeLength(d);
+                                });
+                            }
+                        }
+                        else if (Round(r[k]) is { } rc && Round(r[k + 1]) is { } ro)
+                        {
+                            var vars = Union(rc.Vars, ro.Vars);
+                            Eq(vars, x => rc.C(x).X - ro.C(x).X);
+                            Eq(vars, x => rc.C(x).Y - ro.C(x).Y);
+                            Eq(vars, x => rc.R(x) - ro.R(x) - side * value);
+                            if (copy.Kind != SketchGeometryKind.Arc || original.Kind != SketchGeometryKind.Arc) continue;
+                            for (var i = 0; i < 2; i++)
+                            {
+                                if ((ends & (1 << i)) == 0) continue;
+                                var q = Pt(copy.Points[i + 1]);
+                                var p = Pt(original.Points[i + 1]);
+                                var tieVars = Union(vars, VarsOf(copy.Points[i + 1], original.Points[i + 1]));
+                                Eq(tieVars, x =>
+                                {
+                                    var a = q(x) - ro.C(x);
+                                    var b = p(x) - ro.C(x);
+                                    return Cross(a, b) / (SafeLength(a) * SafeLength(b));
+                                });
+                            }
+                        }
+                    }
+                    break;
+                }
                 case ConstraintKind.Distance:
                 {
                     if (r.Length == 1 && LineOf(r[0]) is { } own)
@@ -577,6 +684,25 @@ public static class SketchSolver
                     break;
                 }
             }
+        }
+
+        /// <summary>X and Y of the error of a pattern copy; half 1 or 2: only X or only Y.</summary>
+        private void CopyEquations(List<Equation> eqs, int constraintId, int[] vars, Func<double[], Point2> error, int half)
+        {
+            if (half != 2) eqs.Add(new Equation(constraintId, vars, x => error(x).X));
+            if (half != 1) eqs.Add(new Equation(constraintId, vars, x => error(x).Y));
+        }
+
+        /// <summary>The centre of a circle or arc, or a point.</summary>
+        private (Func<double[], Point2> C, int[] Vars)? CentreOf(int id)
+        {
+            if (sketch.Geo(id) is { Kind: SketchGeometryKind.Circle or SketchGeometryKind.Arc } g) return (Pt(g.Points[0]), VarsOf(g.Points[0]));
+            if (sketch.IsPoint(id) || sketch.Geo(id) is { Kind: SketchGeometryKind.Point })
+            {
+                var p = sketch.PointOf(id);
+                return (Pt(p), VarsOf(p));
+            }
+            return null;
         }
 
         private (Func<double[], Point2>? A, Func<double[], Point2>? B, int[] Vars) Ends(int[] r)

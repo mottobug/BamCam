@@ -315,16 +315,120 @@ public sealed partial class SketchTool
                     _second = null;
                 }
                 break;
+            case SketchMode.TangentArc:
+                if (_first is not { } from)
+                {
+                    if (at.Point is { } p && SketchEditing.TangentAt(_s, p) != null) _first = at;
+                    else _log(T("Tangent arc: click the end of a line or arc."));
+                    break;
+                }
+                {
+                    if (from.Point is not { } fromPoint || Point2.Distance(from.Pos, at.Pos) < Pixels(2)) break;
+                    Remember();
+                    var added = new List<int>();
+                    if (SketchEditing.AddTangentArc(_s, fromPoint, at.Pos, ConstructionMode, added) is not var (_, far))
+                    {
+                        _undo.RemoveAt(_undo.Count - 1);
+                        break;
+                    }
+                    Attach(added, far, at with { Pos = _s.P(far) });
+                    Built(added);
+                    var next = new Snapped(_s.P(far), far, null);
+                    // From a line chain: back to lines from the end of the arc; otherwise the next arc goes on from there.
+                    if (_tangentFromLine && at.Point == null)
+                    {
+                        SetMode(SketchMode.Line);
+                        _lineStart = next;
+                    }
+                    else _first = at.Point == null ? next : null;
+                }
+                break;
+            case SketchMode.Slot:
+                if (_first is not { } slotA)
+                {
+                    _first = at;
+                    break;
+                }
+                if (_second is not { } slotB)
+                {
+                    if (Point2.Distance(slotA.Pos, at.Pos) < Pixels(2)) break;
+                    _second = at;
+                    break;
+                }
+                {
+                    var b = SlotEnd(slotA, slotB, out var hv);
+                    var radius = SlotRadius(slotA.Pos, b, at.Pos);
+                    if (radius < Pixels(2)) break;
+                    Remember();
+                    var added = new List<int>();
+                    var slot = SketchEditing.AddSlot(_s, slotA.Pos, b, radius, ConstructionMode, added);
+                    var axis = slot[4];
+                    Attach(added, axis.Points[0], slotA);
+                    Attach(added, axis.Points[1], slotB with { Pos = b });
+                    if (hv is { } k) added.Add(_s.AddConstraint(k, [axis.Id]).Id);
+                    Built(added);
+                    _first = null;
+                    _second = null;
+                }
+                break;
+            case SketchMode.Polygon:
+                if (_first is not { } polygonCentre)
+                {
+                    _first = at;
+                    break;
+                }
+                {
+                    if (Point2.Distance(polygonCentre.Pos, at.Pos) < Pixels(2)) break;
+                    Remember();
+                    var added = new List<int>();
+                    var circle = SketchEditing.AddPolygon(_s, polygonCentre.Pos, at.Pos, _polygonSides, ConstructionMode, added);
+                    Attach(added, circle.Points[0], polygonCentre);
+                    Built(added);
+                    _first = null;
+                }
+                break;
         }
         UpdatePrompt();
         Host.Invalidate();
     }
+
+    /// <summary>The second centre of a slot: on an existing point as it is, else straightened (horizontal / vertical).</summary>
+    private Point2 SlotEnd(Snapped a, Snapped b, out ConstraintKind? hv)
+    {
+        hv = null;
+        return b.Point != null || b.Mid ? b.Pos : Straighten(a.Pos, b.Pos, out hv);
+    }
+
+    /// <summary>Half the width of a slot: the distance of the cursor from the line between the centres.</summary>
+    private static double SlotRadius(Point2 a, Point2 b, Point2 at) => Math.Abs(Sketch.SignedDistance(at, a, b));
 
     // ------------------------------------------------------------------ pointer
 
     public override void PointerPressed(Point screen, Point2 world, PointerPointProperties props, KeyModifiers mods)
     {
         if (!props.IsLeftButtonPressed) return;
+        if (Mode == SketchMode.Trim)
+        {
+            TrimAt(screen);
+            return;
+        }
+        if (Mode == SketchMode.Extend)
+        {
+            ExtendAt(screen);
+            return;
+        }
+        if (_offset != null)
+        {
+            _drag = DragKind.None;
+            OffsetAt(ToLocal(Host.View.ToWorld(screen)));
+            return;
+        }
+        if (_circular != null)
+        {
+            _drag = DragKind.None;
+            CircularAt(SnapAt(screen, world));
+            return;
+        }
         if (Mode != SketchMode.Select)
         {
             Click(SnapAt(screen, world));
@@ -383,8 +487,11 @@ public sealed partial class SketchTool
     public override void PointerMoved(Point screen, Point2 world, KeyModifiers mods)
     {
         _cursorScreen = screen;
-        _cursorSnap = Mode == SketchMode.Select ? default : SnapAt(screen, world);
-        _cursor = Mode == SketchMode.Select ? ToLocal(Host.View.ToWorld(screen)) : _cursorSnap.Pos;
+        // Drawing (and the centre of a circular pattern) snaps; selecting, trimming, extending and the side of an
+        // offset take the cursor as it is.
+        var snaps = Mode is not (SketchMode.Select or SketchMode.Trim or SketchMode.Extend) || _circular != null;
+        _cursorSnap = snaps ? SnapAt(screen, world) : default;
+        _cursor = snaps ? _cursorSnap.Pos : ToLocal(Host.View.ToWorld(screen));
         if (Mode == SketchMode.Select && _drag == DragKind.None) _hover = HitAt(screen);
         if (Mode == SketchMode.Select && _drag != DragKind.None)
         {
@@ -514,6 +621,11 @@ public sealed partial class SketchTool
     {
         switch (c.Kind)
         {
+            case ConstraintKind.Offset:
+            {
+                var (from, to) = s.OffsetEnds(c);
+                return (from + to) * 0.5;
+            }
             case ConstraintKind.Radius or ConstraintKind.Diameter when s.Geo(c.Refs[0]) is { } g:
                 return s.CircleOf(g).Center;
             case ConstraintKind.Angle when s.Geo(c.Refs[0]) is { } l1 && s.Geo(c.Refs[1]) is { } l2:
@@ -557,6 +669,15 @@ public sealed partial class SketchTool
                 if (Point2.Dot(n, (a + b) * 0.5 - centre) < 0) n = new Point2(-n.X, -n.Y);
                 c.LabelX = n.X * offset;
                 c.LabelY = n.Y * offset;
+                break;
+            }
+            case ConstraintKind.Offset:
+            {
+                // Beyond the copy, away from the original.
+                var (from, to) = s.OffsetEnds(c);
+                var d = (to - from).Length < 1e-12 ? new Point2(0, 1) : (to - from).Normalized();
+                c.LabelX = d.X * offset;
+                c.LabelY = d.Y * offset;
                 break;
             }
             case ConstraintKind.Radius or ConstraintKind.Diameter when s.Geo(c.Refs[0]) is { } g:

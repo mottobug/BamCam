@@ -4,6 +4,7 @@ using Avalonia.Media;
 using BamCam.App.Drawing;
 using BamCam.Core.Geometry;
 using BamCam.Core.Sketching;
+using static BamCam.Core.Localization.Tr;
 
 namespace BamCam.App.Sketching;
 
@@ -77,7 +78,8 @@ public sealed partial class SketchTool
         }
         // The old corners of fillets and chamfers (construction points) are held on their lines without a symbol.
         var cornerPoints = _s.Geometry.Where(g => g is { Kind: SketchGeometryKind.Point, Construction: true }).Select(g => g.Points[0]).ToHashSet();
-        foreach (var c in _s.Constraints.Where(c => !c.IsDimension && c.Kind != ConstraintKind.Coincident))
+        // Pattern copies are held without a symbol per point (they would cover the drawing).
+        foreach (var c in _s.Constraints.Where(c => !c.IsDimension && c.Kind is not (ConstraintKind.Coincident or ConstraintKind.LinearCopy or ConstraintKind.CircularCopy)))
         {
             if (c.Kind == ConstraintKind.PointOnObject && c.Refs.Length > 0 && cornerPoints.Contains(_s.PointOf(c.Refs[0]))) continue;
             var color = bad.Contains(c.Id) ? ErrorColor : _selection.Contains(c.Id) ? SelectedColor : _hover.Id == c.Id ? HoverColor : Color.FromRgb(230, 230, 230);
@@ -87,7 +89,7 @@ public sealed partial class SketchTool
                 && (c.Data.Length == 2 && _s.Geo(c.Refs[0]) is { Kind: SketchGeometryKind.Line } || c.Data.Length == 4) && c.Data[^1] is 1 or 2)
                 anchors = [arc.Points[(int)c.Data[^1]]];
             // Parallel, perpendicular, equal and tangent: at both.
-            else if (c.Kind is ConstraintKind.Parallel or ConstraintKind.Perpendicular or ConstraintKind.Equal or ConstraintKind.Tangent && c.Refs.Length > 1)
+            else if (c.Kind is ConstraintKind.Parallel or ConstraintKind.Perpendicular or ConstraintKind.Equal or ConstraintKind.Tangent or ConstraintKind.Concentric or ConstraintKind.Collinear && c.Refs.Length > 1)
                 anchors.Add(c.Refs[1]);
             foreach (var anchorId in anchors)
             {
@@ -147,7 +149,7 @@ public sealed partial class SketchTool
     /// </summary>
     private void DrawSnapMarker(DrawingContext dc)
     {
-        if (Mode == SketchMode.Select) return;
+        if (Mode is SketchMode.Select or SketchMode.Trim or SketchMode.Extend && _circular == null) return;
         var snap = _cursorSnap;
         if (snap.Point == null && snap.Geo == null) return;
         var s = ToScreen(snap.Pos);
@@ -193,6 +195,8 @@ public sealed partial class SketchTool
         ConstraintKind.PointOnObject => "On",
         ConstraintKind.Midpoint => "Mid",
         ConstraintKind.Symmetric => "Sym",
+        ConstraintKind.Concentric => "◎",
+        ConstraintKind.Collinear => "Col",
         _ => "?",
     };
 
@@ -287,7 +291,9 @@ public sealed partial class SketchTool
             default:
             {
                 Point2 a, b;
-                if (c.Refs.Length == 2 && _s.Geo(c.Refs[1]) is { Kind: SketchGeometryKind.Line } line)
+                if (c.Kind == ConstraintKind.Offset)
+                    (a, b) = _s.OffsetEnds(c);
+                else if (c.Refs.Length == 2 && _s.Geo(c.Refs[1]) is { Kind: SketchGeometryKind.Line } line)
                 {
                     a = _s.P(_s.PointOf(c.Refs[0]));
                     b = Project(_s, line, a);
@@ -333,8 +339,60 @@ public sealed partial class SketchTool
     private void DrawPreview(DrawingContext dc, ViewTransform view)
     {
         var pen = PreviewPen;
+        if (OffsetPreview() is { } offset)
+            foreach (var path in offset) DrawPath(dc, view, _m.IsIdentity ? path : path.Transformed(_m), pen);
         switch (Mode)
         {
+            case SketchMode.Trim when GeoAt(_cursorScreen) is { } id && SketchEditing.PieceAt(_s, id, _cursor) is { } piece:
+            {
+                // The piece that a click removes, in red.
+                var path = SketchEditing.PiecePath(_s, piece);
+                DrawPath(dc, view, _m.IsIdentity ? path : path.Transformed(_m), new Pen(new SolidColorBrush(ErrorColor), 3));
+                break;
+            }
+            case SketchMode.Extend when GeoAt(_cursorScreen) is { } id && SketchEditing.ExtendTarget(_s, id, _cursor) is { } target:
+                DrawPath(dc, view, _m.IsIdentity ? target.Path : target.Path.Transformed(_m), pen);
+                break;
+            case SketchMode.TangentArc when _first is { Point: { } from } && SketchEditing.TangentAt(_s, from) is var (direction, _):
+            {
+                var p = _s.P(from);
+                if (SketchEditing.TangentArc(p, direction, _cursor) is var (centre, left))
+                {
+                    var preview = new Sketch();
+                    var g = left ? preview.AddArc(centre, p, _cursor) : preview.AddArc(centre, _cursor, p);
+                    DrawPath(dc, view, preview.PathOf(g).Transformed(_m), pen);
+                    Label(dc, "R" + SketchCommands.Format(Point2.Distance(centre, p)), _cursorScreen + new Point(30, 18), HoverColor, small: true);
+                }
+                else dc.DrawLine(pen, ToScreen(p), ToScreen(_cursor));
+                break;
+            }
+            case SketchMode.Slot when _first is { } a:
+            {
+                if (_second is not { } second)
+                {
+                    dc.DrawLine(pen, ToScreen(a.Pos), ToScreen(_cursor));
+                    break;
+                }
+                var b = SlotEnd(a, second, out _);
+                var radius = SlotRadius(a.Pos, b, _cursor);
+                if (radius > 1e-9)
+                {
+                    var preview = new Sketch();
+                    SketchEditing.AddSlot(preview, a.Pos, b, radius, false, []);
+                    foreach (var outline in preview.Outlines()) DrawPath(dc, view, outline.Transformed(_m), pen);
+                    Label(dc, F("{0} x {1}", SketchCommands.Format(Point2.Distance(a.Pos, b) + 2 * radius), SketchCommands.Format(2 * radius)),
+                        _cursorScreen + new Point(40, 18), HoverColor, small: true);
+                }
+                break;
+            }
+            case SketchMode.Polygon when _first is { } centre && Point2.Distance(centre.Pos, _cursor) > 1e-9:
+            {
+                var preview = new Sketch();
+                SketchEditing.AddPolygon(preview, centre.Pos, _cursor, _polygonSides, false, []);
+                foreach (var outline in preview.Outlines()) DrawPath(dc, view, outline.Transformed(_m), pen);
+                Label(dc, "Ø" + SketchCommands.Format(2 * Point2.Distance(centre.Pos, _cursor)), _cursorScreen + new Point(30, 18), HoverColor, small: true);
+                break;
+            }
             case SketchMode.Line when _lineStart is { } start:
             {
                 var end = Straighten(start.Pos, _cursor, out var hv);

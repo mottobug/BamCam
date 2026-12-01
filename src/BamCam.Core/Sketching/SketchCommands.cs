@@ -53,6 +53,8 @@ public static class SketchCommands
             ConstraintKind.Midpoint => F(p == 1 && l == 1 && r == 0, p == 1 && g == 0 || p == 0 && l == 1 && r == 0),
             ConstraintKind.Symmetric => F(p == 2 && l == 1 && r == 0, p <= 2 && l <= 1 && r == 0),
             ConstraintKind.PointOnObject => F(p >= 1 && g == 1, p >= 1 && g == 0 || p == 0 && g == 1),
+            ConstraintKind.Concentric => F(r >= 2 && l == 0 && p == 0 || p == 1 && r == 1 && l == 0, g == 0 && p == 1 || r == 1 && l == 0 && p == 0),
+            ConstraintKind.Collinear => F(l >= 2 && r == 0 && p == 0, l == 1 && r == 0 && p == 0),
             _ => Fit.No,
         };
     }
@@ -141,6 +143,18 @@ public static class SketchCommands
                 if (points.Count >= 1 && geometry.Count == 1)
                     foreach (var p in points) Add(ConstraintKind.PointOnObject, [p, geometry[0]]);
                 else error = T("Point on object: select points and one line, circle or arc.");
+                break;
+            case ConstraintKind.Concentric:
+                if (rounds.Count >= 2 && lines.Count == 0 && points.Count == 0)
+                    for (var i = 1; i < rounds.Count; i++) Add(ConstraintKind.Concentric, [rounds[0], rounds[i]]);
+                else if (points.Count == 1 && rounds.Count == 1 && lines.Count == 0)
+                    Add(ConstraintKind.Concentric, [points[0], rounds[0]]);
+                else error = T("Concentric: select two or more circles and arcs, or a point and a circle or arc.");
+                break;
+            case ConstraintKind.Collinear:
+                if (lines.Count >= 2 && rounds.Count == 0 && points.Count == 0)
+                    for (var i = 1; i < lines.Count; i++) Add(ConstraintKind.Collinear, [lines[0], lines[i]]);
+                else error = T("Collinear: select two or more lines.");
                 break;
             default:
                 error = T("Use Dimension for dimensions.");

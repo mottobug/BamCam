@@ -13,7 +13,7 @@ namespace BamCam.App.Sketching;
 /// What the sketch mode is doing: selecting and dragging, or drawing a kind of geometry. Arc: start, end, a point on
 /// the arc (as Draw ▸ Arc); ArcCenter: centre, start, end.
 /// </summary>
-public enum SketchMode { Select, Line, Rectangle, Circle, Arc, ArcCenter, Point }
+public enum SketchMode { Select, Line, Rectangle, Circle, Arc, ArcCenter, Point, TangentArc, Slot, Polygon, Trim, Extend }
 
 /// <summary>
 /// The sketch mode in the drawing view: draws lines, rectangles, circles, arcs and points into a
@@ -64,7 +64,7 @@ public sealed partial class SketchTool : ViewTool
     public SketchEntity Entity => _entity;
 
     // While dragging a point, the snapped point is shown as when drawing.
-    public override bool PicksPoints => Mode != SketchMode.Select || _drag is DragKind.Points or DragKind.Radius;
+    public override bool PicksPoints => Mode is not (SketchMode.Select or SketchMode.Trim or SketchMode.Extend) || _drag is DragKind.Points or DragKind.Radius || _circular != null;
 
     public override bool WantsPlainKeys => true;
 
@@ -160,7 +160,10 @@ public sealed partial class SketchTool : ViewTool
         }
     }
 
-    public override string Prompt => (_mirror != null ? T("Mirror: click the line to mirror about  [Esc = cancel]") : _pick is { } pick ? PickPrompt(pick.Kind, pick.Dimension) : Mode switch
+    public override string Prompt => (_mirror != null ? T("Mirror: click the line to mirror about  [Esc = cancel]")
+        : _offset != null ? T("Offset: click the side to offset to  [Esc = cancel]")
+        : _circular != null ? T("Circular pattern: click the centre  [Esc = cancel]")
+        : _pick is { } pick ? PickPrompt(pick.Kind, pick.Dimension) : Mode switch
     {
         SketchMode.Line => _lineStart == null ? T("Sketch line: click the start point") : T("Sketch line: click the next point  [Enter / Esc = end the chain]"),
         SketchMode.Rectangle => _first == null ? T("Sketch rectangle: click the first corner") : T("Sketch rectangle: click the opposite corner"),
@@ -168,6 +171,11 @@ public sealed partial class SketchTool : ViewTool
         SketchMode.Arc => _first == null ? T("Sketch arc: click the start point") : _second == null ? T("Sketch arc: click the end point") : T("Sketch arc: click a point on the arc"),
         SketchMode.ArcCenter => _first == null ? T("Sketch arc: click the centre") : _second == null ? T("Sketch arc: click the start point") : T("Sketch arc: click the end point (counter-clockwise)"),
         SketchMode.Point => T("Sketch point: click a point"),
+        SketchMode.TangentArc => _first == null ? T("Tangent arc: click the end of a line or arc") : T("Tangent arc: click the end point  [Esc = end]"),
+        SketchMode.Slot => _first == null ? T("Slot: click the centre of one end") : _second == null ? T("Slot: click the centre of the other end") : T("Slot: click to set the width"),
+        SketchMode.Polygon => _first == null ? F("Polygon ({0} sides): click the centre", _polygonSides) : T("Polygon: click a corner"),
+        SketchMode.Trim => T("Trim: click the piece to remove (up to the crossings); without crossings it goes  [Esc = end]"),
+        SketchMode.Extend => T("Extend: click a line or arc near the end to extend  [Esc = end]"),
         _ => T("Sketch: select and drag geometry; double-click a dimension to change it  [Enter = finish, Del = delete]"),
     }) + "    — " + StatusText;
 
@@ -213,6 +221,9 @@ public sealed partial class SketchTool : ViewTool
         Mode = mode;
         _pick = null;
         _mirror = null;
+        _offset = null;
+        _circular = null;
+        _tangentFromLine = false;
         ResetDrawing();
         if (mode != SketchMode.Select) _selection.Clear();
         UpdatePrompt();
@@ -272,6 +283,8 @@ public sealed partial class SketchTool : ViewTool
     private void StartPick(ConstraintKind? kind, bool dimension)
     {
         _mirror = null;
+        _offset = null;
+        _circular = null;
         if (Mode != SketchMode.Select) SetMode(SketchMode.Select);
         // What is selected already counts as picked when it can be part of it.
         _selection.RemoveWhere(id => _s.Constraint(id) != null);
@@ -601,9 +614,11 @@ public sealed partial class SketchTool : ViewTool
         switch (key)
         {
             case Key.Escape:
-                if (_mirror != null)
+                if (_mirror != null || _offset != null || _circular != null)
                 {
                     _mirror = null;
+                    _offset = null;
+                    _circular = null;
                     UpdatePrompt();
                     Host.Invalidate();
                     StateChanged?.Invoke(this, EventArgs.Empty);
@@ -634,6 +649,7 @@ public sealed partial class SketchTool : ViewTool
             case Key.L: SetMode(SketchMode.Line); return true;
             case Key.R: SetMode(SketchMode.Rectangle); return true;
             case Key.C: SetMode(SketchMode.Circle); return true;
+            case Key.A when mods == KeyModifiers.None && Mode == SketchMode.Line && _lineStart != null: StartTangentArc(); return true;
             case Key.A: SetMode(mods == KeyModifiers.Shift ? SketchMode.ArcCenter : SketchMode.Arc); return true;
             case Key.P: SetMode(SketchMode.Point); return true;
             case Key.X: ToggleConstruction(); return true;
