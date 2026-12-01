@@ -1,3 +1,5 @@
 * text=auto eol=crlf
 *.cs text
 *.axaml text
+# Shell scripts run on macOS and Linux: LF also in a checkout on Windows.
+*.sh text eol=lf

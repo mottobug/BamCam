@@ -119,14 +119,24 @@ powershell -ExecutionPolicy Bypass -File build/package.ps1 -Rid win-x64 -Version
 Build the Linux and macOS packages on their own systems (the CI does this) so that executable permissions
 are kept and the macOS bundle gets signed.
 
-**First start on macOS:** the app has no Apple developer certificate, so macOS blocks it after downloading.
-Either remove the download flag once in Terminal:
+**Installing on macOS:** the app has no Apple developer certificate, so macOS warns about it after a download
+in the browser. Installed from Terminal it starts without the warning (the download flag that triggers it is set by
+browsers, not by `curl`):
 
 ```bash
-xattr -dr com.apple.quarantine /path/to/BamCam.app
+curl -fsSL https://raw.githubusercontent.com/mottobug/BamCam/main/install-macos.sh | bash
 ```
 
-or try to open it, then click "Open Anyway" in System Settings ▸ Privacy & Security.
+This puts the latest release for your Mac (Apple Silicon or Intel) into `/Applications` (or `~/Applications`); run it
+again to update. `| bash -s -- --beta` takes the newest beta, `--user` installs into `~/Applications`. See
+[install-macos.sh](install-macos.sh).
+
+Downloaded the `.zip` in the browser instead? Try to open BamCam once, then click "Open Anyway" in System Settings ▸
+Privacy & Security (macOS 15 and later; before, right click ▸ Open), or remove the download flag in Terminal:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/BamCam.app
+```
 
 **CI (GitHub Actions, `.github/workflows/build.yml`):**
 - Every push and pull request builds and tests on Windows, Linux and macOS.

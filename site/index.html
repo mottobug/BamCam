@@ -268,7 +268,9 @@ footer p { margin: 6px 0; }
       <li>Press <code>Ctrl+T</code> to generate the toolpaths, <code>Ctrl+Shift+T</code> for the 3D simulation, then write the G-code for your post processor.</li>
       <li>Read the <a href="https://github.com/mottobug/BamCam/blob/main/docs/user-guide.md">user guide</a> for all functions and shortcuts. Questions and ideas are welcome in the <a href="https://github.com/mottobug/BamCam/discussions">discussions</a>, bugs in the <a href="https://github.com/mottobug/BamCam/issues">issues</a>.</li>
     </ol>
-    <p class="platforms" style="text-align:left">On macOS the app has no Apple developer certificate: after the download, choose “Open Anyway” in System Settings ▸ Privacy &amp; Security, or run <code>xattr -dr com.apple.quarantine BamCam.app</code>.</p>
+    <p class="platforms" style="text-align:left">On macOS, install BamCam from Terminal and it starts without a warning (run it again to update):<br>
+      <code>curl -fsSL https://raw.githubusercontent.com/mottobug/BamCam/main/install-macos.sh | bash</code><br>
+      The app has no Apple developer certificate, so after a download in the browser macOS asks first: try to open it once, then choose “Open Anyway” in System Settings ▸ Privacy &amp; Security, or run <code>xattr -dr com.apple.quarantine /Applications/BamCam.app</code>.</p>
   </div>
 </section>
 </main>

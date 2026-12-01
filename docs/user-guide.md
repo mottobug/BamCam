@@ -11,8 +11,13 @@ Download the package for your system from the [releases](https://github.com/mott
 
 - **Windows** (10 version 1607 or later, or 11; 64 bit; not Windows 7 or 8): `BamCam-x.y.z-win-x64-setup.exe`
   (installer) or the `.zip` (unpack and run `BamCam.exe`).
-- **macOS:** the `.zip` for Apple Silicon (`osx-arm64`) or Intel (`osx-x64`). The app is not notarised: open it
-  once with right click ▸ Open, or allow it in System Settings ▸ Privacy & Security.
+- **macOS:** in Terminal
+  `curl -fsSL https://raw.githubusercontent.com/mottobug/BamCam/main/install-macos.sh | bash` installs the latest
+  release for Apple Silicon or Intel into `/Applications` and starts without a warning (run it again to update;
+  `| bash -s -- --beta` for the newest beta). Or the `.zip` for Apple Silicon (`osx-arm64`) or Intel (`osx-x64`) from
+  the browser: the app is not notarised, so macOS asks first. Try to open it once, then choose "Open Anyway" in System
+  Settings ▸ Privacy & Security (before macOS 15: right click ▸ Open), or run
+  `xattr -dr com.apple.quarantine /Applications/BamCam.app` in Terminal.
 - **Linux:** the `.deb` (Debian, Ubuntu, Linux Mint, LinuxCNC) or `.rpm` (Fedora, openSUSE) for x64 or arm64,
   installed with the package manager: `sudo apt install ./BamCam-x.y.z-linux-x64.deb` or
   `sudo dnf install ./BamCam-x.y.z-linux-x64.rpm`. That gives the command `bamcam`, a menu entry and the file type; a
