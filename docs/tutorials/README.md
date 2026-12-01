@@ -20,6 +20,7 @@ One step per line; `#` starts a comment. Coordinates are drawing coordinates in 
 | `voice de: de_DE-thorsten-medium \| en: en_US-lessac-medium` | The Piper voice (else the first one of the language) |
 | `open file.cb` | Opens a drawing (relative to the script) |
 | `caption de: Text \| en: Text` | Shows and speaks a caption; the steps after it start when it has been spoken |
+| `say de: Text \| en: Text` | Speaks the next caption with this text instead of the shown one. Without it the caption is spoken with units and formulas written out (`6 mm` → "6 Millimeter" / "6 millimeters", `d1 / 4` → "d 1 geteilt durch 4" / "d 1 divided by 4", `M16x2` → "M 16 mal 2" / "M 16 by 2") |
 | `wait 1.5` | Seconds as it is (in real time: toolpaths and the simulation go on meanwhile) |
 | `sketch` | Starts a new sketch |
 | `button Rectangle` | Moves to the button whose tooltip starts with this text (translated into the language of the video) and clicks it; in the sketch mode the sketch bar first |

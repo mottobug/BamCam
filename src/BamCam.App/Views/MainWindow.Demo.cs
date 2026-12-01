@@ -159,14 +159,20 @@ public partial class MainWindow
                     await Task.Delay(800);
                     Snap(0.5 * _demoPace);
                     break;
+                case "say":
+                    _demoSay = Pick(arg, language);
+                    break;
                 case "caption":
                 {
                     CloseCaption();
                     caption = Pick(arg, language);
                     _demo.Caption = caption;
                     _demoCaptionFrom = _demoTime;
-                    // First the sentence is spoken (or there is time to read it), then the steps follow.
-                    var speech = caption.Length > 0 ? Speak(caption, language) : null;
+                    // First the sentence is spoken (or there is time to read it), then the steps follow. A "say" line
+                    // before it gives the words to speak instead of the caption.
+                    var spoken = _demoSay ?? caption;
+                    _demoSay = null;
+                    var speech = spoken.Length > 0 ? Speak(SpokenText(spoken, language), language) : null;
                     Snap(speech is { } seconds ? seconds + 0.4 : Math.Max(1.5, caption.Length * 0.055) * _demoPace);
                     break;
                 }
@@ -490,6 +496,31 @@ public partial class MainWindow
     /// Speaks a caption with Piper into a sound file of the recording, starting now in the video; returns its length in
     /// seconds, or null when Piper or a voice for the language is not there (the video is then silent).
     /// </summary>
+    /// <summary>What the next caption speaks instead of its text (a <c>say</c> line); null = the caption.</summary>
+    private string? _demoSay;
+
+    /// <summary>
+    /// A caption as it is spoken: units and formulas written out, as a reader would say them ("6 mm" → "6 Millimeter",
+    /// "d1 / 4" → "d 1 geteilt durch 4"), and without the dashes and quotes that are there for reading.
+    /// </summary>
+    public static string SpokenText(string text, string language)
+    {
+        var de = language.StartsWith("de", StringComparison.OrdinalIgnoreCase);
+        var t = text.Replace("–", ",").Replace("„", "").Replace("“", "").Replace("\"", "");
+        // Units after a number.
+        t = System.Text.RegularExpressions.Regex.Replace(t, @"(\d)\s*mm\b", de ? "$1 Millimeter" : "$1 millimeters");
+        // M16x2 (a thread): diameter by pitch.
+        t = System.Text.RegularExpressions.Regex.Replace(t, @"\bM(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?)", de ? "M $1 mal $2" : "M $1 by $2");
+        // Names of dimensions and variables: a letter and a number are said apart (d1 → d 1).
+        t = System.Text.RegularExpressions.Regex.Replace(t, @"\b([a-zA-Z])(\d+)\b", "$1 $2");
+        // Operators between two terms.
+        t = System.Text.RegularExpressions.Regex.Replace(t, @"(?<=\w)\s*/\s*(?=\w)", de ? " geteilt durch " : " divided by ");
+        t = System.Text.RegularExpressions.Regex.Replace(t, @"(?<=\w)\s*\*\s*(?=\w)", de ? " mal " : " times ");
+        t = System.Text.RegularExpressions.Regex.Replace(t, @"(?<=\w)\s+\+\s+(?=\w)", de ? " plus " : " plus ");
+        t = System.Text.RegularExpressions.Regex.Replace(t, @"(?<=\w)\s+-\s+(?=\w)", de ? " minus " : " minus ");
+        return t;
+    }
+
     private double? Speak(string text, string language)
     {
         var folder = PiperFolder;
@@ -510,8 +541,7 @@ public partial class MainWindow
         };
         using (var piper = Process.Start(start)!)
         {
-            // Spoken as written, without the dashes and quotes that are there for reading.
-            piper.StandardInput.WriteLine(text.Replace("–", ",").Replace("„", "").Replace("“", "").Replace("\"", ""));
+            piper.StandardInput.WriteLine(text);
             piper.StandardInput.Close();
             piper.StandardError.ReadToEnd();
             piper.WaitForExit();
