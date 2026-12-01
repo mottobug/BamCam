@@ -114,3 +114,16 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+      # Tells the search engines that take part in IndexNow (Bing, Yandex, Seznam, Naver, ...) that the page changed.
+      # The key is public by design: it is the file site/<key>.txt, which proves that the site sends the request.
+      # A refused request does not fail the deployment.
+      - name: IndexNow
+        continue-on-error: true
+        env:
+          KEY: b0fa659beceb4b4ad146b7dad5af2ae2
+        run: |
+          sleep 30   # until the new pages (and the key file) are served
+          curl -sS -o /dev/null -w "IndexNow: HTTP %{http_code}\n" --fail-with-body \
+            -H "Content-Type: application/json; charset=utf-8" \
+            --data "{\"host\":\"mottobug.github.io\",\"key\":\"$KEY\",\"keyLocation\":\"https://mottobug.github.io/BamCam/$KEY.txt\",\"urlList\":[\"https://mottobug.github.io/BamCam/\"]}" \
+            https://api.indexnow.org/indexnow
