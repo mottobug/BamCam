@@ -100,6 +100,16 @@ public sealed class PluginManager
     public static string UserFolder => System.IO.Path.Combine(SystemLibrary.SystemFolder, "plugins");
 
     /// <summary>Folders searched for plugins: next to the program (bundled) and in the system folder.</summary>
+    /// <summary>
+    /// The language folders of the loaded plugins: a <c>lang</c> folder next to a plugin's DLL with files such as
+    /// <c>de.json</c> (in the format of BamCam's own language files, the English text as the key). BamCam reads them
+    /// for the texts it shows of a plugin: the names and help of its machining operations and their parameters.
+    /// </summary>
+    public IReadOnlyList<string> LanguageFolders() =>
+        Plugins.Where(p => p.State == PluginState.Loaded)
+            .Select(p => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(p.Path) ?? "", "lang"))
+            .Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
     public static IEnumerable<string> Folders => [System.IO.Path.Combine(AppContext.BaseDirectory, "plugins"), UserFolder];
 
     /// <summary>

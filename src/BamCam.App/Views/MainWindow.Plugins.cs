@@ -4,6 +4,7 @@ using BamCam.App.Services;
 using BamCam.Core.Geometry;
 using BamCam.Core.Model;
 using BamCam.Plugins;
+using BamCam.Core.Localization;
 using static BamCam.Core.Localization.Tr;
 
 namespace BamCam.App.Views;
@@ -44,6 +45,15 @@ public partial class MainWindow
             Log(plugin.State == PluginState.Loaded
                 ? F("Plugin loaded: {0} {1} ({2})", plugin.Name, plugin.Version, plugin.Vendor)
                 : F("Plugin {0} could not be loaded: {1}", plugin.Name, plugin.Error ?? ""));
+        }
+        // Language files of the plugins (lang/de.json next to the DLL): read before the user's own folder, so that the
+        // user's corrections still win, and the language read again with them.
+        var languageFolders = _plugins.LanguageFolders().Where(f => !Tr.SearchFolders.Contains(f, StringComparer.OrdinalIgnoreCase)).ToList();
+        if (languageFolders.Count > 0)
+        {
+            var userFolder = Tr.SearchFolders.FindIndex(f => f.StartsWith(SystemLibrary.SystemFolder, StringComparison.OrdinalIgnoreCase));
+            Tr.SearchFolders.InsertRange(userFolder < 0 ? Tr.SearchFolders.Count : userFolder, languageFolders);
+            Tr.Reload();
         }
         if (_plugins.Commands.Count > 0 || _plugins.Operations.Count > 0 || _plugins.Exporters.Count > 0)
         {

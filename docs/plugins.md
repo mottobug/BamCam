@@ -108,6 +108,29 @@ behind one button this way.
 
 `host.Language` gives the active user interface language ("en", "de", ...) for the plugin's own texts.
 
+**Translations.** Two kinds of text, two places:
+
+- What the plugin writes itself (menu commands, tooltips, log and error messages, prompts): in the code, e.g.
+  `host.Language == "de" ? "Seitennut fräsen" : "Mill side slot"`.
+- What BamCam shows of the plugin (the name of a machining operation, the names and help texts of its parameters in
+  the properties): in a language file `lang/de.json` next to the plugin's DLL, in the format of BamCam's own
+  language files, the English text as the key (comments with `//` and a trailing comma are allowed):
+
+  ```json
+  // German texts of the Slotter plugin
+  {
+    "Slotter": "Seitennut",
+    "Cutter Thickness": "Fräserdicke",
+    "Thickness (height) of the slot cutter's disc.": "Dicke (Höhe) der Scheibe des Scheibennutfräsers.",
+  }
+  ```
+
+  BamCam reads the `lang` folder of every plugin it loads, before the user's own language file (*Tools ▸ Edit
+  Language File*), which can still change single texts. Let the build copy the file:
+  `<None Update="lang\de.json" CopyToOutputDirectory="PreserveNewest" />`. Another language: `lang/fr.json` and so on.
+
+Machine translation is fine for a start; say so in the pull request, and a native speaker can improve it later.
+
 ### Commands
 
 `ICommandContext` gives the open `Document` (layers, entities, parts, operations) and the `Selection`.
