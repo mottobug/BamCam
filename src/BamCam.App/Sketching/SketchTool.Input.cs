@@ -330,6 +330,13 @@ public sealed partial class SketchTool
             Click(SnapAt(screen, world));
             return;
         }
+        // Mirror waits for its line.
+        if (_mirror != null)
+        {
+            _drag = DragKind.None;
+            MirrorAt(screen);
+            return;
+        }
         // A constraint or dimension chosen first: the click picks what it applies to (no dragging).
         if (_pick != null)
         {

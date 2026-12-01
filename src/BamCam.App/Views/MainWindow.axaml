@@ -72,6 +72,7 @@
     <StreamGeometry x:Key="IconSkRadius">M12,3 A9,9 0 1 1 11.99,3 Z M12,12 L18.4,5.6 M18.4,5.6 L14.2,6.4 M18.4,5.6 L17.6,9.8</StreamGeometry>
     <StreamGeometry x:Key="IconSkFillet">M4,21 L4,13 A9,9 0 0 1 13,4 L21,4 M4,4 L8,4 M4,4 L4,8</StreamGeometry>
     <StreamGeometry x:Key="IconSkChamfer">M4,21 L4,11 L11,4 L21,4 M4,4 L6.5,4 M4,4 L4,6.5</StreamGeometry>
+    <StreamGeometry x:Key="IconSkMirror">M12,2 L12,5 M12,8 L12,11 M12,14 L12,17 M12,20 L12,22 M9,6 L3,18 L9,18 Z M15,6 L21,18 L15,18 Z</StreamGeometry>
     <StreamGeometry x:Key="IconSkDelete">M5,5 L19,19 M19,5 L5,19</StreamGeometry>
   </Window.Resources>
 

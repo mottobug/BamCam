@@ -413,6 +413,91 @@ public static class SketchCommands
         return made;
     }
 
+    /// <summary>
+    /// Mirrors the geometry in <paramref name="selection"/> about the line <paramref name="axis"/> (as Mirror Entities in
+    /// SolidWorks): every point gets a copy on the other side, held there by a Symmetric constraint, so that the copy
+    /// follows when the original or the axis changes; a point on the axis is joined to its copy (Coincident), a circle's
+    /// copy keeps its radius (Equal). Constraints and dimensions of the originals are not copied: the copy needs none.
+    /// Returns the ids of the new geometry and constraints; none and the reason when nothing can be mirrored.
+    /// </summary>
+    public static List<int> Mirror(Sketch s, IReadOnlyList<int> selection, int axis, out string? error)
+    {
+        error = null;
+        if (s.Geo(axis) is not { Kind: SketchGeometryKind.Line } axisLine)
+        {
+            error = T("Mirror: the line to mirror about must be a line.");
+            return [];
+        }
+        var a = s.P(axisLine.Points[0]);
+        var d = s.P(axisLine.Points[1]) - a;
+        if (d.Length < 1e-9)
+        {
+            error = T("Mirror: the line to mirror about has no length.");
+            return [];
+        }
+        d = d.Normalized();
+        Point2 Reflect(Point2 p)
+        {
+            var foot = a + d * Point2.Dot(p - a, d);
+            return foot * 2 - p;
+        }
+
+        // Selected points that are not geometry of their own (ends of lines) bring the geometry they belong to.
+        var geometry = selection
+            .SelectMany(id => s.Geo(id) is { } g ? [g] : s.IsPoint(id) ? s.GeometryOf(id) : [])
+            .Where(g => g.Id != axis && !g.Points.Contains(Sketch.OriginId)).Distinct().ToList();
+        if (geometry.Count == 0)
+        {
+            error = T("Mirror: select the geometry to mirror (not only the line to mirror about).");
+            return [];
+        }
+
+        var made = new List<int>();
+        bool OnAxis(int point) => Math.Abs(Sketch.SignedDistance(s.P(point), a, a + d)) < 1e-6;
+        int CopyOf(int point)
+        {
+            var onAxis = OnAxis(point);
+            var created = s.AddPoint(onAxis ? s.P(point) : Reflect(s.P(point))).Id;
+            made.Add(s.AddConstraint(onAxis ? ConstraintKind.Coincident : ConstraintKind.Symmetric,
+                onAxis ? [point, created] : [point, created, axis]).Id);
+            return created;
+        }
+        foreach (var g in geometry)
+        {
+            int[] points;
+            if (g.Kind == SketchGeometryKind.Arc)
+            {
+                // An arc runs the other way round in the mirror: counter-clockwise from the copy of its end to that of
+                // its start. Its radius ties its three points together already, so one of them takes only half of the
+                // symmetry: an end off the axis, with the half that the circle crosses most steeply (or the centre, when
+                // both ends are on the axis: it can then only move at right angles to the axis).
+                var (c, start, end) = (g.Points[0], g.Points[1], g.Points[2]);
+                var reduced = !OnAxis(start) ? start : !OnAxis(end) ? end : c;
+                int Copy(int point)
+                {
+                    if (point != reduced) return CopyOf(point);
+                    var created = s.AddPoint(OnAxis(point) ? s.P(point) : Reflect(s.P(point))).Id;
+                    if (OnAxis(point))
+                        made.Add(s.AddConstraint(ConstraintKind.PointOnObject, [created, axis]).Id);
+                    else
+                    {
+                        var u = (s.P(point) - s.P(c)).Normalized();
+                        var half = point == c || Math.Abs(Point2.Dot(d, u)) >= Math.Abs(d.X * u.Y - d.Y * u.X) ? 1 : 2;
+                        made.Add(s.AddConstraint(ConstraintKind.Symmetric, [point, created, axis], [half]).Id);
+                    }
+                    return created;
+                }
+                points = [Copy(c), Copy(end), Copy(start)];
+            }
+            else points = g.Points.Select(CopyOf).ToArray();
+            var copy = new SketchGeometry { Id = s.NextId++, Kind = g.Kind, Points = points, Radius = g.Radius, Construction = g.Construction };
+            s.Geometry.Add(copy);
+            made.Add(copy.Id);
+            if (g.Kind == SketchGeometryKind.Circle) made.Add(s.AddConstraint(ConstraintKind.Equal, [g.Id, copy.Id]).Id);
+        }
+        return made;
+    }
+
     /// <summary>A value as a dimension shows it: up to 4 decimals, invariant.</summary>
     public static string Format(double v)
     {

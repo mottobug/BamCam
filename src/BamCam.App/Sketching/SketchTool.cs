@@ -160,7 +160,7 @@ public sealed partial class SketchTool : ViewTool
         }
     }
 
-    public override string Prompt => (_pick is { } pick ? PickPrompt(pick.Kind, pick.Dimension) : Mode switch
+    public override string Prompt => (_mirror != null ? T("Mirror: click the line to mirror about  [Esc = cancel]") : _pick is { } pick ? PickPrompt(pick.Kind, pick.Dimension) : Mode switch
     {
         SketchMode.Line => _lineStart == null ? T("Sketch line: click the start point") : T("Sketch line: click the next point  [Enter / Esc = end the chain]"),
         SketchMode.Rectangle => _first == null ? T("Sketch rectangle: click the first corner") : T("Sketch rectangle: click the opposite corner"),
@@ -212,6 +212,7 @@ public sealed partial class SketchTool : ViewTool
     {
         Mode = mode;
         _pick = null;
+        _mirror = null;
         ResetDrawing();
         if (mode != SketchMode.Select) _selection.Clear();
         UpdatePrompt();
@@ -270,6 +271,7 @@ public sealed partial class SketchTool : ViewTool
 
     private void StartPick(ConstraintKind? kind, bool dimension)
     {
+        _mirror = null;
         if (Mode != SketchMode.Select) SetMode(SketchMode.Select);
         // What is selected already counts as picked when it can be part of it.
         _selection.RemoveWhere(id => _s.Constraint(id) != null);
@@ -441,6 +443,66 @@ public sealed partial class SketchTool : ViewTool
         AfterChange(solve: false);
     }
 
+
+    // ------------------------------------------------------------------ mirror
+
+    /// <summary>Mirror: the geometry to mirror, while the line to mirror about is still to be clicked.</summary>
+    private List<int>? _mirror;
+
+    /// <summary>
+    /// Mirrors the selected geometry (as Mirror Entities in SolidWorks): about a selected construction line at once,
+    /// otherwise about the line clicked next. The copies follow the originals through Symmetric constraints.
+    /// </summary>
+    public void Mirror()
+    {
+        if (Mode != SketchMode.Select) SetMode(SketchMode.Select);
+        _pick = null;
+        var selection = _selection.Where(id => _s.Constraint(id) == null).ToList();
+        if (selection.Count == 0)
+        {
+            _log(T("Mirror: first select the geometry to mirror, then choose Mirror and click the line to mirror about."));
+            return;
+        }
+        var axes = selection.Where(id => _s.Geo(id) is { Kind: SketchGeometryKind.Line, Construction: true }).ToList();
+        if (axes.Count == 1 && selection.Count > 1)
+        {
+            ApplyMirror(selection.Where(id => id != axes[0]).ToList(), axes[0]);
+            return;
+        }
+        _mirror = selection;
+        UpdatePrompt();
+        Host.Invalidate();
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>A click while Mirror waits for the line to mirror about.</summary>
+    private void MirrorAt(Point screen)
+    {
+        if (_mirror == null) return;
+        if (HitAt(screen).Geo is { } id && _s.Geo(id) is { Kind: SketchGeometryKind.Line }) ApplyMirror(_mirror, id);
+        else _log(T("Mirror: click the line to mirror about."));
+    }
+
+    private void ApplyMirror(List<int> elements, int axis)
+    {
+        _mirror = null;
+        Remember();
+        var made = SketchCommands.Mirror(_s, elements, axis, out var error);
+        if (made.Count == 0)
+        {
+            _undo.RemoveAt(_undo.Count - 1);
+            _log(error ?? "");
+            UpdatePrompt();
+            StateChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+        // The copies are selected afterwards.
+        _selection.Clear();
+        foreach (var id in made.Where(id => _s.Geo(id) != null)) _selection.Add(id);
+        _result = SketchCommands.Settle(_s, made.Where(id => _s.Constraint(id) != null).ToList(), out var settleError);
+        if (settleError != null) _log(settleError);
+        AfterChange(solve: false);
+    }
     /// <summary>Deletes the selected geometry and constraints.</summary>
     public void DeleteSelection()
     {
@@ -539,6 +601,14 @@ public sealed partial class SketchTool : ViewTool
         switch (key)
         {
             case Key.Escape:
+                if (_mirror != null)
+                {
+                    _mirror = null;
+                    UpdatePrompt();
+                    Host.Invalidate();
+                    StateChanged?.Invoke(this, EventArgs.Empty);
+                    return true;
+                }
                 if (Mode == SketchMode.Line && _lineStart != null || _first != null) ResetDrawing();
                 else if (Mode != SketchMode.Select) SetMode(SketchMode.Select);
                 // A chosen constraint or dimension: first the picks go, then it ends.

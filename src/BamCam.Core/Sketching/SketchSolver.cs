@@ -519,18 +519,23 @@ public static class SketchSolver
                     var p = Pt(P(0));
                     var q = Pt(P(1));
                     var vars = Union(VarsOf(P(0), P(1)), line.Vars);
-                    Eq(vars, x =>
-                    {
-                        var a = line.A(x);
-                        var d = line.B(x) - a;
-                        var mid = (p(x) + q(x)) * 0.5;
-                        return Cross(d, mid - a) / SafeLength(d);
-                    });
-                    Eq(vars, x =>
-                    {
-                        var d = line.B(x) - line.A(x);
-                        return Point2.Dot(q(x) - p(x), d) / SafeLength(d);
-                    });
+                    // Data [1] or [2]: only the first or the second half (a mirrored arc's point that its radius
+                    // already ties to the others).
+                    var half = c.Data.Length > 0 ? (int)c.Data[0] : 0;
+                    if (half != 2)
+                        Eq(vars, x =>
+                        {
+                            var a = line.A(x);
+                            var d = line.B(x) - a;
+                            var mid = (p(x) + q(x)) * 0.5;
+                            return Cross(d, mid - a) / SafeLength(d);
+                        });
+                    if (half != 1)
+                        Eq(vars, x =>
+                        {
+                            var d = line.B(x) - line.A(x);
+                            return Point2.Dot(q(x) - p(x), d) / SafeLength(d);
+                        });
                     break;
                 }
                 case ConstraintKind.Distance:

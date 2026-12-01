@@ -80,7 +80,8 @@ public sealed class SketchGeometry
 /// <item>Parallel, Perpendicular, Angle [line, line]</item>
 /// <item>Tangent [line or circle or arc, circle or arc]; Data = sign of the side (line) or [external +1 / internal −1, sign of r1 − r2]</item>
 /// <item>Equal [line, line] (lengths) or [circle/arc, circle/arc] (radii)</item>
-/// <item>PointOnObject [point, line/circle/arc]; Midpoint [point, line]; Symmetric [point, point, line]</item>
+/// <item>PointOnObject [point, line/circle/arc]; Midpoint [point, line]; Symmetric [point, point, line] (Data [1]: only the
+/// middle on the line, [2]: only at right angles to it)</item>
 /// <item>Distance [point, point], [point, line] (Data = side) or [line]; HorizontalDistance, VerticalDistance
 /// [point, point] or [line] (Data = direction)</item>
 /// <item>Radius, Diameter [circle or arc]</item>

@@ -128,6 +128,7 @@ public partial class MainWindow
         Gap();
         Cmd("IconSkFillet", T("Fillet"), T("Round the selected corners (points where two lines meet, or two lines) with a radius (G)"), () => tool.RoundCorners(chamfer: false));
         Cmd("IconSkChamfer", T("Chamfer"), T("Chamfer the selected corners: the same length off both lines (N)"), () => tool.RoundCorners(chamfer: true));
+        Cmd("IconSkMirror", T("Mirror"), T("Mirror the selected geometry about a line: a selected construction line, or the line clicked next. The copy follows the original"), tool.Mirror);
         Gap();
         PickButton("IconSkDimension", T("Dimension"), T("Click a line, two points, a point and a line, two lines (angle or distance) or a circle, then place the dimension: above or below along X, left or right along Y, between direct; in a circle the radius, outside the diameter (D)"), null, true, () => tool.Dimension());
         Cmd(null, T("Variables..."), T("Named values the dimensions can use in formulas, e.g. Width = 60, Height = Width / 3"), tool.EditVariables);
