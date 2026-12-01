@@ -191,11 +191,16 @@ public static class SketchEditing
     // ================================================================== trim and extend
 
     /// <summary>
-    /// The piece of a geometry a trim at <paramref name="at"/> removes: between the cuts on either side of it (an end
-    /// of the geometry when there is none on that side). <see cref="Whole"/>: no cuts, the geometry goes.
+    /// A piece of a geometry that a trim removes: from <see cref="From"/> to <see cref="To"/> (see <see cref="ParamOf"/>),
+    /// cut there by the geometry <see cref="FromCutter"/> and <see cref="ToCutter"/> (none: an end of the geometry).
+    /// <see cref="Whole"/>: no cuts, the geometry goes.
     /// </summary>
     public sealed record TrimPiece(int Geo, double From, double To, int? FromCutter, int? ToCutter, bool Whole);
 
+    /// <summary>
+    /// The piece a trim at <paramref name="at"/> removes: between the cuts on either side of it. Null when it cannot be
+    /// trimmed (a circle cut only once).
+    /// </summary>
     public static TrimPiece? PieceAt(Sketch s, int geoId, Point2 at)
     {
         if (s.Geo(geoId) is not { Kind: not SketchGeometryKind.Point } g || g.Points.Contains(Sketch.OriginId)) return null;

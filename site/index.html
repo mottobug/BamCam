@@ -131,7 +131,48 @@ footer p { margin: 6px 0; }
     <a class="btn" href="https://github.com/mottobug/BamCam/blob/main/docs/user-guide.md">User guide</a>
     <a class="btn" href="https://github.com/mottobug/BamCam">Source code</a>
   </div>
+  <p class="platforms" id="mac-download" hidden></p>
   <p class="platforms">Windows 10/11 (installer or zip) · Linux x64 and ARM64 · macOS Intel and Apple Silicon · MIT License</p>
+<script>
+// On a Mac the download button gets the package for it (Apple Silicon or Intel), with the other one and the Terminal
+// install beside it. Elsewhere, or when GitHub cannot be asked, it stays the link to the release page.
+(async () => {
+  const ua = navigator.userAgent;
+  if (!/Macintosh|Mac OS X/.test(ua) || /iPhone|iPad/.test(ua) || navigator.maxTouchPoints > 1) return;
+  // Apple Silicon or Intel: Chromium tells the architecture; Safari and Firefox only show it in the graphics chip
+  // ("Apple M1", "Apple GPU"). Unknown counts as Apple Silicon, as nearly all Macs sold since 2021.
+  let arm = true;
+  try {
+    if (navigator.userAgentData?.getHighEntropyValues) {
+      const v = await navigator.userAgentData.getHighEntropyValues(["architecture"]);
+      if (v.architecture) arm = v.architecture === "arm";
+    } else {
+      const gl = document.createElement("canvas").getContext("webgl");
+      const info = gl?.getExtension("WEBGL_debug_renderer_info");
+      const renderer = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+      if (/Intel|AMD|Radeon|NVIDIA/i.test(renderer)) arm = false;
+    }
+  } catch { }
+  let assets;
+  try {
+    const response = await fetch("https://api.github.com/repos/mottobug/BamCam/releases/latest");
+    if (!response.ok) return;
+    assets = (await response.json()).assets || [];
+  } catch { return; }
+  const zip = rid => assets.find(a => a.name.endsWith(`-${rid}.zip`));
+  const main = zip(arm ? "osx-arm64" : "osx-x64");
+  const other = zip(arm ? "osx-x64" : "osx-arm64");
+  if (!main) return;
+  const button = document.querySelector(".hero .btn.primary");
+  button.href = main.browser_download_url;
+  button.textContent = `Download for macOS (${arm ? "Apple Silicon" : "Intel"})`;
+  const line = document.getElementById("mac-download");
+  line.innerHTML = (other ? `${arm ? "Intel" : "Apple Silicon"} Mac: <a href="${other.browser_download_url}">${other.name}</a> · ` : "")
+    + `No warning at the first start: install from Terminal (see <a href="#start">Get started</a>) · `
+    + `<a href="https://github.com/mottobug/BamCam/releases/latest">all downloads</a>`;
+  line.hidden = false;
+})();
+</script>
   <div class="shot">
     <img src="screenshots/t-bar-toolpaths.png" width="1280" height="729"
          alt="BamCam on Windows: a T-bar drawing with the toolpaths of both profiles">
