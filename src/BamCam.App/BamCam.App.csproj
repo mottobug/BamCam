@@ -27,6 +27,8 @@
   <ItemGroup>
     <!-- The license travels with every package (zip, installer, .app, tar.gz). -->
     <None Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The example drawings (Help > Examples) too. -->
+    <None Include="..\..\examples\**\*" LinkBase="examples" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

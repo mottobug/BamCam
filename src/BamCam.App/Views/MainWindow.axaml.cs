@@ -622,12 +622,29 @@ public partial class MainWindow : Window
         Log(T("New drawing."));
     }
 
-    private async void OpenDialog()
+    private void OpenDialog() => OpenDialog(T("Open"), null);
+
+    /// <summary>The example drawings that come with BamCam (the repository's examples folder, copied beside the program).</summary>
+    public static string ExamplesFolder => Path.Combine(AppContext.BaseDirectory, "examples");
+
+    /// <summary>Help ▸ Examples: the open dialog in the folder of the example drawings.</summary>
+    private void OpenExample()
+    {
+        if (!Directory.Exists(ExamplesFolder))
+        {
+            Log(F("The examples are not installed ({0}).", ExamplesFolder));
+            return;
+        }
+        OpenDialog(T("Open Example"), ExamplesFolder);
+    }
+
+    private async void OpenDialog(string title, string? folder)
     {
         if (!await ConfirmDiscard()) return;
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = T("Open"),
+            Title = title,
+            SuggestedStartLocation = folder == null ? null : await StorageProvider.TryGetFolderFromPathAsync(folder),
             AllowMultiple = false,
             FileTypeFilter = [new FilePickerFileType(T("Drawings")) { Patterns = ["*.cb", "*.dxf", "*.svg", .. _plugins.Importers.SelectMany(i => i.Patterns)] },
                 CbType, DxfType, SvgType, new FilePickerFileType(T("STL mesh")) { Patterns = ["*.stl"] },
