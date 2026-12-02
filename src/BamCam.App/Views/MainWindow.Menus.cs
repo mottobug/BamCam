@@ -675,6 +675,29 @@ public partial class MainWindow
         p.Children.Add(ToolButton("IconVEngrave", "V-Engrave", () => CreateOp(new VEngraveOp()), OperationIconBrush));
         p.Children.Add(ToolButton("Icon3D", "3D Profile", () => CreateOp(new Profile3DOp()), OperationIconBrush));
         p.Children.Add(ToolButton("IconPlasma", "Plasma", () => CreateOp(new PlasmaOp()), OperationIconBrush));
+        // Machining operations of plugins that bring an icon, as BamCam's own.
+        foreach (var op in _plugins.Operations.Where(o => o.Icon != null))
+        {
+            Geometry opIcon;
+            try { opIcon = Geometry.Parse(op.Icon!); }
+            catch (FormatException) { continue; } // a broken icon must not break the toolbar
+            var button = new Button
+            {
+                Content = new Path
+                {
+                    Data = opIcon, Stroke = OperationIconBrush, StrokeThickness = 1.4, Width = 18, Height = 18, Stretch = Stretch.Uniform,
+                    StrokeJoin = PenLineJoin.Round, StrokeLineCap = PenLineCap.Round,
+                },
+            };
+            ToolTip.SetTip(button, $"{T(op.DisplayType)}\n({op.Plugin.Name})");
+            var entry = op;
+            button.Click += (_, _) =>
+            {
+                CreateOp(entry.Create());
+                View.Focus();
+            };
+            p.Children.Add(button);
+        }
         p.Children.Add(ToolSeparator());
         // Toolbar buttons of plugin commands with an icon.
         var pluginButtons = Services.PluginManager.ToolbarButtons(_plugins.Commands);

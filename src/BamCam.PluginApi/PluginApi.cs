@@ -38,6 +38,15 @@ public interface IPluginHost
     /// </summary>
     void AddOperation<TOp>(Action<ToolpathContext, TOp, Toolpath> generator) where TOp : MachineOp, new();
 
+    /// <summary>
+    /// As <see cref="AddOperation{TOp}(Action{ToolpathContext, TOp, Toolpath})"/>, with a toolbar button beside
+    /// BamCam's own operations that adds the operation as its Machining menu entry does (no command of its own is
+    /// needed for that). <paramref name="icon"/>: SVG path data in a 24 x 24 box, drawn as lines, as
+    /// <see cref="PluginCommand.Icon"/>. Since BamCam 0.9.6.
+    /// </summary>
+    void AddOperation<TOp>(Action<ToolpathContext, TOp, Toolpath> generator, string? icon) where TOp : MachineOp, new()
+        => AddOperation(generator);
+
     /// <summary>Writes a line to BamCam's message window.</summary>
     void Log(string message);
 

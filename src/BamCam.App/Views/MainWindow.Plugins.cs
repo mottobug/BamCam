@@ -58,8 +58,8 @@ public partial class MainWindow
         if (_plugins.Commands.Count > 0 || _plugins.Operations.Count > 0 || _plugins.Exporters.Count > 0)
         {
             BuildMenu();
-            // Plugin commands with an icon get toolbar buttons.
-            if (_plugins.Commands.Any(c => !string.IsNullOrWhiteSpace(c.Command.Icon))) BuildToolbar();
+            // Plugin commands and operations with an icon get toolbar buttons.
+            if (_plugins.Commands.Any(c => !string.IsNullOrWhiteSpace(c.Command.Icon)) || _plugins.Operations.Any(o => o.Icon != null)) BuildToolbar();
         }
     }
 

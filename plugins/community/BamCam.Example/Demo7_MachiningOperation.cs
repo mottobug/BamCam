@@ -5,7 +5,8 @@
 //   depth increment). Its own values are [Param] properties of type CamParam<T>: they appear in the property grid, can
 //   come from a CAM style, and are saved in drawings.
 // - XmlName is the operation's type name in drawing files (<mop xsi:type="...">): unique, and never changed once used.
-// - host.AddOperation registers it with the function that generates the toolpath.
+// - host.AddOperation registers it with the function that generates the toolpath; with an icon (SVG path data in a
+//   24 x 24 box) it also gets a toolbar button beside BamCam's own operations.
 
 using BamCam.Core.Cam;
 using BamCam.Core.Geometry;
@@ -24,7 +25,8 @@ public sealed class FacingOp : DepthOp
 
 internal static class Demo7_MachiningOperation
 {
-    public static void Register(IPluginHost host, bool german) => host.AddOperation<FacingOp>(Generate);
+    public static void Register(IPluginHost host, bool german) =>
+        host.AddOperation<FacingOp>(Generate, icon: "M3,4 L21,4 M3,9 L21,9 M3,14 L21,14 M3,19 L21,19 M21,4 L21,9 M3,9 L3,14 M21,14 L21,19");
 
     /// <summary>The toolpath: rapid moves and cuts added to <paramref name="tp"/>; problems as warnings.</summary>
     private static void Generate(ToolpathContext ctx, FacingOp op, Toolpath tp)

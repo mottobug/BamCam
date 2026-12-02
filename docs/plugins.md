@@ -155,6 +155,16 @@ states, CAM style inheritance and the property grid editor like the built-in ope
 operation is saved as `<mop xsi:type="MOPMyCompanyFacing">` (the format CamBam uses for plugin operations).
 Drawings with an operation whose plugin is missing still open; the operation is kept unchanged.
 
+`host.AddOperation` puts the operation into the Machining menu by itself (after the lathe operations); there is no
+need for a command of its own. For a toolbar button beside BamCam's own operations give it an icon, as for a command
+(since BamCam 0.9.6):
+
+```csharp
+host.AddOperation<MyOp>(MyGenerator.Generate, icon: "M3,4 L21,4 M3,9 L21,9 M3,14 L21,14");
+```
+
+A command with `Menu = "Machining"` that only adds the operation would show it twice in the menu.
+
 An operation that cannot be cut without a tool diameter overrides `NeedsToolDiameter` to return `true`. When the
 diameter is 0 and the tool number gives none, BamCam then reports it with its own (translated) message, as for a
 pocket, and does not call the generator.

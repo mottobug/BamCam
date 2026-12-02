@@ -43,7 +43,7 @@ public sealed class PluginApproval
 public sealed record PluginCommandEntry(PluginInfo Plugin, PluginCommand Command);
 
 /// <summary>A machining operation type registered by a plugin.</summary>
-public sealed record PluginOperationEntry(PluginInfo Plugin, string XmlName, string DisplayType, Func<MachineOp> Create);
+public sealed record PluginOperationEntry(PluginInfo Plugin, string XmlName, string DisplayType, Func<MachineOp> Create, string? Icon = null);
 
 /// <summary>A file format added by a plugin (importer or exporter).</summary>
 public sealed record PluginFileFormatEntry(PluginInfo Plugin, FileFormat Format, Func<string, CadDocument>? Read, Action<CadDocument, string>? Write)
@@ -241,13 +241,16 @@ public sealed class PluginManager
 
         public void AddCommand(PluginCommand command) => manager.Commands.Add(new PluginCommandEntry(plugin, command));
 
-        public void AddOperation<TOp>(Action<ToolpathContext, TOp, Toolpath> generator) where TOp : MachineOp, new()
+        public void AddOperation<TOp>(Action<ToolpathContext, TOp, Toolpath> generator) where TOp : MachineOp, new() =>
+            AddOperation(generator, null);
+
+        public void AddOperation<TOp>(Action<ToolpathContext, TOp, Toolpath> generator, string? icon) where TOp : MachineOp, new()
         {
             var sample = new TOp();
             MachineOpFactory.Register(sample.XmlName, () => new TOp());
             ToolpathGenerator.RegisterGenerator(generator);
             manager.Operations.RemoveAll(o => o.XmlName == sample.XmlName);
-            manager.Operations.Add(new PluginOperationEntry(plugin, sample.XmlName, sample.DisplayType, () => new TOp()));
+            manager.Operations.Add(new PluginOperationEntry(plugin, sample.XmlName, sample.DisplayType, () => new TOp(), string.IsNullOrWhiteSpace(icon) ? null : icon));
         }
 
         public void Log(string message) => log($"{plugin.Name}: {message}");
