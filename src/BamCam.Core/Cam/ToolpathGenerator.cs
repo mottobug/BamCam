@@ -56,6 +56,7 @@ public static class ToolpathGenerator
                 case ThreadMillOp thread: ThreadMillGenerator.Generate(ctx, thread, tp); break;
                 case TapOp tap: TapGenerator.Generate(ctx, tap, tp); break;
                 case Profile3DOp p3: Profile3DGenerator.Generate(ctx, p3, tp); break;
+                case HelixProfileOp helix: HelixProfileGenerator.Generate(ctx, helix, tp); break;
                 case LatheOp lathe: LatheGenerator.Generate(ctx, lathe, tp); break;
                 case LatheFacingOp facing: TurningGenerators.Facing(ctx, facing, tp); break;
                 case LatheGrooveOp groove: TurningGenerators.Grooving(ctx, groove, tp); break;

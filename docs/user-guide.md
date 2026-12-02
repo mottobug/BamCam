@@ -378,6 +378,16 @@ Special operations:
   depends on the machine. The post processor writes its *Tap* cycle; posts without one (LinuxCNC, GRBL)
   leave these holes out with a warning. Thread milling and tapping are BamCam operations: CamBam opens a drawing
   without them. Save an operation per thread as a style to reuse it.
+- **Helix profile** (Machining ▸ Helix Profile) for bowls, domes and other bodies of revolution, with a ball nose
+  tool: draw the profile from the origin, X as the radius and Y as the height (e.g. from the bottom of a bowl at
+  X 0 out to its rim), select it, and set the *Center* where the body is to be. *Profile Height* puts the highest
+  point of the profile at the stock surface (or the lowest at the target depth, or takes Y as it is). *Finishing*
+  is one continuous helix along the profile, without steps between the passes: its turns are *Step Over* × tool
+  diameter apart measured along the surface, so steep walls get as fine a finish as flat parts; *Start* Auto begins
+  at the higher end and goes downhill. *Roughing* clears level by level (*Depth Increment*) in flat spirals and
+  keeps *Roughing Clearance* off the surface; rough with a larger tool, then finish. The profile only says what is
+  machined: to leave a dome standing free, draw the profile on out level to where it should end. Example:
+  `examples/Helix profile.cb`. CamBam opens a drawing without this operation.
 - **Drilling with a custom script**: with *Drilling Method* Custom Script the drill operation writes the text of
   *Custom Script* at every hole instead of a canned cycle, as in CamBam, e.g. `G84 X$x Y$y Z$z R$r F$f P$p` for
   a tapping cycle with your own numbers. `|` starts a new line. Macros: `$x` `$y` position of the hole, `$z` target

@@ -23,4 +23,5 @@ third parties. The tests check that every operation in them makes its toolpath w
 | `Trochoidal milling (matmill).cb` | Trochoidal pocket round an island (mixed direction), an outside slot with smooth chords, inside with the inside corners cleared |
 | `NC file.cb` | A G-code file (`NC file (spiral).nc`) put into the job before a profile |
 | `Sketch (mounting plate).cb` | Two parametric sketches (double-click to edit): a plate with rounded corners and its holes, sized by the variables `Width`, `Height`, `Corner`, `Edge`, `Hole` and `Bore`; an inside profile for the holes, an outside profile with tabs for the outline |
+| `Helix profile.cb` | A bowl with an S-shaped wall from a profile drawn at the origin (X the radius, Y the height): roughing level by level with a 6 mm ball nose and 0.5 clearance, finishing in one helix with a 4 mm one |
 | `3D profile (pebble).cb` | Trochoidal and waterline roughing, rest roughing, waterline and scanline finishing, the back face with the part turned over, and the mould of it |

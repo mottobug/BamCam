@@ -352,6 +352,7 @@ public partial class MainWindow
         Item("_Engrave", () => CreateOp(new EngraveOp())),
         Item("_V-Engrave", () => CreateOp(new VEngraveOp())),
         Item("_3D Profile", () => CreateOp(new Profile3DOp())),
+        Item("_Helix Profile", () => CreateOp(new HelixProfileOp())),
         Item("Drag _Knife", () => CreateOp(new DragKnifeOp())),
         Item("Pl_asma", () => CreateOp(new PlasmaOp())),
         Sub("_Lathe",

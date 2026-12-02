@@ -241,6 +241,7 @@ public static class MachineOpFactory
         "BamCamPlasma" => new PlasmaOp(),
         "BamCamVEngrave" => new VEngraveOp(),
         "BamCamThreadMill" => new ThreadMillOp(),
+        "BamCamHelixProfile" => new HelixProfileOp(),
         "BamCamTap" => new TapOp(),
         _ => null,
     };

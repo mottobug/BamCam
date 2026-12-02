@@ -370,6 +370,36 @@ public class ExampleDrawingsTests
     }
 
     /// <summary>Turning: facing, roughing with constant surface speed, a relief groove, a thread, a centre hole and boring.</summary>
+    /// <summary>
+    /// Helix profile: a bowl with an S-shaped wall in a plate, roughed level by level with a 6 mm ball nose and finished
+    /// in one helix with a 4 mm one. The profile is drawn from the origin: X the radius, Y the height.
+    /// </summary>
+    private static CadDocument HelixProfile()
+    {
+        var doc = New("Helix profile", new Point3(0, 0, -20), new Point3(110, 110, 0), "Hardwood");
+        // From the bottom (radius 0, 15 deep) to the rim (radius 40): two arcs that start and end level.
+        var bulge = Math.Tan(Math.Atan2(7.5, 20) / 2);
+        var profile = Add(doc, new PolylineEntity(new Path2([
+            new Vertex(new Point3(0, -15, 0), bulge), new Vertex(new Point3(20, -7.5, 0), -bulge), new Vertex(new Point3(40, 0, 0))], false)));
+        Op<HelixProfileOp>(doc, "Bowl roughing", 6, [profile], op =>
+        {
+            op.Center.Set(new Point2(55, 55));
+            op.RoughingFinishing.Set(RoughingFinishing.Roughing);
+            op.RoughingClearance.Set(0.5);
+            op.DepthIncrement.Set(3);
+            op.StepOver.Set(0.4);
+            op.TargetDepth.Set(-15);
+        });
+        Op<HelixProfileOp>(doc, "Bowl finishing, one helix", 4, [profile], op =>
+        {
+            op.Center.Set(new Point2(55, 55));
+            op.StepOver.Set(0.08);
+            op.TargetDepth.Set(-15);
+            op.CutFeedrate.Set(1500);
+        });
+        return doc;
+    }
+
     private static CadDocument Turning()
     {
         // Lathe drawings: X along the spindle axis (Z of the lathe, 0 at the face), Y = minus the radius.
@@ -621,7 +651,7 @@ public class ExampleDrawingsTests
     public static IEnumerable<object[]> Examples() =>
     [
         ["Profile"], ["Pocket"], ["Engrave"], ["V-Engrave"], ["Drilling"], ["Thread milling and tapping"], ["Drag knife"], ["Plasma"],
-        ["Turning"], ["Trochoidal milling (matmill)"], ["NC file"], ["Sketch (mounting plate)"],
+        ["Turning"], ["Trochoidal milling (matmill)"], ["NC file"], ["Sketch (mounting plate)"], ["Helix profile"],
     ];
 
     private static CadDocument Build(string name) => name switch
@@ -638,6 +668,7 @@ public class ExampleDrawingsTests
         "Trochoidal milling (matmill)" => Trochoidal(),
         "NC file" => NcFile(),
         "Sketch (mounting plate)" => Sketches(),
+        "Helix profile" => HelixProfile(),
         _ => throw new ArgumentException(name),
     };
 
