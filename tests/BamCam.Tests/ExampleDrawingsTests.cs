@@ -377,6 +377,7 @@ public class ExampleDrawingsTests
     private static CadDocument HelixProfile()
     {
         var doc = New("Helix profile", new Point3(0, 0, -20), new Point3(110, 110, 0), "Hardwood");
+        doc.ActivePart.Name = "Bowl";
         // From the bottom (radius 0, 15 deep) to the rim (radius 40): two arcs that start and end level.
         var bulge = Math.Tan(Math.Atan2(7.5, 20) / 2);
         var profile = Add(doc, new PolylineEntity(new Path2([

@@ -30,7 +30,7 @@
     <ToolProfile>Unspecified</ToolProfile>
   </MachiningOptions>
   <parts>
-    <part Name="Helix profile">
+    <part Name="Bowl">
       <machineops>
         <mop xsi:type="BamCamHelixProfile">
           <StockSurface state="Value">0</StockSurface>
@@ -115,5 +115,5 @@
     </part>
   </parts>
   <ActiveLayer>Default</ActiveLayer>
-  <ActivePart>Helix profile</ActivePart>
+  <ActivePart>Bowl</ActivePart>
 </CADFile>

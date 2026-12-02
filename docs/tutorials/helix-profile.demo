@@ -1,0 +1,52 @@
+# BamCam tutorial: the helix profile – a bowl from a drawn profile, roughed and finished with a ball nose tool.
+# Steps: see docs/tutorials/README.md. The drawing is examples/Helix profile.cb.
+
+title de: Helix-Profil: eine Schale aus einem Profil | en: Helix profile: a bowl from a profile
+order 6
+size 1280 720
+fps 25
+pace 1.4
+
+open ../../examples/Helix profile.cb
+caption de: Mit dem Helix-Profil fräst man Schalen, Kuppeln und andere Drehkörper, mit einem Kugelfräser | en: The helix profile mills bowls, domes and other bodies of revolution, with a ball nose tool
+wait 0.5
+
+highlight drawing
+caption de: Gezeichnet wird nur das Profil, vom Ursprung aus: X ist der Radius, Y die Höhe | en: Only the profile is drawn, from the origin: X is the radius, Y the height
+wait 0.5
+caption de: Hier ein S-förmiger Rand, vom Boden der Schale bis zu ihrem Rand | en: Here an S-shaped wall, from the bottom of the bowl out to its rim
+wait 0.8
+highlight none
+
+caption de: Bearbeitung, Helix-Profil: zuerst das Schruppen | en: Machining, Helix Profile: first the roughing
+tree Bowl roughing
+highlight properties
+caption de: Der Mittelpunkt legt fest, wo die Schale im Rohteil entsteht | en: The centre says where in the stock the bowl is made
+wait 0.8
+caption de: Schruppen: Ebene für Ebene, 3 mm tief, mit 0,5 mm Aufmaß zur Oberfläche | en: Roughing: level by level, 3 mm deep, keeping 0.5 mm off the surface
+wait 1
+highlight none
+
+caption de: Dann das Schlichten mit einem kleineren Kugelfräser | en: Then the finishing with a smaller ball nose tool
+tree Bowl finishing, one helix
+highlight properties
+caption de: Eine einzige durchgehende Helix entlang des Profils, ohne Sprünge zwischen den Bahnen | en: One continuous helix along the profile, without steps between the passes
+wait 1
+highlight none
+
+caption de: Werkzeugwege erzeugen | en: Generate the toolpaths
+button Generate toolpaths (Ctrl+T)
+wait 1.5
+axis ISO
+zoom
+caption de: Schräg von oben sieht man die Spirale, die dem Profil folgt | en: At an angle from above, the spiral that follows the profile
+wait 2
+
+tree Bowl
+caption de: Die Simulation des ganzen Teils: erst geschruppt, dann glatt geschlichtet | en: The simulation of the whole part: roughed first, then finished smooth
+button 3D simulation (Ctrl+Shift+T)
+wait 10
+close
+
+caption de: Fertig: die Schale ist bereit für den G-Code | en: Done: the bowl is ready for the G-code
+wait 1.5

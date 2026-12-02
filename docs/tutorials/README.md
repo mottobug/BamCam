@@ -35,7 +35,7 @@ One step per line; `#` starts a comment. Coordinates are drawing coordinates in 
 | `wheel x,y 4` | The mouse wheel at a drawing coordinate: steps in (+) or out (−) |
 | `rotate -80,-100` | Alt + left drag over these pixels: rotates the view |
 | `axis XY` | Clicks the axis indicator: `XY` (Z arrow), `XZ`, `YZ`, `ISO` (its centre) |
-| `tree Outline` | Clicks the entry of the drawing tree with this text |
+| `tree Outline` | Clicks the entry of the drawing tree with this text (the mark of the active layer or part does not count) |
 
 Windows BamCam opens (the 3D simulation) are recorded where they are over the main window.
 
