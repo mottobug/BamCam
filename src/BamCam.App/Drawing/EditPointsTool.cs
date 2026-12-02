@@ -12,18 +12,98 @@ namespace BamCam.App.Drawing;
 /// Polylines, lines and point lists expose their vertices; circles expose centre and rim.
 /// Splines show anchors (red circles) and tangent handles (yellow squares); a handle drags the opposite handle
 /// of its anchor along unless Ctrl is held.
+/// Polylines and lines: Shift + click on a segment adds a point there (an arc is split into two arcs of the same
+/// circle) and drags it at once; Del deletes the point under the cursor, or else the one clicked last (point lists too).
 /// Enter, middle click or Esc leaves the edit mode.
 /// </summary>
 public sealed class EditPointsTool(Entity entity) : ViewTool
 {
     public override bool PicksPoints => true;
 
+    // Del must reach this tool before the Delete shortcut of the main window (which deletes the whole object).
+    public override bool WantsPlainKeys => true;
+
     private int _dragIndex = -1;
     private bool _recorded;
 
     public override string Prompt => entity is SplineEntity
         ? T("Edit spline: drag points and tangent handles, Ctrl = move a handle alone  [Enter / Esc = finish]")
-        : T("Edit: drag the handles  [Enter / Esc = finish]");
+        : entity is PolylineEntity or LineEntity
+            ? T("Edit: drag the handles, Shift + click on a segment adds a point, Del deletes one  [Enter / Esc = finish]")
+            : T("Edit: drag the handles  [Enter / Esc = finish]");
+
+    /// <summary>The handle clicked last (drawn filled) and the one under the cursor: what Del deletes.</summary>
+    private int _selectedIndex = -1;
+    private int _hoverIndex = -1;
+
+    /// <summary>The handle within 6 pixels of a screen point, or −1.</summary>
+    private int HandleAt(Point screen)
+    {
+        var handles = Handles();
+        for (var i = 0; i < handles.Count; i++)
+        {
+            var s = Host.View.ToScreen(handles[i]);
+            if (Math.Abs(s.X - screen.X) <= 6 && Math.Abs(s.Y - screen.Y) <= 6) return i;
+        }
+        return -1;
+    }
+
+    /// <summary>Deletes a point of a polyline, line or point list (as one undo step); false when it cannot go.</summary>
+    private bool DeletePoint(int index)
+    {
+        switch (entity)
+        {
+            case PolylineEntity p:
+            {
+                var vertices = p.Points.ToList();
+                if (!PathEditing.RemoveVertex(vertices, p.Closed, index)) return false;
+                Host.Session.Execute(T("Delete point"), () =>
+                {
+                    p.Points.Clear();
+                    p.Points.AddRange(vertices);
+                });
+                return true;
+            }
+            case LineEntity l when index < l.Points.Count && l.Points.Count > 2:
+                Host.Session.Execute(T("Delete point"), () => l.Points.RemoveAt(index));
+                return true;
+            case PointListEntity pl when index < pl.Points.Count && pl.Points.Count > 1:
+                Host.Session.Execute(T("Delete point"), () => pl.Points.RemoveAt(index));
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>Where Shift + click would add a point (shown while Shift is held over a segment).</summary>
+    private Point2? _insertAt;
+
+    /// <summary>The vertices of a polyline or line, for adding a point.</summary>
+    private (List<Vertex> Vertices, bool Closed)? Vertices() => entity switch
+    {
+        PolylineEntity p => (p.Points.ToList(), p.Closed),
+        LineEntity l => (l.Points.Select(v => new Vertex(v)).ToList(), false),
+        _ => null,
+    };
+
+    /// <summary>Adds a point on the segment under <paramref name="world"/>; its index, or −1.</summary>
+    private int InsertPoint(Point2 world)
+    {
+        if (Vertices() is not var (vertices, closed)) return -1;
+        var index = PathEditing.InsertVertex(vertices, closed, world, Host.View.ToWorldLength(6));
+        if (index < 0) return -1;
+        Host.Session.BeginEdit();
+        switch (entity)
+        {
+            case PolylineEntity p:
+                p.Points.Clear();
+                p.Points.AddRange(vertices);
+                break;
+            case LineEntity l:
+                l.Points.Insert(index, vertices[index].Point);
+                break;
+        }
+        return index;
+    }
 
     private List<Point2> Handles()
     {
@@ -51,16 +131,23 @@ public sealed class EditPointsTool(Entity entity) : ViewTool
     public override void PointerPressed(Point screen, Point2 world, PointerPointProperties props, KeyModifiers mods)
     {
         if (!props.IsLeftButtonPressed) return;
-        var handles = Handles();
-        for (var i = 0; i < handles.Count; i++)
+        if (HandleAt(screen) is var hit and >= 0)
         {
-            var s = Host.View.ToScreen(handles[i]);
-            if (Math.Abs(s.X - screen.X) <= 6 && Math.Abs(s.Y - screen.Y) <= 6)
-            {
-                _dragIndex = i;
-                _recorded = false;
-                return;
-            }
+            _dragIndex = hit;
+            _selectedIndex = hit;
+            _recorded = false;
+            Host.Invalidate();
+            return;
+        }
+        // Polylines and lines: Shift + click on a segment adds a point and drags it.
+        if (mods.HasFlag(KeyModifiers.Shift) && InsertPoint(Host.View.ToWorld(screen)) is var added and >= 0)
+        {
+            _dragIndex = added;
+            _selectedIndex = added;
+            _recorded = true;
+            _insertAt = null;
+            Host.Invalidate();
+            return;
         }
         // Point lists: clicking empty space adds a point.
         if (entity is PointListEntity pl)
@@ -75,7 +162,24 @@ public sealed class EditPointsTool(Entity entity) : ViewTool
 
     public override void PointerMoved(Point screen, Point2 world, KeyModifiers mods)
     {
-        if (_dragIndex < 0) return;
+        if (_dragIndex < 0)
+        {
+            var hover = HandleAt(screen);
+            if (hover != _hoverIndex)
+            {
+                _hoverIndex = hover;
+                Host.Invalidate();
+            }
+            var at = mods.HasFlag(KeyModifiers.Shift) && Vertices() is var (vertices, closed)
+                ? PathEditing.NearestOnSegment(vertices, closed, Host.View.ToWorld(screen), Host.View.ToWorldLength(6))?.Point.XY
+                : null;
+            if (at != _insertAt)
+            {
+                _insertAt = at;
+                Host.Invalidate();
+            }
+            return;
+        }
         if (!_recorded)
         {
             Host.Session.BeginEdit();
@@ -139,8 +243,19 @@ public sealed class EditPointsTool(Entity entity) : ViewTool
             Host.EndTool();
             return true;
         }
-        if (key == Key.Delete && entity is PointListEntity or PolylineEntity && _dragIndex < 0)
-            return false;
+        // Del deletes the point under the cursor, or else the one clicked last; in the edit mode it never deletes the
+        // whole object.
+        if (key == Key.Delete && entity is PointListEntity or PolylineEntity or LineEntity)
+        {
+            var index = _hoverIndex >= 0 ? _hoverIndex : _selectedIndex;
+            if (_dragIndex < 0 && index >= 0 && DeletePoint(index))
+            {
+                _selectedIndex = -1;
+                _hoverIndex = -1;
+                Host.Invalidate();
+            }
+            return true;
+        }
         return false;
     }
 
@@ -152,10 +267,21 @@ public sealed class EditPointsTool(Entity entity) : ViewTool
             RenderSpline(dc, view, spline, pen);
             return;
         }
-        foreach (var h in Handles())
+        var handles = Handles();
+        for (var i = 0; i < handles.Count; i++)
         {
-            var s = view.ToScreen(h);
-            dc.DrawRectangle(Brushes.Black, pen, new Rect(s.X - 4, s.Y - 4, 8, 8));
+            var s = view.ToScreen(handles[i]);
+            // The point Del would delete: filled.
+            var marked = i == (_hoverIndex >= 0 ? _hoverIndex : _selectedIndex) && entity is PolylineEntity or LineEntity or PointListEntity;
+            dc.DrawRectangle(marked ? Brushes.Yellow : Brushes.Black, pen, new Rect(s.X - 4, s.Y - 4, 8, 8));
+        }
+        if (_insertAt is { } insert)
+        {
+            // Where Shift + click adds a point: a hollow circle with a plus.
+            var s = view.ToScreen(insert);
+            dc.DrawEllipse(null, new Pen(Brushes.Yellow, 1.5), s, 5, 5);
+            dc.DrawLine(pen, s + new Point(-3, 0), s + new Point(3, 0));
+            dc.DrawLine(pen, s + new Point(0, -3), s + new Point(0, 3));
         }
     }
 
