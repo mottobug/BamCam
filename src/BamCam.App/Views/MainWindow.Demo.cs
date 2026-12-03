@@ -26,7 +26,7 @@ namespace BamCam.App.Views;
 /// <item><c>open file.cb</c>: opens a drawing (relative to the script)</item>
 /// <item><c>caption de: Text | en: Text</c>: the caption from now on (<c>caption</c> alone removes it)</item>
 /// <item><c>wait 1.5</c>: seconds as it is</item>
-/// <item><c>sketch</c>: starts a new sketch (Draw â¸ Sketch)</item>
+/// <item><c>sketch</c>: starts a new sketch (Draw ▸ Sketch)</item>
 /// <item><c>button Rectangle</c>: moves to the button whose tooltip starts with this text (in the language of the video)
 /// and clicks it</item>
 /// <item><c>move x,y</c>, <c>click x,y</c>: moves to (and clicks) a drawing coordinate</item>
@@ -500,18 +500,18 @@ public partial class MainWindow
     private string? _demoSay;
 
     /// <summary>
-    /// A caption as it is spoken: units and formulas written out, as a reader would say them ("6 mm" â "6 Millimeter",
-    /// "d1 / 4" â "d 1 geteilt durch 4"), and without the dashes and quotes that are there for reading.
+    /// A caption as it is spoken: units and formulas written out, as a reader would say them ("6 mm" → "6 Millimeter",
+    /// "d1 / 4" → "d 1 geteilt durch 4"), and without the dashes and quotes that are there for reading.
     /// </summary>
     public static string SpokenText(string text, string language)
     {
         var de = language.StartsWith("de", StringComparison.OrdinalIgnoreCase);
-        var t = text.Replace("â", ",").Replace("â", "").Replace("â", "").Replace("\"", "");
+        var t = text.Replace("–", ",").Replace("„", "").Replace("“", "").Replace("\"", "");
         // Units after a number.
         t = System.Text.RegularExpressions.Regex.Replace(t, @"(\d)\s*mm\b", de ? "$1 Millimeter" : "$1 millimeters");
         // M16x2 (a thread): diameter by pitch.
-        t = System.Text.RegularExpressions.Regex.Replace(t, @"\bM(\d+)\s*[xÃ]\s*(\d+(?:[.,]\d+)?)", de ? "M $1 mal $2" : "M $1 by $2");
-        // Names of dimensions and variables: a letter and a number are said apart (d1 â d 1).
+        t = System.Text.RegularExpressions.Regex.Replace(t, @"\bM(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?)", de ? "M $1 mal $2" : "M $1 by $2");
+        // Names of dimensions and variables: a letter and a number are said apart (d1 → d 1).
         t = System.Text.RegularExpressions.Regex.Replace(t, @"\b([a-zA-Z])(\d+)\b", "$1 $2");
         // Operators between two terms.
         t = System.Text.RegularExpressions.Regex.Replace(t, @"(?<=\w)\s*/\s*(?=\w)", de ? " geteilt durch " : " divided by ");
