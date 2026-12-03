@@ -93,10 +93,23 @@ public static class ToolpathGenerator
             tp.Warnings.Add(Tr.F("{0}: tool {1} \"{2}\" is a {3} tool; this operation needs a {4} tool.",
                 op.Name, tool.Index, tool.Name, Tr.T(tool.LatheToolType.ToString()), Tr.T(needed.ToString())));
         if (op is not NcFileOp) tp.TrimTrailingRetracts();
+        // Clamps: rapid moves go over them, cuts into them are reported (the cuts touch them with the tool's edge).
+        if (op is not (NcFileOp or TurningOp) && tp.Moves.Count > 0)
+        {
+            if (Clamps.Of(doc, ctx.ToolRadius) is { } touched)
+                tp.Warnings.AddRange(touched.CheckCuts(tp, op.Name));
+            Clamps.Of(doc, ctx.ToolRadius + ClampRoom)?.RaiseRapids(tp, ClampSafety(ctx));
+        }
         if (tp.Moves.Count == 0 && tp.Warnings.Count == 0)
             tp.Warnings.Add(Tr.F("{0}: no toolpath was generated (check the selected drawing objects).", op.Name));
         return tp;
     }
+
+    /// <summary>Room between the tool and a clamp when a rapid move passes beside it, in drawing units.</summary>
+    public const double ClampRoom = 1;
+
+    /// <summary>How high over the top of a clamp rapid moves pass: the clearance of the operation above the stock.</summary>
+    internal static double ClampSafety(GenContext ctx) => Math.Max(ctx.Clearance - ctx.StockSurface, 1);
 
     /// <summary>
     /// Warns about tool libraries and numbers that are not found and about a missing diameter. Returns false for an

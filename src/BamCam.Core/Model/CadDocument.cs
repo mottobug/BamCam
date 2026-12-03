@@ -37,6 +37,14 @@ public sealed class Layer
     [Category("Layer"), Description(TagText.Note)]
     public string? Tag { get; set; }
 
+    [Category("Clamps"), DisplayName("Clamps"),
+     Description("The closed outlines on this layer are clamps that hold the stock: rapid moves over them go up above the clamp height, and cuts into them are reported.")]
+    public bool IsClamp { get; set; }
+
+    [Category("Clamps"), DisplayName("Clamp Height"),
+     Description("Z of the top of the clamps. Rapid moves pass over them at this height plus the clearance of the operation (its clearance plane above the stock surface).")]
+    public double ClampHeight { get; set; } = 20;
+
     /// <summary>Layer script source (kept verbatim).</summary>
     [Browsable(false)]
     public string? Script { get; set; }

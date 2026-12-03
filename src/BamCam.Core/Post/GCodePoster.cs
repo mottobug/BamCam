@@ -50,6 +50,9 @@ public sealed partial class GCodePoster
     private bool _cutting;
 
     private Job? _job;
+    // Clamps (by the radius of the tool) and where the tool is in drawing coordinates, for rapid moves over clamps.
+    private readonly Dictionary<double, Clamps?> _clamps = [];
+    private Point3? _drawingPos;
     private ToolInfo? _toolContext;
 
     private sealed record Job(Part Part, MachineOp Op, Toolpath Toolpath, Matrix4 Copy, Point2 Origin);
@@ -607,6 +610,7 @@ public sealed partial class GCodePoster
 
             if (m.Kind == MoveKind.Rapid)
             {
+                RaiseOverClamps(job, m, target, Line);
                 var cur = _last.TryGetValue('X', out _) ? (double?)_posZ : null;
                 var xyChanges = !SameXY(target);
                 var zChanges = double.IsNaN(_posZ) || Math.Abs(_posZ - target.Z) > 1e-9;
@@ -639,6 +643,7 @@ public sealed partial class GCodePoster
             {
                 Line(MoveLine(_post.FeedMove, MoveKind.Feed, new() { ['X'] = target.X, ['Y'] = target.Y, ['Z'] = target.Z, ['F'] = m.Feed }));
             }
+            if (m.IsMotion) _drawingPos = job.Copy.Transform(m.To);
             pos = m.To;
         }
         if (inCanned) Line(Expand(_post.CannedCycleEnd));
@@ -648,6 +653,25 @@ public sealed partial class GCodePoster
             _cutting = false;
         }
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// A rapid move that would pass over a clamp lower than its top plus the operation's clearance: first up to that
+    /// height and across, then the move goes on as it was (down). Rapid moves inside an operation are raised when its
+    /// toolpath is generated; this also catches the move from one operation to the next, which no toolpath contains.
+    /// </summary>
+    private void RaiseOverClamps(Job job, Move m, Point3 target, Action<string> line)
+    {
+        if (_drawingPos is not { } from || job.Op is NcFileOp or TurningOp) return;
+        var radius = job.Op.EffectiveToolDiameter(_doc) / 2;
+        if (!_clamps.TryGetValue(radius, out var clamps)) _clamps[radius] = clamps = Clamps.Of(_doc, radius + ToolpathGenerator.ClampRoom);
+        if (clamps == null) return;
+        var to = job.Copy.Transform(m.To);
+        if (clamps.Over(from.XY, to.XY) is not { } top) return;
+        var safe = top + Math.Max(job.Op.ClearancePlane.Value - job.Op.StockSurface.Value, 1);
+        if (Math.Min(from.Z, to.Z) >= safe - 1e-9) return;
+        if (double.IsNaN(_posZ) || _posZ < safe - 1e-9) line(MoveLine(_post.Rapid, MoveKind.Rapid, new() { ['Z'] = safe }));
+        line(MoveLine(_post.Rapid, MoveKind.Rapid, new() { ['X'] = target.X, ['Y'] = target.Y }));
     }
 
     /// <summary>Lathe X word value: radius, or diameter when the post is in diameter mode.</summary>

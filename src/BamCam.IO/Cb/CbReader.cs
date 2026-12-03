@@ -133,6 +133,11 @@ public static class CbReader
             {
                 case "ModificationCount": layer.ModificationCount = CbFormat.ParseInt(child.Value); break;
                 case "Tag": layer.Tag = child.Value; break;
+                // BamCam: a layer of clamps (CamBam keeps the element as it is).
+                case "BamCamClamps":
+                    layer.IsClamp = true;
+                    layer.ClampHeight = CbFormat.ParseDouble((string?)child.Attribute("height"), 20);
+                    break;
                 case "objects":
                     foreach (var o in child.Elements())
                         if (ReadEntity(o) is { } e) doc.AddLoadedEntity(e, layer);

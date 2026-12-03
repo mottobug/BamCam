@@ -113,6 +113,7 @@ public static class CbWriter
             foreach (var x in WriteEntity(e, ref nextId)) objects.Add(x);
         el.Add(objects);
         if (!string.IsNullOrEmpty(layer.Tag)) el.Add(new XElement("Tag", layer.Tag));
+        if (layer.IsClamp) el.Add(new XElement("BamCamClamps", new XAttribute("height", CbFormat.Double(layer.ClampHeight))));
         foreach (var x in layer.Extensions) el.Add(new XElement(x));
         if (!string.IsNullOrEmpty(layer.Script)) el.Add(new XText(layer.Script));
         return el;

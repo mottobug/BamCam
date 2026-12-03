@@ -329,6 +329,12 @@ Everything can be undone with `Ctrl+Z`.
    CAM) `Ctrl+W` and the toolbar button post the part or operation selected in the drawing tree instead. The title
    of the save dialog always says what is being posted.
 
+**Clamps:** draw the clamps that hold the stock as closed outlines on a layer of their own, and in its properties set
+*Clamps* and their *Clamp Height* (the Z of their top). Rapid moves that would pass over a clamp then go up to that height
+plus the clearance of the operation first, across, and down again: in the toolpaths of every operation and in the
+G-code, also from one operation to the next. A toolpath that cuts into a clamp is reported in the messages. Generate the
+toolpaths again after moving a clamp.
+
 **3D simulation** (Machining ▸ 3D Simulation, `Ctrl+Shift+T`, toolbar button next to *Generate*): a separate
 window shows the stock after the milling operations as a shaded 3D model, cut with the real tool shape (end mill,
 ball nose, bull nose, V-bit) and diameter. Material left above what an operation is meant to reach is coloured:
