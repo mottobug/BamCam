@@ -407,7 +407,7 @@
   "Select a point on the arc": "Punkt auf dem Bogen wählen",
   "Select radius": "Radius wählen",
   "Select opposite corner": "Gegenüberliegende Ecke wählen",
-  "Select destination point": "Zielpunkt wählen",
+  "Select destination point (Shift = constrain angle)": "Zielpunkt wählen (Umschalt = Winkel einrasten)",
   "Select reference angle point": "Bezugspunkt für den Winkel wählen",
   "Select new angle": "Neuen Winkel wählen",
   "Select start point": "Startpunkt wählen",

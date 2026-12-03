@@ -232,6 +232,50 @@ public sealed partial class DrawingView
         }
     }
 
+    // ----------------------------------------------------------------- machining origin
+
+    /// <summary>
+    /// The machining origins (the point that becomes X0 Y0 in the G-code), of the drawing and of parts that have their
+    /// own, as the usual datum symbol: a circle with two filled quarters and a cross; a part's with its name.
+    /// </summary>
+    private void RenderMachiningOrigins(DrawingContext dc)
+    {
+        var doc = _session!.Document;
+        var origins = new List<(Point2 At, string? Label)>();
+        if (doc.Machining.MachiningOrigin.Point is { } o) origins.Add((o.XY, null));
+        foreach (var part in doc.Parts)
+            if (part.MachiningOrigin.Point is { } p && !origins.Any(x => x.At.AlmostEquals(p.XY) && x.Label == null))
+                origins.Add((p.XY, part.Name));
+        if (origins.Count == 0) return;
+        var colour = Color.FromRgb(255, 170, 0);
+        var brush = new SolidColorBrush(colour);
+        var pen = new Pen(brush, 1.5);
+        const double r = 7;
+        foreach (var (at, label) in origins)
+        {
+            var c = _view.ToScreen(at);
+            dc.DrawEllipse(null, pen, c, r, r);
+            // The quarters to the upper right and lower left.
+            foreach (var (from, to) in new[] { (0.0, -Math.PI / 2), (Math.PI, Math.PI / 2) })
+            {
+                var quarter = new StreamGeometry();
+                using (var ctx = quarter.Open())
+                {
+                    ctx.BeginFigure(c, true);
+                    ctx.LineTo(new Point(c.X + r * Math.Cos(from), c.Y + r * Math.Sin(from)));
+                    ctx.ArcTo(new Point(c.X + r * Math.Cos(to), c.Y + r * Math.Sin(to)), new Size(r, r), 0, false, SweepDirection.CounterClockwise);
+                    ctx.EndFigure(true);
+                }
+                dc.DrawGeometry(brush, null, quarter);
+            }
+            dc.DrawLine(pen, new Point(c.X - 2 * r, c.Y), new Point(c.X + 2 * r, c.Y));
+            dc.DrawLine(pen, new Point(c.X, c.Y - 2 * r), new Point(c.X, c.Y + 2 * r));
+            if (label != null)
+                dc.DrawText(new FormattedText(label, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, 11, brush),
+                    new Point(c.X + r + 3, c.Y + 3));
+        }
+    }
+
     // ----------------------------------------------------------------- toolpath view filter
 
     private IEnumerable<(Part Part, MachineOp Op, Toolpath Tp)> VisibleToolpaths()

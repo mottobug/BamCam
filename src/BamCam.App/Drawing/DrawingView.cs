@@ -666,6 +666,7 @@ public sealed partial class DrawingView : Control, IToolHost
             }
             RenderNests(dc);
             RenderTabs(dc);
+            RenderMachiningOrigins(dc);
             _tool.RenderOverlay(dc, _view);
             RenderSnapMarker(dc);
             RenderPointCursor(dc);

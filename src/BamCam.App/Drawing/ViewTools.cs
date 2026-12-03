@@ -120,7 +120,8 @@ public class SelectTool : ViewTool
     {
         if (_movePress is { } press)
         {
-            _moveTo = world;
+            // Ctrl as well: along the nearest direction in 15° steps (Shift is the move itself here).
+            _moveTo = mods.HasFlag(KeyModifiers.Control) ? _moveFrom + SelectionTransformTool.SnapDirection(world - _moveFrom) : world;
             if (Math.Abs(screen.X - press.X) + Math.Abs(screen.Y - press.Y) >= 4) _moving = true;
             Host.Invalidate();
             return;
@@ -137,7 +138,7 @@ public class SelectTool : ViewTool
             var moved = _moving;
             _movePress = null;
             _moving = false;
-            var d = world - _moveFrom;
+            var d = mods.HasFlag(KeyModifiers.Control) ? SelectionTransformTool.SnapDirection(world - _moveFrom) : world - _moveFrom;
             if (moved && (Math.Abs(d.X) > 1e-12 || Math.Abs(d.Y) > 1e-12))
             {
                 var targets = _moveTargets;

@@ -13,6 +13,17 @@ public abstract class SelectionTransformTool : ViewTool
 {
     public override bool PicksPoints => true;
 
+    /// <summary>
+    /// A move along the nearest direction in 15° steps (horizontal, vertical, 45°, ...), as far as the cursor goes
+    /// along it.
+    /// </summary>
+    internal static Point2 SnapDirection(Point2 d)
+    {
+        if (d.Length < 1e-12) return d;
+        var dir = Point2.FromAngle(Math.Round(d.Angle / (Math.PI / 12)) * (Math.PI / 12), 1);
+        return dir * Math.Max(0, Point2.Dot(d, dir));
+    }
+
     protected Point2 Cursor;
     protected readonly List<Point2> Picks = [];
     protected List<Entity> Targets = [];
@@ -99,13 +110,14 @@ public abstract class SelectionTransformTool : ViewTool
 
 public sealed class MoveTool : SelectionTransformTool
 {
-    public override string Prompt => Picks.Count == 0 ? T("Move: select base point") : T("Select destination point");
+    public override string Prompt => Picks.Count == 0 ? T("Move: select base point") : T("Select destination point (Shift = constrain angle)");
     protected override int PickCount => 2;
     protected override string Description => T("Move");
 
     protected override Matrix4 Build(IReadOnlyList<Point2> picks, Point2 cursor, KeyModifiers mods)
     {
         var d = cursor - picks[0];
+        if (mods.HasFlag(KeyModifiers.Shift)) d = SnapDirection(d);
         return Matrix4.Translation(d.X, d.Y);
     }
 }

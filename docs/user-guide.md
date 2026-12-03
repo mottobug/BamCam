@@ -50,7 +50,7 @@ commands and plugins.
 | **Drawing** tab (left) | Layers with their objects, parts with their machining operations. Right-click for more. Several operations or parts selected with Ctrl or Shift are enabled or disabled together: Space, right-click ▸ Disable, or *Enabled* in the properties. Drag objects onto another layer, and operations onto another operation (before or after it) or a part to reorder or move them. Double-click an object to edit it as in the drawing: a sketch in the sketch mode, a text in its dialog, a script object in the script editor, other objects by their points. |
 | **System** tab (left) | Configuration, post processors, CAM styles and tool libraries. Changes to a post processor are saved at once to its `.cbpp` file in the `post` folder of the system folder; a built-in post or one of a CamBam installation is saved there as a copy of the same name, which takes its place from then on (CamBam's file stays unchanged). Right-click *CAM Styles* or *Tools* for a new library; a library of a CamBam installation is read-only until you copy it to BamCam (right-click it). In own style libraries right-click for new, duplicate or delete style; double-click a style to edit its name, parent style and values (D = inherited). A style holds values for every kind of operation; *Show values for* only chooses which are shown, and the next style opens with the same kind. Each style opens in one window. |
 | Properties (left, below) | Settings of whatever is selected: object, operation, part, layer, drawing. `?` shows the help text. |
-| Drawing view | Left button selects (click, window from left to right, crossing window from right to left); Shift + left drag on a selected object moves the whole selection (Esc cancels), as in CamBam; middle button or wheel pans and zooms (without a middle button, as on a notebook: hold Space and drag with the left button, or use the arrow keys); Alt (or AltGr) + left drag rotates (Tools ▸ Options ▸ Rotation Mode also allows holding the middle or right button and dragging with the left one, as in CamBam); the axis indicator in the lower left corner shows the direction of view, a click on an arrow tip looks along that axis (Z: XY plane, Y: XZ, X: YZ) and a click on its centre gives the isometric view (View ▸ Show Axis Indicator hides it); right button opens the context menu. 3D meshes appear as shaded surfaces; View ▸ Shade Surfaces switches to wireframes. Lines and toolpaths always lie over a surface, even when they run behind it. |
+| Drawing view | Left button selects (click, window from left to right, crossing window from right to left); Shift + left drag on a selected object moves the whole selection (Esc cancels; Ctrl as well keeps the move horizontal, vertical or in 15° steps), as in CamBam; middle button or wheel pans and zooms (without a middle button, as on a notebook: hold Space and drag with the left button, or use the arrow keys); Alt (or AltGr) + left drag rotates (Tools ▸ Options ▸ Rotation Mode also allows holding the middle or right button and dragging with the left one, as in CamBam); the axis indicator in the lower left corner shows the direction of view, a click on an arrow tip looks along that axis (Z: XY plane, Y: XZ, X: YZ) and a click on its centre gives the isometric view (View ▸ Show Axis Indicator hides it); right button opens the context menu. 3D meshes appear as shaded surfaces; View ▸ Shade Surfaces switches to wireframes. Lines and toolpaths always lie over a surface, even when they run behind it. |
 | Messages (bottom) | What BamCam did, warnings and errors. |
 | Prompt bar (above the drawing) | What the active command expects next. |
 
@@ -104,9 +104,9 @@ quadrants (diamond) and intersections (cross).
 **Changing objects** (Edit menu, right-click menu):
 
 - double-click an object (in the drawing or in the Drawing tab) to drag its points; Edit ▸ Polyline ▸ Edit Points for a table;
-- move (`Ctrl+M`), rotate (`Ctrl+R`), resize (`Ctrl+E`), mirror, array copies, align (toolbar button with the
-  arrow: left / centre / right / top / middle / bottom, to the last or first selected object, the selection, the
-  drawing, the origin or the stock);
+- move (`Ctrl+M`; Shift keeps it horizontal, vertical or in 15° steps), rotate (`Ctrl+R`), resize (`Ctrl+E`),
+  mirror, array copies, align (toolbar button with the arrow: left / centre / right / top / middle / bottom, to the
+  last or first selected object, the selection, the drawing, the origin or the stock);
 - **resize** (`Ctrl+E`): per axis X, Y, Z the current size, the new size and the percentage; with *Preserve Aspect
   Ratio* the switched-on axes scale alike. *mm → inch* and *inch → mm* scale by 1 / 25.4 or 25.4 in one click, for
   drawings in the other units. It scales about the centre of the selection or the drawing origin;
@@ -329,6 +329,11 @@ Everything can be undone with `Ctrl+Z`.
    right-click menu of a part or operation posts just that one. With *G-code Follows Selection* (Tools ▸ Options,
    CAM) `Ctrl+W` and the toolbar button post the part or operation selected in the drawing tree instead. The title
    of the save dialog always says what is being posted.
+
+**Machining origin:** the point of the drawing that becomes X0 Y0 in the G-code, so that the part sits where it was
+drawn when the machine uses the matching zero point (e.g. the centre of the sheet or a corner). Right-click
+*Machining* in the drawing tree ▸ *Set Machining Origin* and click the point (snapping works); a part can have its own
+(*Machining Origin* in its properties). The drawing shows it as the usual datum symbol, a part's with its name.
 
 **Clamps:** draw the clamps that hold the stock as closed outlines on a layer of their own, and in its properties set
 *Clamps* and their *Clamp Height* (the Z of their top). Rapid moves that would pass over a clamp then go up to that height
