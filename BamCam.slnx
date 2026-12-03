@@ -11,6 +11,7 @@
     <Project Path="plugins/BamCam.SquirclePlugin/BamCam.SquirclePlugin.csproj" />
     <Project Path="plugins/BamCam.GearPlugin/BamCam.GearPlugin.csproj" />
     <Project Path="plugins/BamCam.MatmillPlugin/BamCam.MatmillPlugin.csproj" />
+    <Project Path="plugins/BamCam.BoxesPlugin/BamCam.BoxesPlugin.csproj" />
   </Folder>
   <Folder Name="/plugins/community/">
     <Project Path="plugins/community/BamCam.Example/BamCam.Example.csproj" />

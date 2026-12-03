@@ -210,6 +210,26 @@ larger end mill leaves material in the gaps or at the root, and profiles and poc
 Keep in mind that a milled gear is only as accurate as the machine, and check it before relying on it. Also a plugin that
 comes with BamCam.
 
+**Box with Finger Joints** (Draw ▸ Box with Finger Joints…, also a toolbar button): a box of flat panels joined by finger
+joints, laid out flat for cutting from a sheet, inside face up. A window with a preview asks for:
+- the shape: 4 sides (a rectangle of *Width* x *Depth*) or a regular polygon of 3 to 20 sides (*Radius* from the centre to
+  a corner), the *Height*, whether the sizes are outside or inside, and the *Kind*: closed (walls, bottom and lid), open
+  (walls and bottom) or a frame (walls only);
+- the joints: *Thickness* of the material, *Finger Width* (each edge gets an odd number of equal fingers of about that
+  width), *Clearance* (the gap on each side of a finger), *Overlength* (fingers stand out of the face to be sanded flush),
+  and, if wanted, *Dogbones*: round cut-outs drawn into the inside corners (usually not needed, see below);
+- dividers (4 sides): how many across X and Y, set into slots in the walls and the bottom (*Slot Depth* as a share of the
+  thickness); where they cross they are halved into each other;
+- *Create Machining*: a profile inside over the whole width of the slots and a profile outside with holding tabs that
+  cuts the panels out, with the tool diameter, depth increment and how far to cut through into the spoil board. Both
+  clear the inside corners (*Corner Overcut*): a round tool cannot cut the square inside corners of the fingers and
+  slots, so it runs into each corner once, and the joints close without changing the outline.
+
+In a polygon box the fingers between the walls are cut square: a finger reaches the outer face of the other wall with its
+inner edge and stands out a little at the outer edge, to be sanded flush. The box is two objects, *Box* (the panels) and
+*Box Pockets* (the slots for the dividers, which need a pocket); a double-click on either opens the window again and
+changes both, and the operations follow. Also a plugin that comes with BamCam.
+
 **Sketches** (Draw ▸ Sketch, double-click a sketch to edit it): lines, rectangles, circles, arcs and points held in place
 by constraints and dimensions, so that changing a dimension or a variable reshapes the part. A sketch is one drawing
 object; its outlines (lines and arcs that meet are joined, circles closed) are what profiles, pockets and the other

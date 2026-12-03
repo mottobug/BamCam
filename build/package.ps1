@@ -53,7 +53,8 @@ $bundledPlugins = @(
     @{ Folder = "Squircle"; Name = "BamCam.SquirclePlugin" },
     @{ Folder = "InvoluteGear"; Name = "BamCam.GearPlugin" },
     @{ Folder = "Matmill"; Name = "BamCam.MatmillPlugin" },
-    @{ Folder = "GCodeViewer"; Name = "BamCam.GCodeViewerPlugin" }
+    @{ Folder = "GCodeViewer"; Name = "BamCam.GCodeViewerPlugin" },
+    @{ Folder = "Boxes"; Name = "BamCam.BoxesPlugin" }
 )
 $pluginHashes = @()
 foreach ($plugin in $bundledPlugins) {
@@ -74,6 +75,9 @@ foreach ($plugin in $bundledPlugins) {
     Copy-Item (Join-Path $plugin.Build "$($plugin.Name).dll"), (Join-Path $plugin.Build "$($plugin.Name).deps.json") $pluginTarget
     # Licenses of code a plugin took over from others (matmill: MIT) go with it.
     Get-ChildItem (Join-Path $plugin.Build "LICENSE-*.txt") -ErrorAction SilentlyContinue | Copy-Item -Destination $pluginTarget
+    # A plugin's own language files (lang/de.json next to the DLL).
+    $lang = Join-Path $plugin.Build "lang"
+    if (Test-Path $lang) { Copy-Item -Recurse $lang $pluginTarget }
 }
 
 function Write-TextLf([string]$path, [string[]]$lines) {
