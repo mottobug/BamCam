@@ -66,23 +66,37 @@ public class BoxesPluginTests
     }
 
     [Fact]
-    public void Dividers_get_pockets_in_the_walls_and_the_bottom()
+    public void Dividers_have_tabs_through_slots_in_the_walls_and_the_bottom()
     {
-        var spec = new BoxSpec { Width = 120, Depth = 80, Height = 50, Thickness = 6, Kind = BoxKind.Open, DividersX = 1, DividersY = 2, SlotDepth = 0.5, Dogbones = false, Clearance = 0 };
+        var spec = new BoxSpec { Width = 120, Depth = 80, Height = 50, Thickness = 6, Kind = BoxKind.Open, DividersX = 1, DividersY = 2, Dogbones = false, Clearance = 0 };
         var panels = BoxGeometry.Build(spec, []);
         Assert.Equal(5 + 3, panels.Count);
-        // Front and back: a slot per Y divider; left and right: one per X divider.
+        // Height 50 - bottom 6 = 44: 3 parts, the middle one a tab. Front and back: a slot per Y divider; left and
+        // right: one per X divider.
         Assert.Equal(2, panels.Single(p => p.Name == "Wall 1").Pockets.Count);
         Assert.Single(panels.Single(p => p.Name == "Wall 2").Pockets);
         Assert.Equal(2, panels.Single(p => p.Name == "Wall 3").Pockets.Count);
         Assert.Single(panels.Single(p => p.Name == "Wall 4").Pockets);
         Assert.NotEmpty(panels.Single(p => p.Name == "Bottom").Pockets);
-        // A divider across X: the inside width plus a tongue of half the thickness into each wall.
+        // A divider across X: the inside width plus a tab through each wall.
         var divider = panels.Single(p => p.Name == "Divider X1").Outline.Single().Bounds();
-        Assert.Equal(108 + 6, divider.Width, 6);
-        // The slot in a wall is as wide as the material.
-        var slot = panels.Single(p => p.Name == "Wall 2").Pockets.Single().Bounds();
+        Assert.Equal(108 + 12, divider.Width, 6);
+        Assert.Equal(44 + 6, divider.Height, 6);
+        // A slot in a wall is as wide as the material and as long as a tab, with full material above and below it, so
+        // that the wall stays whole.
+        var wall = panels.Single(p => p.Name == "Wall 2");
+        var slot = wall.Pockets.Single().Bounds();
+        var outline = wall.Outline.Single().Bounds();
         Assert.Equal(6, slot.Width, 6);
+        Assert.Equal(44.0 / 3, slot.Height, 6);
+        Assert.True(slot.Min.Y > outline.Min.Y + 6 + 1 && slot.Max.Y < outline.Max.Y - 1);
+        // Every slot lies inside its panel, none touches another.
+        foreach (var panel in panels.Where(p => p.Pockets.Count > 0))
+        {
+            var box = panel.Outline.Single().Bounds();
+            Assert.All(panel.Pockets, p => Assert.True(box.ContainsXY(p.Bounds())));
+            Assert.Equal(panel.Pockets.Count, Polygons.Union(panel.Pockets).Count);
+        }
     }
 
     [Fact]
@@ -102,7 +116,7 @@ public class BoxesPluginTests
         var panels = doc.AddEntity(new BoxEntity { DividersX = 1, Part = BoxPart.Panels });
         var pockets = doc.AddEntity(new BoxEntity { DividersX = 1, Part = BoxPart.Pockets });
         Assert.True(panels.ToPaths().Count() >= 6);
-        Assert.Equal(3, pockets.ToPaths().Count());
+        Assert.Equal(2 + 3, pockets.ToPaths().Count());
         var ops = BoxesPlugin.Machining("Box 1", (BoxEntity)panels, (BoxEntity)pockets, new NewBoxValues { DividersX = 1, ToolDiameter = 3 }, german: false);
         Assert.Equal(2, ops.Count);
         Assert.All(ops, op => Assert.True(((ProfileOp)op).CornerOvercut.Value));

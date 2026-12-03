@@ -1,0 +1,56 @@
+# BamCam tutorial: the boxes plugin – a box with finger joints and dividers, laid out flat, with its operations.
+# Steps: see docs/tutorials/README.md. The plugin comes with BamCam (in a recording it is loaded from the plugins
+# folder next to the program).
+
+title de: Kiste mit Fingerzinken | en: Box with finger joints
+order 8
+size 1280 720
+fps 25
+pace 1.4
+
+caption de: Das mitgelieferte Plugin Boxes zeichnet Kisten aus Platten mit Fingerzinken | en: The boxes plugin that comes with BamCam draws boxes of panels with finger joints
+wait 0.5
+button Box with Finger Joints
+caption de: Ein Fenster mit allen Werten, rechts die Vorschau | en: A window with all values, on the right the preview
+wait 0.5
+caption de: Die Größe: 160 breit, 100 tief, 60 hoch | en: The size: 160 wide, 100 deep, 60 high
+value Width 160
+value Depth 100
+value Height 60
+caption de: Eine offene Kiste: Wände und Boden, ohne Deckel | en: An open box: walls and bottom, no lid
+value Kind Open
+caption de: Sperrholz von 6 mm, die Finger etwa 15 mm breit | en: Plywood of 6 mm, the fingers about 15 mm wide
+value Thickness 6
+value FingerWidth 15
+caption de: Eine Trennwand längs und zwei quer; ihre Zapfen stecken in Schlitzen in Wänden und Boden | en: One divider lengthwise and two across; their tabs go into slots in the walls and the bottom
+value DividersX 1
+value DividersY 2
+caption de: Dazu gleich die Bearbeitungen, mit einem 3-mm-Fräser | en: And the operations as well, with a 3 mm tool
+value CreateMachining true
+value ToolDiameter 3
+ok
+zoom
+
+highlight drawing
+caption de: Die Platten liegen flach nebeneinander, Innenseite oben: unten die vier Wände, darüber Boden und Trennwände | en: The panels lie flat side by side, inside up: the four walls below, the bottom and the dividers above
+wait 1
+caption de: In Wänden und Boden kurze Schlitze für die Zapfen der Trennwände; dazwischen bleibt volles Material | en: In the walls and the bottom short slots for the tabs of the dividers, with full material between them
+wait 1
+highlight none
+
+highlight tree
+caption de: Zwei Bearbeitungen: ein Profil innen für die Schlitze und ein Profil außen mit Haltestegen für die Platten | en: Two operations: a profile inside for the slots and a profile outside with holding tabs for the panels
+wait 1
+highlight none
+button Generate toolpaths (Ctrl+T)
+wait 1.5
+
+caption de: Ein runder Fräser schneidet keine eckigen Innenecken: beide Profile stellen die Ecken frei | en: A round tool cannot cut square inside corners: both profiles clear the corners
+wheel 0,25 7
+wait 2.5
+zoom
+
+caption de: Ein Doppelklick auf die Kiste öffnet die Werte wieder; Kiste, Schlitze und Bearbeitungen folgen | en: A double-click on the box opens its values again; box, slots and operations follow
+wait 1.5
+caption de: Auch Kisten mit 3 bis 20 Seiten und mit Deckel sind möglich | en: Boxes of 3 to 20 sides and with a lid are possible too
+wait 1.5

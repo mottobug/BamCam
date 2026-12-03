@@ -68,6 +68,15 @@ jobs:
         continue-on-error: true
         run: |
           dotnet build src/BamCam.App -c Release -o "$RUNNER_TEMP/bamcam" -nologo -v q
+          # The boxes plugin (it comes with BamCam) for its tutorial: next to the program, approved in the settings.
+          dotnet build plugins/BamCam.BoxesPlugin -c Release -o "$RUNNER_TEMP/plugin-boxes" -nologo -v q
+          boxes="$RUNNER_TEMP/bamcam/plugins/Boxes"
+          mkdir -p "$boxes"
+          cp "$RUNNER_TEMP/plugin-boxes/BamCam.BoxesPlugin.dll" "$RUNNER_TEMP/plugin-boxes/BamCam.BoxesPlugin.deps.json" "$boxes/"
+          cp -r "$RUNNER_TEMP/plugin-boxes/lang" "$boxes/"
+          hash=$(sha256sum "$boxes/BamCam.BoxesPlugin.dll" | cut -d' ' -f1 | tr a-f A-F)
+          jq -n --arg file "$boxes/BamCam.BoxesPlugin.dll" --arg hash "$hash" \
+            '{Plugins: [{File: $file, Hash: $hash, Enabled: true}]}' > "$RUNNER_TEMP/settings.json"
           mkdir -p _site/tutorials "$RUNNER_TEMP/tutorials"
           export BAMCAM_PIPER="$RUNNER_TEMP/piper" BAMCAM_SETTINGS="$RUNNER_TEMP/settings.json"
           for script in docs/tutorials/*.demo; do

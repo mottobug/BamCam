@@ -32,7 +32,6 @@ public sealed record BoxSpec
     public double Overlength { get; init; }
     public int DividersX { get; init; }
     public int DividersY { get; init; }
-    public double SlotDepth { get; init; } = 0.5;
     public bool Dogbones { get; init; }
     public double DogboneDiameter { get; init; } = 3;
     public double Gap { get; init; } = 10;
@@ -191,7 +190,7 @@ public static class BoxGeometry
 
         // ---------------------------------------------------------------- dividers
         if ((s.DividersX > 0 || s.DividersY > 0) && sides != 4) notes.Add("Dividers only in a box with 4 sides.");
-        else if (s.DividersX > 0 || s.DividersY > 0) Dividers(s, panels, outer, height, t, g, hasBottom, hasLid, notes);
+        else if (s.DividersX > 0 || s.DividersY > 0) Dividers(s, panels, outer, height, t, g, o, hasBottom, hasLid);
 
         // ---------------------------------------------------------------- dogbones
         if (s.Dogbones && s.DogboneDiameter > 0)
@@ -228,11 +227,13 @@ public static class BoxGeometry
     }
 
     /// <summary>
-    /// Dividers of a rectangular box: walls across it, parallel to X (between the left and right walls) and to Y, set
-    /// into pockets in the walls and the bottom; where they cross, each has a slot over half its height.
+    /// Dividers of a rectangular box: walls across it, parallel to X (between the left and right walls) and to Y. Tabs
+    /// at their ends and along their lower edge go through short slots in the walls and the bottom, cut through, with
+    /// full material between them, so that the walls stay whole. Where two dividers cross, each has a slot over half
+    /// its height.
     /// </summary>
     private static void Dividers(BoxSpec s, List<BoxPanel> panels, List<Point2> outer, double height, double t, double g,
-        bool hasBottom, bool hasLid, List<string> notes)
+        double o, bool hasBottom, bool hasLid)
     {
         var w = outer[1].X;
         var d = outer[2].Y;
@@ -240,42 +241,61 @@ public static class BoxGeometry
         var innerD = d - 2 * t;
         var bottom = hasBottom ? t : 0;
         var innerH = height - bottom - (hasLid ? t : 0);
-        var depth = Math.Clamp(s.SlotDepth, 0, 0.9) * t;
         var slot = t + 2 * g;
         var xs = Enumerable.Range(1, Math.Max(s.DividersY, 0)).Select(j => t + innerW * j / (s.DividersY + 1)).ToList();
         var ys = Enumerable.Range(1, Math.Max(s.DividersX, 0)).Select(j => t + innerD * j / (s.DividersX + 1)).ToList();
-        if (depth <= 0) notes.Add("Slot depth 0: the dividers stand loose between the walls.");
 
-        // A divider: the inner length plus a tongue into the wall at each end and into the bottom; crossing slots.
-        Path2 Divider(double length, IEnumerable<double> crossings, bool fromTop)
+        // The tabs on an edge: the parts between the ends (an odd number of at least 3), away from the crossings.
+        List<(double A, double B)> Tabs(double length, IEnumerable<double> crossings)
         {
-            var material = new List<Path2> { Rect(-depth, 0, length + depth, innerH) };
-            if (hasBottom && depth > 0) material.Add(Rect(0, -depth, length, 0.001));
+            var tabs = Parts(0, length, Math.Max(3, Fingers(length, s.FingerWidth)), even: false, 0).ToList();
+            foreach (var c in crossings)
+            {
+                var (c0, c1) = (c - slot / 2 - t, c + slot / 2 + t);
+                tabs = tabs.SelectMany(tab => new[] { (tab.A, Math.Min(tab.B, c0)), (Math.Max(tab.A, c1), tab.B) })
+                    .Where(tab => tab.Item2 - tab.Item1 >= t - 1e-9).ToList();
+            }
+            return tabs;
+        }
+        var endTabs = Tabs(innerH, []);
+        var xTabs = Tabs(innerW, xs.Select(x => x - t));
+        var yTabs = Tabs(innerD, ys.Select(y => y - t));
+
+        // A divider: the inner length, the tabs through the walls and the bottom, and the crossing slots.
+        Path2 Divider(double length, IEnumerable<double> crossings, List<(double A, double B)> bottomTabs, bool fromTop)
+        {
+            var material = new List<Path2> { Rect(0, 0, length, innerH) };
+            foreach (var (a, b) in endTabs)
+            {
+                material.Add(Rect(-t - o, a, 0.001, b));
+                material.Add(Rect(length - 0.001, a, length + t + o, b));
+            }
+            if (hasBottom) foreach (var (a, b) in bottomTabs) material.Add(Rect(a, -t - o, b, 0.001));
             var cuts = crossings.Select(c => fromTop ? Rect(c - slot / 2, innerH / 2, c + slot / 2, innerH + 1)
-                : Rect(c - slot / 2, -depth - 1, c + slot / 2, innerH / 2)).ToList();
+                : Rect(c - slot / 2, -t - o - 1, c + slot / 2, innerH / 2)).ToList();
             return Polygons.Difference(Polygons.Union(material), cuts).OrderByDescending(p => Math.Abs(p.SignedArea())).First();
         }
         for (var j = 0; j < ys.Count; j++)
-            panels.Add(new BoxPanel($"Divider X{j + 1}", [Divider(innerW, xs.Select(x => x - t), fromTop: true)], []));
+            panels.Add(new BoxPanel($"Divider X{j + 1}", [Divider(innerW, xs.Select(x => x - t), xTabs, fromTop: true)], []));
         for (var j = 0; j < xs.Count; j++)
-            panels.Add(new BoxPanel($"Divider Y{j + 1}", [Divider(innerD, ys.Select(y => y - t), fromTop: false)], []));
-        if (depth <= 0) return;
+            panels.Add(new BoxPanel($"Divider Y{j + 1}", [Divider(innerD, ys.Select(y => y - t), yTabs, fromTop: false)], []));
 
-        // Pockets in the walls (wall coordinates: along the outer face from the corner where it starts) and the bottom.
-        Path2 WallSlot(double along) => Rect(along - slot / 2, bottom, along + slot / 2, bottom + innerH);
+        // The slots in the walls (wall coordinates: along the outer face from the corner where it starts) and the bottom,
+        // with the clearance all round.
+        IEnumerable<Path2> WallSlots(double along) =>
+            endTabs.Select(tab => Rect(along - slot / 2, bottom + tab.A - g, along + slot / 2, bottom + tab.B + g));
         var front = panels[0];
         var right = panels[1];
         var back = panels[2];
         var left = panels[3];
-        front.Pockets.AddRange(xs.Select(x => WallSlot(x)));
-        back.Pockets.AddRange(xs.Select(x => WallSlot(w - x)));
-        right.Pockets.AddRange(ys.Select(y => WallSlot(y)));
-        left.Pockets.AddRange(ys.Select(y => WallSlot(d - y)));
+        front.Pockets.AddRange(xs.SelectMany(x => WallSlots(x)));
+        back.Pockets.AddRange(xs.SelectMany(x => WallSlots(w - x)));
+        right.Pockets.AddRange(ys.SelectMany(y => WallSlots(y)));
+        left.Pockets.AddRange(ys.SelectMany(y => WallSlots(d - y)));
         if (hasBottom && panels.FirstOrDefault(p => p.Name == "Bottom") is { } plate)
         {
-            var slots = ys.Select(y => Rect(t, y - slot / 2, w - t, y + slot / 2))
-                .Concat(xs.Select(x => Rect(x - slot / 2, t, x + slot / 2, d - t)));
-            plate.Pockets.AddRange(Polygons.Union(slots));
+            plate.Pockets.AddRange(ys.SelectMany(y => xTabs.Select(tab => Rect(t + tab.A - g, y - slot / 2, t + tab.B + g, y + slot / 2))));
+            plate.Pockets.AddRange(xs.SelectMany(x => yTabs.Select(tab => Rect(x - slot / 2, t + tab.A - g, x + slot / 2, t + tab.B + g))));
         }
     }
 

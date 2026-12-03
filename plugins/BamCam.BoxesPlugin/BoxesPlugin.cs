@@ -29,12 +29,15 @@ public sealed class BoxesPlugin : IBamCamPlugin
             Icon = "M3,8 L12,4 L21,8 L21,17 L12,21 L3,17 Z M3,8 L12,12 L21,8 M12,12 L12,21",
             Execute = async ctx =>
             {
+                // The language now (it can change after the plugin was loaded, e.g. in a recording).
+                german = host.Language == "de";
                 if (!await ctx.AskValues(german ? "Kiste mit Fingerzinken" : "Box with Finger Joints", Last, () => Last.Preview())) return;
                 Create(ctx, Last, german);
             },
         });
         host.AddEntityEditor<BoxEntity>(async (ctx, box) =>
         {
+            german = host.Language == "de";
             var values = new BoxValues();
             values.CopyFrom(box);
             if (!await ctx.AskValues(german ? "Kiste mit Fingerzinken" : "Box with Finger Joints", values, () => values.Preview())) return;
@@ -46,7 +49,7 @@ public sealed class BoxesPlugin : IBamCamPlugin
                     values.CopyTo(b);
                     b.Invalidate();
                 }
-                // Dividers added to a box without them: the object of their pockets.
+                // Dividers added to a box without them: the object of their slots.
                 if (values.HasPockets && all.All(b => b.Part != BoxPart.Pockets) && box.Layer is { } layer)
                 {
                     var pockets = new BoxEntity { BoxName = box.BoxName, Part = BoxPart.Pockets, Transform = box.Transform };
@@ -57,11 +60,11 @@ public sealed class BoxesPlugin : IBamCamPlugin
         });
     }
 
-    /// <summary>The box (and the object of its pockets), and the operations if wanted, as one undo step.</summary>
+    /// <summary>The box (and the object of its slots), and the operations if wanted, as one undo step.</summary>
     private static void Create(ICommandContext ctx, NewBoxValues values, bool german)
     {
         var doc = ctx.Document;
-        var name = NextName(doc);
+        var name = NextName(doc, german ? "Kiste" : "Box");
         var created = new List<Entity>();
         ctx.Change(german ? "Kiste zeichnen" : "Draw box", () =>
         {
@@ -86,14 +89,14 @@ public sealed class BoxesPlugin : IBamCamPlugin
                 : "Box: the dogbone diameter is not the tool diameter; with a larger tool the joints do not close.");
         if (values.HasPockets && values.ToolDiameter > values.Thickness + values.Clearance - 1e-9)
             ctx.Log(german
-                ? "Kiste: Das Werkzeug ist für die Nuten der Trennwände zu groß; sie sind so breit wie das Material."
+                ? "Kiste: Das Werkzeug ist für die Schlitze der Trennwände zu groß; sie sind so breit wie das Material."
                 : "Box: the tool is too large for the slots of the dividers; they are as wide as the material.");
     }
 
     /// <summary>
-    /// The operations that cut a box: the slots for the dividers (a profile inside over their whole width), then the
-    /// panels out (a profile outside with holding tabs). Both clear the inside corners (Corner Overcut) unless the box
-    /// has dogbones, so that the square fingers and divider ends fit although the tool is round.
+    /// The operations that cut a box: the slots for the tabs of the dividers (a profile inside over their whole width,
+    /// cut through), then the panels out (a profile outside with holding tabs). Both clear the inside corners (Corner
+    /// Overcut) unless the box has dogbones, so that the square fingers and the tabs fit although the tool is round.
     /// </summary>
     public static List<MachineOp> Machining(string name, BoxEntity panels, BoxEntity? pockets, NewBoxValues values, bool german)
     {
@@ -102,14 +105,14 @@ public sealed class BoxesPlugin : IBamCamPlugin
         var ops = new List<MachineOp>();
         if (pockets != null)
         {
-            var slots = new ProfileOp { Name = $"{name} {(german ? "Nuten" : "slots")}" };
+            var slots = new ProfileOp { Name = $"{name} {(german ? "Schlitze" : "slots")}" };
             slots.PrimitiveIds.Add(pockets.Id);
             slots.InsideOutside.Set(InsideOutside.Inside);
             slots.CutWidth.Set(t + values.Clearance);
             slots.CornerOvercut.Set(overcut);
             slots.ToolDiameter.Set(values.ToolDiameter);
             slots.StockSurface.Set(0);
-            slots.TargetDepth.Set(-Math.Clamp(values.SlotDepth, 0, 0.9) * t);
+            slots.TargetDepth.Set(-(t + values.CutThrough));
             slots.DepthIncrement.Set(values.DepthIncrement);
             ops.Add(slots);
         }
@@ -127,32 +130,32 @@ public sealed class BoxesPlugin : IBamCamPlugin
         return ops;
     }
 
-    private static string NextName(CadDocument doc)
+    private static string NextName(CadDocument doc, string word)
     {
         var used = doc.AllEntities().OfType<BoxEntity>().Select(b => b.BoxName).ToHashSet();
         var k = 1;
-        while (used.Contains($"Box {k}")) k++;
-        return $"Box {k}";
+        while (used.Contains($"{word} {k}")) k++;
+        return $"{word} {k}";
     }
 }
 
-/// <summary>Which part of a box an object is: the outlines of the panels, or the pockets for the dividers.</summary>
+/// <summary>Which part of a box an object is: the outlines of the panels, or the slots for the tabs of the dividers.</summary>
 public enum BoxPart { Panels, Pockets }
 
 /// <summary>
-/// A box with finger joints: its panels laid out flat (<see cref="BoxPart.Panels"/>), or the pockets in them for the
-/// dividers (<see cref="BoxPart.Pockets"/>), which need another operation. Both objects of a box have the same values
+/// A box with finger joints: its panels laid out flat (<see cref="BoxPart.Panels"/>), or the slots in them for the
+/// tabs of the dividers (<see cref="BoxPart.Pockets"/>, cut through), which need another operation. Both objects of a box have the same values
 /// and name; a double-click on either changes both.
 /// </summary>
 public sealed class BoxEntity : ParametricEntity
 {
     public override string ParametricType => "bamcam.box";
-    public override string TypeName => Part == BoxPart.Pockets ? "Box Pockets" : "Box";
+    public override string TypeName => Part == BoxPart.Pockets ? "Box Slots" : "Box";
 
-    [Category("Box"), DisplayName("Box Name"), Description("The objects of one box (panels and pockets) have the same name.")]
+    [Category("Box"), DisplayName("Box Name"), Description("The objects of one box (panels and slots) have the same name.")]
     public string BoxName { get; set; } = "Box 1";
 
-    [Category("Box"), Description("Panels: the outlines, cut out (profile outside). Pockets: the slots for the dividers, a pocket into the inside face.")]
+    [Category("Box"), Description("Panels: the outlines, cut out (profile outside). Pockets: the slots for the tabs of the dividers, cut through (profile inside).")]
     public BoxPart Part { get; set; } = BoxPart.Panels;
 
     [Category("Box")] public int Sides { get; set; } = 4;
@@ -170,7 +173,6 @@ public sealed class BoxEntity : ParametricEntity
     [Category("Joints"), DisplayName("Dogbone Diameter")] public double DogboneDiameter { get; set; } = 3;
     [Category("Dividers"), DisplayName("Dividers X")] public int DividersX { get; set; }
     [Category("Dividers"), DisplayName("Dividers Y")] public int DividersY { get; set; }
-    [Category("Dividers"), DisplayName("Slot Depth")] public double SlotDepth { get; set; } = 0.5;
     [Category("Layout")] public double Gap { get; set; } = 10;
 
     [Category("Box"), DisplayName("Note")]
@@ -191,14 +193,14 @@ public sealed class BoxEntity : ParametricEntity
     [
         nameof(Part), nameof(Sides), nameof(Width), nameof(Depth), nameof(Radius), nameof(Height), nameof(Measure), nameof(Kind),
         nameof(Thickness), nameof(FingerWidth), nameof(Clearance), nameof(Overlength), nameof(Dogbones), nameof(DogboneDiameter),
-        nameof(DividersX), nameof(DividersY), nameof(SlotDepth), nameof(Gap),
+        nameof(DividersX), nameof(DividersY), nameof(Gap),
     ];
 
     internal BoxSpec Spec => new()
     {
         Sides = Sides, Width = Width, Depth = Depth, Radius = Radius, Height = Height, Measure = Measure, Kind = Kind,
         Thickness = Thickness, FingerWidth = FingerWidth, Clearance = Clearance, Overlength = Overlength,
-        DividersX = DividersX, DividersY = DividersY, SlotDepth = SlotDepth, Dogbones = Dogbones,
+        DividersX = DividersX, DividersY = DividersY, Dogbones = Dogbones,
         DogboneDiameter = DogboneDiameter, Gap = Gap,
     };
 
@@ -259,29 +261,26 @@ public class BoxValues
     [Category("Dividers"), DisplayName("Dividers Y"), Description("Dividers parallel to Y, between the front and the back wall (4 sides).")]
     public int DividersY { get; set; }
 
-    [Category("Dividers"), DisplayName("Slot Depth"), Description("How deep the dividers go into the walls and the bottom, as a share of the thickness (0.5 = half).")]
-    public double SlotDepth { get; set; } = 0.5;
-
     [Category("Layout"), DisplayName("Gap"), Description("Space between the panels laid out.")]
     public double Gap { get; set; } = 10;
 
-    internal bool HasPockets => Sides == 4 && (DividersX > 0 || DividersY > 0) && SlotDepth > 0;
+    internal bool HasPockets => Sides == 4 && (DividersX > 0 || DividersY > 0);
 
     internal void CopyFrom(BoxEntity b)
     {
         (Sides, Width, Depth, Radius, Height, Measure, Kind) = (b.Sides, b.Width, b.Depth, b.Radius, b.Height, b.Measure, b.Kind);
         (Thickness, FingerWidth, Clearance, Overlength, Dogbones, DogboneDiameter) = (b.Thickness, b.FingerWidth, b.Clearance, b.Overlength, b.Dogbones, b.DogboneDiameter);
-        (DividersX, DividersY, SlotDepth, Gap) = (b.DividersX, b.DividersY, b.SlotDepth, b.Gap);
+        (DividersX, DividersY, Gap) = (b.DividersX, b.DividersY, b.Gap);
     }
 
     internal void CopyTo(BoxEntity b)
     {
         (b.Sides, b.Width, b.Depth, b.Radius, b.Height, b.Measure, b.Kind) = (Sides, Width, Depth, Radius, Height, Measure, Kind);
         (b.Thickness, b.FingerWidth, b.Clearance, b.Overlength, b.Dogbones, b.DogboneDiameter) = (Thickness, FingerWidth, Clearance, Overlength, Dogbones, DogboneDiameter);
-        (b.DividersX, b.DividersY, b.SlotDepth, b.Gap) = (DividersX, DividersY, SlotDepth, Gap);
+        (b.DividersX, b.DividersY, b.Gap) = (DividersX, DividersY, Gap);
     }
 
-    /// <summary>The outlines and pockets for the preview of the window.</summary>
+    /// <summary>The outlines and slots for the preview of the window.</summary>
     internal IEnumerable<Path2> Preview()
     {
         var box = new BoxEntity();
@@ -293,7 +292,7 @@ public class BoxValues
 /// <summary>The values of a new box: the box, and the operations to cut it.</summary>
 public sealed class NewBoxValues : BoxValues
 {
-    [Category("Machining"), DisplayName("Create Machining"), Description("Also add the operations: a profile inside for the slots of the dividers and a profile outside that cuts the panels out, both clearing the inside corners (Corner Overcut).")]
+    [Category("Machining"), DisplayName("Create Machining"), Description("Also add the operations: a profile inside that cuts the slots for the dividers and a profile outside that cuts the panels out, both clearing the inside corners (Corner Overcut).")]
     public bool CreateMachining { get; set; } = true;
 
     [Category("Machining"), DisplayName("Tool Diameter")]
