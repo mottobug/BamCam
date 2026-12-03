@@ -534,6 +534,8 @@ public sealed partial class DrawingView : Control, IToolHost
         return world;
     }
 
+    public bool SnappedToObject => _snapMarker != null;
+
     public IReadOnlyList<Entity> HitTest(Point screen, double pixelTolerance = 5)
     {
         var hits = new List<(Entity E, double D)>();

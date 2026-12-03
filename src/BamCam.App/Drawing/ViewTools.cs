@@ -19,6 +19,8 @@ public interface IToolHost
     /// <summary>Ends the current tool and returns to selection.</summary>
     void EndTool();
     IReadOnlyList<Entity> HitTest(Point screen, double pixelTolerance = 5);
+    /// <summary>Whether the last snapped point is a point of an object (an end, a centre, ...), not of the grid.</summary>
+    bool SnappedToObject => false;
     IReadOnlyList<Entity> WindowSelect(Point a, Point b, bool crossing);
 }
 

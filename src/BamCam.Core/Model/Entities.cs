@@ -99,6 +99,9 @@ public sealed class PolylineEntity : Entity
     [Category("Polyline"), Description("Vertices: X, Y, Z and the bulge of the segment to the next point. Click [...] to edit.")]
     public List<Vertex> Points { get; } = [];
 
+    [Category("Polyline"), Description("Length along the polyline, arcs included (read only).")]
+    public double Length => ToPaths().Sum(p => p.Length);
+
     public PolylineEntity() { }
 
     public PolylineEntity(Path2 path)

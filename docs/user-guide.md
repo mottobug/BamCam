@@ -240,6 +240,17 @@ major diameter, the clearance hole) and which operations to add (drilling of the
 tapping, to the depth given). *Set Values* puts the thread into an existing thread milling (diameter, pitch, thread
 depth), tapping (pitch, tap diameter) or drilling operation (tapping drill). Also a plugin that comes with BamCam.
 
+**Measuring** (Tools ▸ Measure, `M`), as in SolidWorks; the results go to the message window, the tool stays on until
+`Esc`:
+- a point (an end, a centre, ... caught with the object snaps, or a free point) and a second one: distance, dX, dY and
+  the angle;
+- an object, clicked on its line: the line or arc clicked (length and angle; radius, diameter, arc length and centre),
+  a circle (diameter, radius, circumference, area) and the whole polyline (length, area when closed); a polyline also
+  shows its *Length* in the properties;
+- then a second object or a point: the shortest distance (drawn in the drawing), centre to centre for circles and arcs,
+  the angle between two lines or the distance of two parallel ones;
+- `Ctrl` + click: an angle from three points, the vertex first, then a point on each leg (e.g. the angle between two
+  holes about a centre), and the other way round.
 **Mass properties** (Tools ▸ Mass Properties), as in SolidWorks, of the selected objects:
 - closed outlines (nested ones are holes, as pockets see them): area, perimeter, centroid, the second moments of area
   at the centroid (Ix = ∫y² dA, Iy = ∫x² dA, Ixy, the polar moment) and the principal moments with the angles of

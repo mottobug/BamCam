@@ -492,12 +492,6 @@ public partial class MainWindow
         View.Focus();
     }
 
-    private void ReportMeasure(Point2 a, Point2 b)
-    {
-        var d = b - a;
-        Log(F("Measure: distance {0:0.####}  dX {1:0.####}  dY {2:0.####}  angle {3:0.##}°", d.Length, d.X, d.Y, Angles.ToDegrees(d.Angle)));
-    }
-
     private void ReportExtremas()
     {
         var b = CadOps.Bounds(_session.Selection.Count > 0 ? Selected : _session.Document.AllEntities());

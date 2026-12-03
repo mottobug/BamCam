@@ -150,7 +150,7 @@ public partial class MainWindow
         MainMenu.Items.Add(Sub("_Machining", MachiningMenuItems().Concat(["-", _postMenu,
             Item("Machining Options", () => _session.Inspect(_session.Document.Machining))]).ToArray()));
         MainMenu.Items.Add(Sub("_Tools",
-            Item("_Measure", () => View.SetTool(new MeasureTool((a, b) => ReportMeasure(a, b)))),
+            Item("_Measure", () => View.SetTool(new MeasureTool(Log))),
             Item("Get Object _Extremas", ReportExtremas),
             Item("Mass _Properties...", ShowMassProperties),
             Item("_Speeds and Feeds...", ShowSpeedsFeeds),
@@ -190,7 +190,7 @@ public partial class MainWindow
         _shortcuts[(Key.A, KeyModifiers.None)] = () => View.SetTool(new ArcTool());
         _shortcuts[(Key.D, KeyModifiers.None)] = () => View.SetTool(new PointListTool());
         _shortcuts[(Key.T, KeyModifiers.None)] = DrawText;
-        _shortcuts[(Key.M, KeyModifiers.None)] = () => View.SetTool(new MeasureTool((a, b) => ReportMeasure(a, b)));
+        _shortcuts[(Key.M, KeyModifiers.None)] = () => View.SetTool(new MeasureTool(Log));
         _shortcuts[(Key.F2, KeyModifiers.None)] = () => _ = RenameSelected();
         // As in CamBam: F5 runs the scripts of the selected script objects, Ctrl+L aligns.
         _shortcuts[(Key.F5, KeyModifiers.None)] = RunSelectedScripts;

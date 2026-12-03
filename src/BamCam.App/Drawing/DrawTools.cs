@@ -622,32 +622,3 @@ public sealed class TextTool(string text, double height) : DrawTool
         RepeatCommands = saved;
     }
 }
-
-/// <summary>Measure: two clicks, reports distance via callback.</summary>
-public sealed class MeasureTool(Action<Point2, Point2> report) : DrawTool
-{
-    private Point2? _first;
-
-    public override string Prompt => _first == null ? T("Measure: select first point") : T("Select second point");
-    protected override bool HasPendingInput => _first != null;
-    protected override void Reset() => _first = null;
-
-    public override void PointerPressed(Point screen, Point2 world, PointerPointProperties props, KeyModifiers mods)
-    {
-        if (!props.IsLeftButtonPressed) return;
-        if (_first is not { } a)
-        {
-            _first = world;
-            Host.SetPrompt(Prompt);
-            return;
-        }
-        report(a, world);
-        Reset();
-        Host.EndTool();
-    }
-
-    public override void RenderOverlay(DrawingContext dc, ViewTransform view)
-    {
-        if (_first is { } a) dc.DrawLine(PreviewPen, view.ToScreen(a), view.ToScreen(Cursor));
-    }
-}
