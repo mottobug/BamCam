@@ -240,6 +240,18 @@ major diameter, the clearance hole) and which operations to add (drilling of the
 tapping, to the depth given). *Set Values* puts the thread into an existing thread milling (diameter, pitch, thread
 depth), tapping (pitch, tap diameter) or drilling operation (tapping drill). Also a plugin that comes with BamCam.
 
+**Mass properties** (Tools ▸ Mass Properties), as in SolidWorks, of the selected objects:
+- closed outlines (nested ones are holes, as pockets see them): area, perimeter, centroid, the second moments of area
+  at the centroid (Ix = ∫y² dA, Iy = ∫x² dA, Ixy, the polar moment) and the principal moments with the angles of
+  their axes; open outlines: their length;
+- with a *plate thickness* (it starts as the thickness of the stock) the outlines are a plate cut out of a sheet, from
+  their Z downwards: volume, surface, mass, centre of mass and moments of inertia at the centre of mass;
+- closed 3D meshes (STL, Extrude, Revolve): the same for the solid they enclose; a mesh that is not closed has only a
+  surface area.
+
+The mass comes from the material (steel, aluminium, brass, plastics, wood, ...) or a density of your own in g/cm³.
+*Copy* puts the values on the clipboard, *Insert Centre of Mass* adds it as a point to the drawing.
+
 **Sketches** (Draw ▸ Sketch, double-click a sketch to edit it): lines, rectangles, circles, arcs and points held in place
 by constraints and dimensions, so that changing a dimension or a variable reshapes the part. A sketch is one drawing
 object; its outlines (lines and arcs that meet are joined, circles closed) are what profiles, pockets and the other

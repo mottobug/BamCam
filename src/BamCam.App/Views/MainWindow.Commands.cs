@@ -506,6 +506,29 @@ public partial class MainWindow
             b.Min.X, b.Min.Y, b.Min.Z, b.Max.X, b.Max.Y, b.Max.Z, b.Width, b.Height, b.Depth));
     }
 
+    /// <summary>Tools ▸ Mass Properties: of the selected objects; the plate thickness starts as the stock's.</summary>
+    private async void ShowMassProperties()
+    {
+        if (_session.Selection.Count == 0)
+        {
+            Log(T("Select drawing objects first."));
+            return;
+        }
+        var doc = _session.Document;
+        var stock = doc.Machining.Stock;
+        var thickness = stock.IsEmpty ? 0 : stock.Max.Z - stock.Min.Z;
+        var window = new MassPropertiesWindow(Selected.ToList(), doc.Units, thickness, centre =>
+        {
+            var point = new PointListEntity();
+            point.Points.Add(centre);
+            _session.Execute(T("Insert centre of mass"), () => doc.AddEntity(point, doc.ActiveLayer));
+            _session.Select([point]);
+            View.Invalidate();
+            Log(F("Centre of mass inserted at {0:0.####}, {1:0.####}, {2:0.####}.", centre.X, centre.Y, centre.Z));
+        });
+        await window.ShowDialog(this);
+    }
+
     internal static void OpenFolder(string path)
     {
         Directory.CreateDirectory(path);
