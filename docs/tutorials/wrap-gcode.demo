@@ -1,0 +1,45 @@
+# BamCam tutorial: the community plugin Wrap G-Code by Geoffrey G Roy – G-code for a rotary 4th axis: X becomes the angle A.
+# Steps: see docs/tutorials/README.md. The plugin is installed from its ZIP of the release (in a recording it is loaded
+# from the plugins folder next to the program).
+
+title de: Plugin Wrap G-Code: G-Code für die Drehachse | en: Wrap G-Code plugin: G-code for a rotary axis
+order 11
+size 1280 720
+fps 25
+pace 1.4
+
+open ../../examples_to_test/Wrap (video).cb
+zoom
+caption de: Das Community-Plugin Wrap G-Code von Geoffrey Roy macht G-Code für eine Drehachse, die vierte Achse | en: The community plugin Wrap G-Code by Geoffrey Roy makes G-code for a rotary axis, the fourth axis
+wait 0.5
+caption de: Das Muster ist flach gezeichnet, abgewickelt: X wird später der Drehwinkel A | en: The pattern is drawn flat, unrolled: X later becomes the angle A of the rotary axis
+wait 1
+caption de: Eine Gravur 1 mm tief in einen Zylinder mit 20 mm Radius: Z 0 liegt auf der Drehachse, die Oberfläche bei Z 20 | en: An engraving 1 mm deep into a cylinder of 20 mm radius: Z 0 is on the axis of rotation, the surface at Z 20
+wait 1
+
+button Generate toolpaths (Ctrl+T)
+wait 1
+caption de: Der G-Code darf nur Geraden enthalten, keine Bögen; sonst vorher das Plugin Remove Arcs | en: The G-code may contain straight lines only, no arcs; otherwise use the plugin Remove Arcs first
+gcode
+wait 1.5
+close
+
+caption de: Dann Plugins, G-Code auf A-Achse wickeln: die G-Code-Datei wählen | en: Then Plugins, Wrap G-Code: choose the G-code file
+file Band.nc
+answer 0
+answer 360
+answer 0
+caption de: Das kleinste X wird 0 Grad, das größte 360 Grad, gedreht im Uhrzeigersinn | en: The smallest X becomes 0 degrees, the largest 360 degrees, turning clockwise
+menu de: Plugins > G-Code auf A-Achse wickeln... | en: Plugins > Wrap G-Code (X to A)...
+wait 0.5
+
+highlight messages
+caption de: Das Plugin schreibt eine neue Datei neben die alte, mit _wrapped im Namen | en: The plugin writes a new file next to the old one, with _wrapped in its name
+wait 1
+highlight none
+show Band_wrapped.nc
+caption de: Statt X stehen jetzt Winkel A in der Datei; Y und Z bleiben, wie sie waren | en: Instead of X the file now has angles A; Y and Z stay as they were
+wait 2
+close
+caption de: Der Nullpunkt von Z muss an der Maschine auf der Drehachse liegen | en: On the machine the zero of Z must be on the axis of rotation
+wait 1.5

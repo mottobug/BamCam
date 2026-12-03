@@ -136,6 +136,8 @@ public partial class MainWindow
         public Task<bool> AskValues(string title, object values, Func<IEnumerable<Path2>?>? preview = null) =>
             new ValuesDialog(title, values, preview).ShowFor(window);
         public Task<string?> PostGCode() => window.PostGCodeText();
+        public Task<string?> AskOpenFile(string title, string filterName, params string[] patterns) =>
+            Dialogs.OpenFile(window, title, filterName, patterns);
         public void StartTool(PluginTool tool) => window.View.SetTool(new PluginToolAdapter(window, tool));
     }
 
@@ -242,6 +244,7 @@ public partial class MainWindow
         public Task<double?> AskNumber(string title, string label, double defaultValue) => _commands.AskNumber(title, label, defaultValue);
         public Task<string?> AskText(string title, string label, string defaultValue = "") => _commands.AskText(title, label, defaultValue);
         public Task<bool> AskValues(string title, object values, Func<IEnumerable<Path2>?>? preview = null) => _commands.AskValues(title, values, preview);
+        public Task<string?> AskOpenFile(string title, string filterName, params string[] patterns) => _commands.AskOpenFile(title, filterName, patterns);
         public void StartTool(PluginTool next) => _commands.StartTool(next);
 
         private void Run(Action action)

@@ -1,0 +1,35 @@
+# BamCam tutorial: the community plugin Revolve XY by Geoffrey G Roy – a profile revolved about the Z axis into a surface.
+# Steps: see docs/tutorials/README.md. The plugin is installed from its ZIP of the release (in a recording it is loaded
+# from the plugins folder next to the program).
+
+title de: Plugin Revolve XY: Drehkörper aus einem Profil | en: Revolve XY plugin: a body of revolution from a profile
+order 10
+size 1280 720
+fps 25
+pace 1.4
+
+open ../../examples_to_test/Revolve (video).cb
+zoom
+caption de: Das Community-Plugin Revolve XY von Geoffrey Roy macht aus einem Profil eine Drehfläche | en: The community plugin Revolve XY by Geoffrey Roy turns a profile into a surface of revolution
+wait 0.5
+caption de: Das Profil liegt in der XY-Ebene: X ist der Radius, Y die Höhe | en: The profile lies in the XY plane: X is the radius, Y the height
+wait 1
+
+caption de: Das Profil auswählen | en: Select the profile
+click 40,15
+wait 0.5
+
+caption de: Dann Plugins, Rotationsfläche XY | en: Then Plugins, Revolve XY
+answer 270
+menu de: Plugins > Rotationsfläche XY... | en: Plugins > Revolve XY...
+caption de: Der Winkel war 270 Grad, damit man hineinsehen kann; 360 Grad ergeben den ganzen Körper | en: The angle was 270 degrees, so that one can look inside; 360 degrees give the whole body
+wait 1
+
+caption de: Das Profil wird um die Z-Achse gedreht und ergibt eine neue Fläche; das Profil selbst bleibt | en: The profile is turned about the Z axis and gives a new surface; the profile itself stays
+axis ISO
+zoom
+wait 1
+wait 1.5
+
+caption de: Die Fläche lässt sich wie jede andere bearbeiten, zum Beispiel mit einem 3D-Profil | en: The surface can be machined like any other, for example with a 3D profile
+wait 1.5

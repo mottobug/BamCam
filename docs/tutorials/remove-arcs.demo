@@ -1,0 +1,41 @@
+# BamCam tutorial: the community plugin Remove Arcs by Geoffrey G Roy – arcs, circles and splines into straight lines.
+# Steps: see docs/tutorials/README.md. The plugin is installed from its ZIP of the release (in a recording it is loaded
+# from the plugins folder next to the program).
+
+title de: Plugin Remove Arcs: Bögen in Geraden | en: Remove Arcs plugin: arcs into straight lines
+order 9
+size 1280 720
+fps 25
+pace 1.4
+
+open ../../examples_to_test/Remove arcs (video).cb
+zoom
+caption de: Das Community-Plugin Remove Arcs von Geoffrey Roy ersetzt Bögen, Kreise und Splines durch Geraden | en: The community plugin Remove Arcs by Geoffrey Roy replaces arcs, circles and splines by straight lines
+wait 0.5
+caption de: Das braucht man für Maschinen und Plugins, die keine Bögen im G-Code verstehen | en: Useful for machines and plugins that do not understand arcs in the G-code
+wait 0.5
+
+caption de: Zuerst die Objekte auswählen, hier alle | en: First select the objects, here all of them
+menu Edit > Select All
+wait 0.5
+
+caption de: Dann Bearbeiten, Bögen entfernen | en: Then Edit, Remove Arcs
+answer 0.5
+menu de: Bearbeiten > Bögen entfernen | en: Edit > Remove Arcs
+caption de: Die Sehnentoleranz war der größte Abstand einer Geraden vom Bogen, hier grob 0,5 mm, damit man die Geraden sieht | en: The chord tolerance was the largest distance of a line from the arc, here a rough 0.5 mm so that the lines can be seen
+wait 1
+
+caption de: Jedes Objekt ist jetzt eine Polylinie nur aus Geraden | en: Each object is now a polyline of straight lines only
+wheel 40,70 5
+wait 1.5
+zoom
+
+highlight messages
+caption de: Die Meldungen sagen, wie viele Objekte ersetzt wurden | en: The messages say how many objects were replaced
+wait 1
+highlight none
+
+caption de: Bearbeitungen, die die Objekte nutzen, finden sie weiter; Rückgängig macht alles wieder zurück | en: Operations that use the objects still find them; Undo takes it all back
+wait 1
+caption de: Für die Fräse ist 0,005 mm ein guter Wert: die Bahn bleibt so genau wie mit Bögen | en: For milling 0.005 mm is a good value: the path stays as exact as with arcs
+wait 1.5

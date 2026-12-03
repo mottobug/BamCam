@@ -22,10 +22,6 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using Avalonia;
-using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Platform.Storage;
-using Avalonia.Threading;
 using BamCam.Plugins;
 
 namespace BamCam.WrapGCodePlugin;
@@ -55,46 +51,13 @@ public sealed class WrapGCodePlugin : IBamCamPlugin
         });
     }
 
-    /// <summary>
-    /// Shows an open file dialog on BamCam's main window. Returns the chosen path, "" when the user cancelled and
-    /// null when there is no window to show it on. BamCam's Avalonia assemblies are shared with plugins.
-    /// </summary>
-    private static async Task<string?> PickFile(bool german)
-    {
-        return await Dispatcher.UIThread.InvokeAsync<string?>(async () =>
-        {
-            if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } window })
-                return null;
-
-            var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-            {
-                Title = german ? "G-Code-Datei wählen" : "Select the G-code file to wrap",
-                AllowMultiple = false,
-                FileTypeFilter =
-                [
-                    new FilePickerFileType(german ? "G-Code" : "G-code files") { Patterns = ["*.nc", "*.ngc", "*.tap", "*.gcode", "*.txt"] },
-                    FilePickerFileTypes.All,
-                ],
-            });
-            return files.Count == 0 ? "" : files[0].TryGetLocalPath() ?? "";
-        });
-    }
-
     private static async Task Run(ICommandContext ctx, bool german)
     {
         
-        // (1) Read a prepared .nc file, chosen in an open file dialog.
-        var inputPath = await PickFile(german);
-        if (inputPath == null)
-        {
-            // No window to show the dialog on (should not happen in the desktop app): ask for the path instead.
-            var typed = await ctx.AskText(
-                "Wrap G-Code",
-                german ? "Pfad der G-Code-Datei (.nc):" : "Path of the G-code file (.nc):");
-            if (string.IsNullOrWhiteSpace(typed)) return;
-            inputPath = typed.Trim().Trim('"');
-        }
-        if (inputPath.Length == 0) return; // dialog cancelled
+        // (1) Read a prepared .nc file, chosen in BamCam's open file dialog.
+        var inputPath = await ctx.AskOpenFile(german ? "G-Code-Datei wählen" : "Select the G-code file to wrap",
+            german ? "G-Code" : "G-code files", "*.nc", "*.ngc", "*.tap", "*.gcode", "*.txt");
+        if (string.IsNullOrEmpty(inputPath)) return; // dialog cancelled
         if (!File.Exists(inputPath))
         {
             ctx.Log(german ? $"Wrap G-Code: Datei nicht gefunden: {inputPath}" : $"Wrap G-Code: file not found: {inputPath}");

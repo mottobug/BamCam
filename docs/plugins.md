@@ -135,8 +135,9 @@ Machine translation is fine for a start; say so in the pull request, and a nativ
 
 `ICommandContext` gives the open `Document` (layers, entities, parts, operations) and the `Selection`.
 Every change must run inside `ctx.Change(description, action)` (or `ctx.AddEntities`), which makes it one
-undoable step and refreshes the view. `AskNumber` / `AskText` show simple input dialogs; `Log` writes to the
-message window.
+undoable step and refreshes the view. `AskNumber` / `AskText` show simple input dialogs, `AskOpenFile(title,
+filterName, patterns)` BamCam's dialog to open a file (the path, or null when cancelled; in a recorded tutorial the
+script chooses the file); `Log` writes to the message window.
 
 ### Machining operations
 
@@ -416,7 +417,8 @@ is older than the example: update it.
 that opens its own window uses BamCam's Avalonia: in the template's `.csproj`, remove the two comment lines around the
 `ItemGroup` with `<PackageReference Include="Avalonia" ... ExcludeAssets="runtime" />`. That is all: no references to
 Avalonia files or projects. `ExcludeAssets="runtime"` keeps the Avalonia DLLs out of the plugin's output, because
-BamCam brings them. For simple questions `AskNumber` and `AskText` need no Avalonia at all.
+BamCam brings them. For simple questions `AskNumber` and `AskText` need no Avalonia at all, nor does `AskOpenFile` for
+choosing a file.
 
 ### Adding a plugin
 

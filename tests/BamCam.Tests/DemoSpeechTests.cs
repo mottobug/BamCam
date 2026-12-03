@@ -16,6 +16,8 @@ public class DemoSpeechTests
     [InlineData("Abstand Mittelpunkt – linke Kante", "de", "Abstand Mittelpunkt , linke Kante")]
     [InlineData("Then \"Equal\", then both circles", "en", "Then Equal, then both circles")]
     [InlineData("Width * 2 + Edge", "en", "Width times 2 plus Edge")]
+    [InlineData("Das mitgelieferte Plugin Boxes, wie alle Plugins", "de", "Das mitgelieferte Plaggin Boxes, wie alle Plaggins")]
+    [InlineData("The boxes plugin", "en", "The boxes plugin")]
     public void Units_and_formulas_are_written_out(string caption, string language, string spoken) =>
         Assert.Equal(spoken, MainWindow.SpokenText(caption, language));
 }

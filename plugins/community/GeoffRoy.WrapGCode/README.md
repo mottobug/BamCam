@@ -8,6 +8,8 @@ WrapGCode is intended to be used to create GCode to run on a 4th Axis CNC machin
 
 MIT LIcence, developed by Geoffrey G Roy (geoff@cadplan.com.au)
 
+**Version:** 1.1.0 (needs BamCam 0.9.6 or later)
+
 **Assumptions**:
 
 1. The 4th axis is fixed on the machine bed aligned with the Y-axis, so that the X-axis commands are converted into A-0axis commands.
@@ -40,3 +42,9 @@ MIT LIcence, developed by Geoffrey G Roy (geoff@cadplan.com.au)
       (c)  The direction of wrapping (CW or ACW)
 
 7. The wrapping is completed, and a new GCode file created with a name like: <inputfile>__wrapped.nc.
+
+**Changes:**
+
+- 1.1.0: the G-code file is chosen in BamCam's own file dialog (`ICommandContext.AskOpenFile`), so the plugin needs no
+  Avalonia of its own, and a recorded video tutorial can show it.
+- 1.0.1: first version in BamCam.

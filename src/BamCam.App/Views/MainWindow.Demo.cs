@@ -46,6 +46,8 @@ public partial class MainWindow
     private double _demoTime;
     private double _demoCaptionFrom;
     private readonly Queue<string> _demoAnswers = new();
+    private readonly Queue<string> _demoFiles = new();
+    private string _demoBaseDir = "";
     /// <summary>The window of values open in a recording (see the steps "value" and "ok") and what it answers.</summary>
     private (ValuesDialog Dialog, TaskCompletionSource<bool> Result)? _demoValues;
 
@@ -97,6 +99,7 @@ public partial class MainWindow
             finally
             {
                 Dialogs.DemoPrompt = null;
+                Dialogs.DemoOpenFile = null;
                 _closingConfirmed = true;
                 Close();
             }
@@ -108,6 +111,7 @@ public partial class MainWindow
         await _pluginsReady;
         var lines = File.ReadAllLines(script);
         var baseDir = Path.GetDirectoryName(script)!;
+        _demoBaseDir = baseDir;
         Tr.SetLanguage(language);
         _demoLanguage = language;
         _demoTitle = Path.GetFileNameWithoutExtension(script);
@@ -124,6 +128,7 @@ public partial class MainWindow
         root.Children.Add(_demo);
         Content = root;
         Dialogs.DemoPrompt = DemoPromptAsync;
+        Dialogs.DemoOpenFile = DemoOpenFileAsync;
         // A window of values (a plugin's AskValues) stays open while the script goes on: "value" fills it, "ok" closes it.
         ValuesDialog.Demo = (dialog, owner) =>
         {
@@ -307,6 +312,25 @@ public partial class MainWindow
                 case "answer":
                     _demoAnswers.Enqueue(arg);
                     break;
+                case "file":
+                    // The file the next file dialog of a plugin chooses: in the recording's folder (e.g. the G-code written
+                    // by "gcode"), else next to the script.
+                    _demoFiles.Enqueue(arg);
+                    break;
+                case "menu":
+                    // "de: Bearbeiten > Bögen entfernen | en: Edit > Remove Arcs" for entries of plugins, which BamCam does
+                    // not translate.
+                    await DemoMenu(System.Text.RegularExpressions.Regex.IsMatch(arg, @"^[a-z]{2}:") ? Pick(arg, language) : arg);
+                    break;
+                case "show":
+                {
+                    // A text file (in the recording's folder, else next to the script), shown as the G-code is.
+                    var shown = File.Exists(Path.Combine(_demoOut, arg)) ? Path.Combine(_demoOut, arg) : Path.Combine(baseDir, arg);
+                    if (!File.Exists(shown)) throw new FormatException($"No file '{arg}' to show.");
+                    _demo.Document = (Path.GetFileName(shown), File.ReadLines(shown).Take(22).ToList());
+                    Snap(0.3);
+                    break;
+                }
                 case "value":
                 {
                     // A field of the open window of values: "value Width 160".
@@ -521,6 +545,94 @@ public partial class MainWindow
         Snap(0.3);
     }
 
+    /// <summary>
+    /// Opens a menu of the menu bar and clicks an entry: "Edit > Remove Arcs" (the texts in English, translated into the
+    /// language of the video; submenus with more ">"). The menus are drawn by the overlay, then the entry runs.
+    /// </summary>
+    private async Task DemoMenu(string path)
+    {
+        var names = path.Split('>', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        static string Plain(object? header) => (header switch { string s => s, Avalonia.Controls.Primitives.AccessText a => a.Text, TextBlock t => t.Text, _ => null } ?? "").Replace("_", "");
+        // The English text, translated as it is or with the access key in front ("Edit" is "_Edit" in the language files).
+        bool Same(object? header, string name) => new[] { Tr.T(name), Tr.T("_" + name), name }
+            .Any(t => Plain(header).Equals(t.Replace("_", ""), StringComparison.OrdinalIgnoreCase));
+        var item = MainMenu.Items.OfType<MenuItem>().FirstOrDefault(m => Same(m.Header, names[0]))
+                   ?? throw new FormatException($"No menu '{names[0]}'.");
+        MovePointer(item, new Point(item.Bounds.Width / 2, item.Bounds.Height / 2));
+        _demo!.ClickPhase = 0;
+        Snap(1.0 / _demoFps);
+        var at = item.TranslatePoint(new Point(0, item.Bounds.Height), this) ?? new Point(0, 30);
+        try
+        {
+            for (var level = 1; level < names.Length; level++)
+            {
+                var entries = item.Items.Where(e => e is MenuItem { IsVisible: true } or Separator).ToList();
+                var index = entries.FindIndex(e => e is MenuItem m && Same(m.Header, names[level]));
+                if (index < 0) throw new FormatException($"No entry '{names[level]}' in the menu '{names[level - 1]}'.");
+                // A long menu: the entries before are left out, so that the one clicked is on the screen.
+                var first = 0;
+                while (first < index && at.Y + DemoOverlay.MenuTop(Lines(entries.Skip(first).ToList()), index - first) + DemoOverlay.MenuRow > Bounds.Height - 20) first++;
+                entries = entries.Skip(first).ToList();
+                index -= first;
+                var lines = Lines(entries);
+                _demo.Menus.Add((at, lines, -1));
+                if (level == 1) Ring();
+                else Snap(0.3 * _demoPace);
+                var top = at.Y + DemoOverlay.MenuTop(lines, index);
+                MovePointer(this, new Point(at.X + 48, top + DemoOverlay.MenuRow / 2));
+                _demo.Menus[^1] = (at, lines, index);
+                Snap(0.25 * _demoPace);
+                item = (MenuItem)entries[index]!;
+                if (level < names.Length - 1)
+                {
+                    // A submenu opens to the right of its entry.
+                    var width = Math.Max(180, lines.Max(l => l is { } e ? e.Text.Length * 7.5 + (e.Keys?.Length ?? 0) * 7.5 + 40 : 0) + 56);
+                    at = new Point(at.X + width - 4, top - 4);
+                }
+            }
+            _demo.ClickPhase = 0;
+            Snap(1.0 / _demoFps);
+            Ring();
+        }
+        finally
+        {
+            _demo.Menus.Clear();
+        }
+        Snap(1.0 / _demoFps);
+        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        await Task.Delay(150);
+        Snap(0.3 * _demoPace);
+
+        static IReadOnlyList<(string Text, string? Keys)?> Lines(List<object?> entries) => entries
+            .Select(e => e is MenuItem m ? ((string Text, string? Keys)?)(Plain(m.Header), m.InputGesture?.ToString().Replace("OemPlus", "+").Replace("OemMinus", "-")) : null)
+            .ToList();
+    }
+
+    /// <summary>The file dialog of a plugin during the tutorial: the file of a <c>file</c> step, its name typed.</summary>
+    private Task<string?> DemoOpenFileAsync(string title)
+    {
+        if (_demoFiles.Count == 0) throw new FormatException("A file dialog without a 'file' step before it.");
+        var name = _demoFiles.Dequeue();
+        var path = File.Exists(Path.Combine(_demoOut, name)) ? Path.Combine(_demoOut, name) : Path.GetFullPath(Path.Combine(_demoBaseDir, name));
+        if (!File.Exists(path)) throw new FormatException($"No file '{name}' for the file dialog.");
+        if (_demo == null) return Task.FromResult<string?>(path);
+        var label = Tr.T("File name:");
+        _demo.Prompt = (title, label, "");
+        Snap(0.6 * _demoPace);
+        var shown = Path.GetFileName(path);
+        for (var i = 1; i <= shown.Length; i++)
+        {
+            _demo.Prompt = (title, label, shown[..i]);
+            Snap(0.08 * _demoPace);
+        }
+        _demo.Key = "Enter";
+        Snap(0.6 * _demoPace);
+        _demo.Key = null;
+        _demo.Prompt = null;
+        Snap(0.2);
+        return Task.FromResult<string?>(path);
+    }
+
     /// <summary>A value prompt during the tutorial: shown over the window, the answer typed letter by letter.</summary>
     private Task<string?> DemoPromptAsync(string title, string label, string? defaultValue)
     {
@@ -547,6 +659,10 @@ public partial class MainWindow
     /// <summary>What the next caption speaks instead of its text (a <c>say</c> line); null = the caption.</summary>
     private string? _demoSay;
 
+    /// <summary>English words in German captions and how to write them for the German voice (the start of a word: also
+    /// in "Plugins", "Plugin-Ordner").</summary>
+    private static readonly (string Word, string Spoken)[] EnglishInGerman = [("Plugin", "Plaggin")];
+
     /// <summary>
     /// A caption as it is spoken: units and formulas written out, as a reader would say them ("6 mm" → "6 Millimeter",
     /// "d1 / 4" → "d 1 geteilt durch 4"), and without the dashes and quotes that are there for reading.
@@ -566,6 +682,11 @@ public partial class MainWindow
         t = System.Text.RegularExpressions.Regex.Replace(t, @"(?<=\w)\s*\*\s*(?=\w)", de ? " mal " : " times ");
         t = System.Text.RegularExpressions.Regex.Replace(t, @"(?<=\w)\s+\+\s+(?=\w)", de ? " plus " : " plus ");
         t = System.Text.RegularExpressions.Regex.Replace(t, @"(?<=\w)\s+-\s+(?=\w)", de ? " minus " : " minus ");
+        // English words in German text, spelt so that the German voice says them in English ("Plugin": plˈaɡɪn, not
+        // plˈuːɡɪn).
+        if (de)
+            foreach (var (word, spoken) in EnglishInGerman)
+                t = System.Text.RegularExpressions.Regex.Replace(t, $@"\b{word}", spoken, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         return t;
     }
 
@@ -750,7 +871,10 @@ public partial class MainWindow
         if (narration != null) args.AddRange(["-i", narration]);
         args.AddRange(["-vf", $"fps={_demoFps},scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20"]);
         // The encoder chooses the bitrate: a fixed 96k made the AAC encoder hang with some narrations (mono 22 kHz).
-        if (narration != null) args.AddRange(["-c:a", "aac"]);
+        // The voice drops at the end of some sentences to almost a whisper ("60 hoch"): a compressor evens out the
+        // loudness, a limiter keeps the peaks below full scale.
+        if (narration != null)
+            args.AddRange(["-af", "acompressor=threshold=-30dB:ratio=6:attack=5:release=80:makeup=6,alimiter=limit=0.8:level=false", "-c:a", "aac"]);
         args.Add(video);
         try
         {

@@ -41,6 +41,26 @@ public static class Dialogs
     /// <summary>A recorded tutorial: answers text prompts (title, question, default value) instead of showing them.</summary>
     public static Func<string, string, string?, Task<string?>>? DemoPrompt { get; set; }
 
+    /// <summary>A recorded tutorial: chooses the file of an open dialog (title) instead of showing it.</summary>
+    public static Func<string, Task<string?>>? DemoOpenFile { get; set; }
+
+    /// <summary>
+    /// The file dialog of a plugin (<c>ICommandContext.AskOpenFile</c>): the file types of
+    /// <paramref name="patterns"/> and all files. The full path, or null when cancelled.
+    /// </summary>
+    public static async Task<string?> OpenFile(Window owner, string title, string filterName, string[] patterns)
+    {
+        if (DemoOpenFile is { } demo) return await demo(title);
+        var types = new List<Avalonia.Platform.Storage.FilePickerFileType>();
+        if (patterns.Length > 0) types.Add(new(filterName) { Patterns = patterns });
+        types.Add(new(T("All files")) { Patterns = ["*"] });
+        var files = await owner.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        {
+            Title = title, AllowMultiple = false, FileTypeFilter = types,
+        });
+        return files.Count == 0 ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]);
+    }
+
     /// <summary>Asks for a text value; remembers the last value per prompt unless <paramref name="remember"/> is false.</summary>
     public static async Task<string?> Prompt(Window owner, string title, string label, string? defaultValue = null, bool remember = true)
     {

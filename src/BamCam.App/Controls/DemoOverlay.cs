@@ -41,6 +41,20 @@ public sealed class DemoOverlay : Control
     /// <summary>A text shown as a document (the G-code written): its title and lines; null = none.</summary>
     public (string Title, IReadOnlyList<string> Lines)? Document { get; set; }
 
+    /// <summary>
+    /// Open menus, as BamCam's menus look (the real ones open in windows of their own, which a recording does not
+    /// show): where each opens (its top left corner), its entries (null = a separator; the text and the keys) and the
+    /// entry under the pointer.
+    /// </summary>
+    public List<(Point At, IReadOnlyList<(string Text, string? Keys)?> Items, int Hot)> Menus { get; } = [];
+
+    public const double MenuRow = 24;
+    public const double MenuSeparator = 9;
+
+    /// <summary>The top of an entry of a menu that opens at y = 0.</summary>
+    public static double MenuTop(IReadOnlyList<(string Text, string? Keys)?> items, int index) =>
+        4 + items.Take(index).Sum(i => i == null ? MenuSeparator : MenuRow);
+
     private static readonly Typeface Mono = new("Consolas, Menlo, DejaVu Sans Mono, monospace");
 
     private static readonly Typeface Font = new(FontFamily.Default);
@@ -90,6 +104,29 @@ public sealed class DemoOverlay : Control
             dc.DrawText(Text(doc.Title, 13, Brushes.Black, Bold), new Point(box.X + 12, box.Y + 6));
             for (var i = 0; i < lines.Count; i++)
                 dc.DrawText(Text(lines[i], 13, new SolidColorBrush(Color.FromRgb(200, 230, 170)), Mono), new Point(box.X + 14, box.Y + 40 + i * 18));
+        }
+
+        foreach (var (at, items, hot) in Menus)
+        {
+            var texts = items.Select(i => i is { } e ? (Text(e.Text, 13, Brushes.Black), e.Keys is { } k ? Text(k, 13, Brushes.DimGray) : null) : default).ToList();
+            var width = Math.Max(180, texts.Max(t => (t.Item1?.Width ?? 0) + (t.Item2 is { } k ? k.Width + 40 : 0)) + 56);
+            var height = MenuTop(items, items.Count) + 4;
+            var box = new Rect(at, new Size(width, height));
+            dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(60, 0, 0, 0)), null, box.Translate(new Vector(3, 4)), 4, 4);
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(249, 249, 249)), new Pen(new SolidColorBrush(Color.FromRgb(200, 200, 200)), 1), box, 4, 4);
+            for (var i = 0; i < items.Count; i++)
+            {
+                var top = at.Y + MenuTop(items, i);
+                if (items[i] == null)
+                {
+                    dc.DrawLine(new Pen(new SolidColorBrush(Color.FromRgb(215, 215, 215)), 1), new Point(at.X + 8, top + MenuSeparator / 2), new Point(box.Right - 8, top + MenuSeparator / 2));
+                    continue;
+                }
+                if (i == hot) dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(204, 228, 247)), null, new Rect(at.X + 3, top, width - 6, MenuRow), 3, 3);
+                var (text, keys) = texts[i];
+                dc.DrawText(text!, new Point(at.X + 32, top + (MenuRow - text!.Height) / 2));
+                if (keys != null) dc.DrawText(keys, new Point(box.Right - 16 - keys.Width, top + (MenuRow - keys.Height) / 2));
+            }
         }
 
         if (Prompt is { } prompt)

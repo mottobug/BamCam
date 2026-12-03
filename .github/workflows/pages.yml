@@ -68,15 +68,22 @@ jobs:
         continue-on-error: true
         run: |
           dotnet build src/BamCam.App -c Release -o "$RUNNER_TEMP/bamcam" -nologo -v q
-          # The boxes plugin (it comes with BamCam) for its tutorial: next to the program, approved in the settings.
-          dotnet build plugins/BamCam.BoxesPlugin -c Release -o "$RUNNER_TEMP/plugin-boxes" -nologo -v q
-          boxes="$RUNNER_TEMP/bamcam/plugins/Boxes"
-          mkdir -p "$boxes"
-          cp "$RUNNER_TEMP/plugin-boxes/BamCam.BoxesPlugin.dll" "$RUNNER_TEMP/plugin-boxes/BamCam.BoxesPlugin.deps.json" "$boxes/"
-          cp -r "$RUNNER_TEMP/plugin-boxes/lang" "$boxes/"
-          hash=$(sha256sum "$boxes/BamCam.BoxesPlugin.dll" | cut -d' ' -f1 | tr a-f A-F)
-          jq -n --arg file "$boxes/BamCam.BoxesPlugin.dll" --arg hash "$hash" \
-            '{Plugins: [{File: $file, Hash: $hash, Enabled: true}]}' > "$RUNNER_TEMP/settings.json"
+          # The plugins that tutorials show (the boxes plugin that comes with BamCam, the community plugins): next to the
+          # program, each in its own folder, approved in the settings.
+          echo '{"Plugins": []}' > "$RUNNER_TEMP/settings.json"
+          for project in plugins/BamCam.BoxesPlugin plugins/community/GeoffRoy.RemoveArcs plugins/community/GeoffRoy.RevolveXY \
+                         plugins/community/GeoffRoy.WrapGCode; do
+            name=$(basename "$project")
+            build="$RUNNER_TEMP/plugin-build/$name"
+            dotnet build "$project" -c Release -o "$build" -nologo -v q
+            folder="$RUNNER_TEMP/bamcam/plugins/$name"
+            mkdir -p "$folder"
+            cp "$build/$name.dll" "$build/$name.deps.json" "$folder/"
+            if [ -d "$build/lang" ]; then cp -r "$build/lang" "$folder/"; fi
+            hash=$(sha256sum "$folder/$name.dll" | cut -d' ' -f1 | tr a-f A-F)
+            jq --arg file "$folder/$name.dll" --arg hash "$hash" '.Plugins += [{File: $file, Hash: $hash, Enabled: true}]' \
+              "$RUNNER_TEMP/settings.json" > "$RUNNER_TEMP/settings.tmp" && mv "$RUNNER_TEMP/settings.tmp" "$RUNNER_TEMP/settings.json"
+          done
           mkdir -p _site/tutorials "$RUNNER_TEMP/tutorials"
           export BAMCAM_PIPER="$RUNNER_TEMP/piper" BAMCAM_SETTINGS="$RUNNER_TEMP/settings.json"
           for script in docs/tutorials/*.demo; do

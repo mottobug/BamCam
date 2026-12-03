@@ -13,7 +13,7 @@ wait 0.5
 button Box with Finger Joints
 caption de: Ein Fenster mit allen Werten, rechts die Vorschau | en: A window with all values, on the right the preview
 wait 0.5
-caption de: Die Größe: 160 breit, 100 tief, 60 hoch | en: The size: 160 wide, 100 deep, 60 high
+caption de: Die Größe: Breite 160, Tiefe 100, Höhe 60 | en: The size: 160 wide, 100 deep, 60 high
 value Width 160
 value Depth 100
 value Height 60
