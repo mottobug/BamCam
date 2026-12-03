@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Machining > Thread Data: a table of common threads with tapping drill and clearance holes, which draws the holes
+       and adds drilling, thread milling or tapping. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <Product>Thread Data</Product>
+    <Company>BamCam project</Company>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- BamCam provides these at run time: reference them without copying them to the output. -->
+    <ProjectReference Include="..\..\src\BamCam.PluginApi\BamCam.PluginApi.csproj" Private="false" ExcludeAssets="runtime" />
+    <ProjectReference Include="..\..\src\BamCam.Core\BamCam.Core.csproj" Private="false" ExcludeAssets="runtime" />
+    <!-- The window: BamCam's Avalonia, also provided at run time (keep the version of src/BamCam.App). -->
+    <PackageReference Include="Avalonia" Version="11.3.22" ExcludeAssets="runtime" />
+  </ItemGroup>
+</Project>

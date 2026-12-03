@@ -231,6 +231,15 @@ inner edge and stands out a little at the outer edge, to be sanded flush. The bo
 *Box Slots* (the slots for the tabs of the dividers, which need a profile inside); a double-click on either opens the
 window again and changes both, and the operations follow. Also a plugin that comes with BamCam.
 
+**Thread data** (Machining ▸ Thread Data): a table of common threads, a tab per standard: metric coarse and fine (ISO
+261), UNC and UNF, BSW and BSF (Whitworth), BA and pipe threads G (ISO 228). For each size it shows the pitch (and the
+threads per inch), the major and minor diameter, the tapping drill and the clearance holes fine, medium and coarse (ISO
+273; for inch threads in proportion), in the units of the drawing; below the table how the tapping drill is chosen.
+On the right: where (at the selected circles and points, or at X, Y), what to draw (centre point, tapping hole, the
+major diameter, the clearance hole) and which operations to add (drilling of the tapping holes, thread milling or
+tapping, to the depth given). *Set Values* puts the thread into an existing thread milling (diameter, pitch, thread
+depth), tapping (pitch, tap diameter) or drilling operation (tapping drill). Also a plugin that comes with BamCam.
+
 **Sketches** (Draw ▸ Sketch, double-click a sketch to edit it): lines, rectangles, circles, arcs and points held in place
 by constraints and dimensions, so that changing a dimension or a variable reshapes the part. A sketch is one drawing
 object; its outlines (lines and arcs that meet are joined, circles closed) are what profiles, pockets and the other
