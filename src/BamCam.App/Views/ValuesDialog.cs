@@ -16,6 +16,12 @@ namespace BamCam.App.Views;
 public sealed class ValuesDialog : Window
 {
     private readonly object _values;
+
+    /// <summary>Demo mode: shows the window without waiting for it; the recording sets its fields and accepts it.</summary>
+    public static Func<ValuesDialog, Window, Task<bool>>? Demo { get; set; }
+
+    /// <summary>The fields of the window (for the demo mode).</summary>
+    public PropertyGrid Fields { get; }
     private readonly Dictionary<PropertyInfo, object?> _before;
     private bool _ok;
 
@@ -31,7 +37,7 @@ public sealed class ValuesDialog : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
-        var grid = new PropertyGrid { NameColumnWidth = 160, Title = title, SelectedObject = values };
+        var grid = Fields = new PropertyGrid { NameColumnWidth = 160, Title = title, SelectedObject = values };
         var ok = new Button { Content = T("OK"), IsDefault = true, MinWidth = 80 };
         var cancel = new Button { Content = T("Cancel"), IsCancel = true, MinWidth = 80 };
         ok.Click += (_, _) =>
@@ -84,8 +90,16 @@ public sealed class ValuesDialog : Window
 
     public async Task<bool> ShowFor(Window owner)
     {
+        if (Demo is { } demo) return await demo(this, owner);
         await ShowDialog(owner);
         return _ok;
+    }
+
+    /// <summary>OK (for the demo mode).</summary>
+    public void Accept()
+    {
+        _ok = true;
+        Close();
     }
 
     /// <summary>The outlines of the plugin's preview, fitted into the control (Y up).</summary>

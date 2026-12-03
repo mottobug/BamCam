@@ -1,0 +1,324 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CADFile xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" Version="0.9.8.0" Name="Fixture">
+  <layers>
+    <layer name="Default" color="127,255,0">
+      <ModificationCount>0</ModificationCount>
+      <objects>
+        <rect id="1" Closed="true" p="35,20,0" w="85" h="60" radius="8">
+          <mat m="Identity" />
+          <pts>
+            <p>43,20,0</p>
+            <p b="0.41421356237309503">112,20,0</p>
+            <p>120,28,0</p>
+            <p b="0.41421356237309503">120,72,0</p>
+            <p>112,80,0</p>
+            <p b="0.41421356237309503">43,80,0</p>
+            <p>35,72,0</p>
+            <p b="0.41421356237309503">35,28,0</p>
+          </pts>
+        </rect>
+        <rect id="2" Closed="true" p="35,100,0" w="85" h="60" radius="8">
+          <mat m="Identity" />
+          <pts>
+            <p>43,100,0</p>
+            <p b="0.41421356237309503">112,100,0</p>
+            <p>120,108,0</p>
+            <p b="0.41421356237309503">120,152,0</p>
+            <p>112,160,0</p>
+            <p b="0.41421356237309503">43,160,0</p>
+            <p>35,152,0</p>
+            <p b="0.41421356237309503">35,108,0</p>
+          </pts>
+        </rect>
+        <rect id="3" Closed="true" p="180,20,0" w="85" h="60" radius="8">
+          <mat m="Identity" />
+          <pts>
+            <p>188,20,0</p>
+            <p b="0.41421356237309503">257,20,0</p>
+            <p>265,28,0</p>
+            <p b="0.41421356237309503">265,72,0</p>
+            <p>257,80,0</p>
+            <p b="0.41421356237309503">188,80,0</p>
+            <p>180,72,0</p>
+            <p b="0.41421356237309503">180,28,0</p>
+          </pts>
+        </rect>
+        <rect id="4" Closed="true" p="180,100,0" w="92" h="60" radius="8">
+          <mat m="Identity" />
+          <pts>
+            <p>188,100,0</p>
+            <p b="0.41421356237309503">264,100,0</p>
+            <p>272,108,0</p>
+            <p b="0.41421356237309503">272,152,0</p>
+            <p>264,160,0</p>
+            <p b="0.41421356237309503">188,160,0</p>
+            <p>180,152,0</p>
+            <p b="0.41421356237309503">180,108,0</p>
+          </pts>
+        </rect>
+        <circle id="5" c="77.5,50,0" d="30">
+          <mat m="Identity" />
+        </circle>
+        <circle id="6" c="222.5,50,0" d="30">
+          <mat m="Identity" />
+        </circle>
+        <circle id="7" c="50,115,0" d="8">
+          <mat m="Identity" />
+        </circle>
+        <circle id="8" c="105,145,0" d="8">
+          <mat m="Identity" />
+        </circle>
+        <circle id="9" c="195,115,0" d="8">
+          <mat m="Identity" />
+        </circle>
+        <circle id="10" c="250,145,0" d="8">
+          <mat m="Identity" />
+        </circle>
+      </objects>
+    </layer>
+    <layer name="Clamps" color="230,80,80">
+      <ModificationCount>0</ModificationCount>
+      <objects>
+        <rect id="11" Closed="true" p="-25,40,0" w="50" h="16">
+          <mat m="Identity" />
+          <pts>
+            <p>-25,40,0</p>
+            <p>25,40,0</p>
+            <p>25,56,0</p>
+            <p>-25,56,0</p>
+          </pts>
+        </rect>
+        <rect id="12" Closed="true" p="-25,124,0" w="50" h="16">
+          <mat m="Identity" />
+          <pts>
+            <p>-25,124,0</p>
+            <p>25,124,0</p>
+            <p>25,140,0</p>
+            <p>-25,140,0</p>
+          </pts>
+        </rect>
+        <rect id="13" Closed="true" p="275,40,0" w="50" h="16">
+          <mat m="Identity" />
+          <pts>
+            <p>275,40,0</p>
+            <p>325,40,0</p>
+            <p>325,56,0</p>
+            <p>275,56,0</p>
+          </pts>
+        </rect>
+        <rect id="14" Closed="true" p="275,124,0" w="50" h="16">
+          <mat m="Identity" />
+          <pts>
+            <p>275,124,0</p>
+            <p>325,124,0</p>
+            <p>325,140,0</p>
+            <p>275,140,0</p>
+          </pts>
+        </rect>
+        <rect id="15" Closed="true" p="142,-25,0" w="16" h="40">
+          <mat m="Identity" />
+          <pts>
+            <p>142,-25,0</p>
+            <p>158,-25,0</p>
+            <p>158,15,0</p>
+            <p>142,15,0</p>
+          </pts>
+        </rect>
+        <rect id="16" Closed="true" p="142,165,0" w="16" h="40">
+          <mat m="Identity" />
+          <pts>
+            <p>142,165,0</p>
+            <p>158,165,0</p>
+            <p>158,205,0</p>
+            <p>142,205,0</p>
+          </pts>
+        </rect>
+        <rect id="17" Closed="true" p="138,72,0" w="24" h="36">
+          <mat m="Identity" />
+          <pts>
+            <p>138,72,0</p>
+            <p>162,72,0</p>
+            <p>162,108,0</p>
+            <p>138,108,0</p>
+          </pts>
+        </rect>
+      </objects>
+    </layer>
+  </layers>
+  <MachiningOptions>
+    <OutFile></OutFile>
+    <RebuildToolpathBeforePost>IfNeeded</RebuildToolpathBeforePost>
+    <FastPlungeHeight>0.2</FastPlungeHeight>
+    <Stock>
+      <Material>Plywood</Material>
+      <PMin>0,0,-10</PMin>
+      <PMax>300,180</PMax>
+      <Color>255,165,0</Color>
+    </Stock>
+    <ToolDiameter>0</ToolDiameter>
+    <ToolNumber>0</ToolNumber>
+    <ToolProfile>Unspecified</ToolProfile>
+  </MachiningOptions>
+  <parts>
+    <part Name="Part1">
+      <machineops>
+        <pocket>
+          <TargetDepth state="Value">-4</TargetDepth>
+          <DepthIncrement state="Value">2</DepthIncrement>
+          <FinalDepthIncrement state="Default">0</FinalDepthIncrement>
+          <CutOrdering state="Default">DepthFirst</CutOrdering>
+          <StepOver state="Default">0.4</StepOver>
+          <StepoverFeedrate state="Default">Plunge Feedrate</StepoverFeedrate>
+          <MillingDirection state="Default">Conventional</MillingDirection>
+          <CollisionDetection state="Default">True</CollisionDetection>
+          <LeadInMove state="Default" />
+          <LeadOutMove state="Default" />
+          <RegionFillStyle state="Default">InsideOutsideOffsets</RegionFillStyle>
+          <FinishStepover state="Default">0</FinishStepover>
+          <FinishStepoverAtTargetDepth state="Default">False</FinishStepoverAtTargetDepth>
+          <StockSurface state="Default">0</StockSurface>
+          <RoughingClearance state="Default">0</RoughingClearance>
+          <ClearancePlane state="Value">3</ClearancePlane>
+          <SpindleDirection state="Default">CW</SpindleDirection>
+          <SpindleSpeed state="Value">18000</SpindleSpeed>
+          <SpindleRange state="Default">0</SpindleRange>
+          <VelocityMode state="Default">Undefined</VelocityMode>
+          <primitive>
+            <prim>5</prim>
+            <prim>6</prim>
+          </primitive>
+          <WorkPlane state="Default">XY</WorkPlane>
+          <OptimisationMode state="Default">Experimental</OptimisationMode>
+          <RoughingFinishing state="Default">Roughing</RoughingFinishing>
+          <ToolDiameter state="Value">4</ToolDiameter>
+          <ToolNumber state="Default">0</ToolNumber>
+          <ToolProfile state="Default">EndMill</ToolProfile>
+          <PlungeFeedrate state="Default">300</PlungeFeedrate>
+          <CutFeedrate state="Default">800</CutFeedrate>
+          <MaxCrossoverDistance state="Default">0.7</MaxCrossoverDistance>
+          <StartPoint state="Default" />
+          <CustomMOPHeader state="Default" />
+          <CustomMOPFooter state="Default" />
+          <Name>Pockets</Name>
+        </pocket>
+        <profile>
+          <TargetDepth state="Value">-10.2</TargetDepth>
+          <DepthIncrement state="Value">3.5</DepthIncrement>
+          <FinalDepthIncrement state="Default">0</FinalDepthIncrement>
+          <CutOrdering state="Default">DepthFirst</CutOrdering>
+          <CutWidth state="Default">0</CutWidth>
+          <StepOver state="Default">0.4</StepOver>
+          <StepoverFeedrate state="Default">Plunge Feedrate</StepoverFeedrate>
+          <InsideOutside state="Value">Inside</InsideOutside>
+          <MillingDirection state="Default">Conventional</MillingDirection>
+          <CollisionDetection state="Default">True</CollisionDetection>
+          <CornerOvercut state="Default">False</CornerOvercut>
+          <LeadInMove state="Default" />
+          <LeadOutMove state="Default" />
+          <HoldingTabs state="Default">
+            <TabMethod>None</TabMethod>
+            <Width>3</Width>
+            <Height>3</Height>
+            <MinimumTabs>3</MinimumTabs>
+            <MaximumTabs>6</MaximumTabs>
+            <TabDistance>40</TabDistance>
+            <SizeThreshold>4</SizeThreshold>
+            <UseLeadIns>False</UseLeadIns>
+            <TabStyle>Triangle</TabStyle>
+          </HoldingTabs>
+          <SideProfile state="Default" />
+          <StockSurface state="Default">0</StockSurface>
+          <RoughingClearance state="Default">0</RoughingClearance>
+          <ClearancePlane state="Value">3</ClearancePlane>
+          <SpindleDirection state="Default">CW</SpindleDirection>
+          <SpindleSpeed state="Value">18000</SpindleSpeed>
+          <SpindleRange state="Default">0</SpindleRange>
+          <VelocityMode state="Default">Undefined</VelocityMode>
+          <primitive>
+            <prim>7</prim>
+            <prim>8</prim>
+            <prim>9</prim>
+            <prim>10</prim>
+          </primitive>
+          <WorkPlane state="Default">XY</WorkPlane>
+          <OptimisationMode state="Default">Experimental</OptimisationMode>
+          <RoughingFinishing state="Default">Roughing</RoughingFinishing>
+          <ToolDiameter state="Value">4</ToolDiameter>
+          <ToolNumber state="Default">0</ToolNumber>
+          <ToolProfile state="Default">EndMill</ToolProfile>
+          <PlungeFeedrate state="Default">300</PlungeFeedrate>
+          <CutFeedrate state="Default">800</CutFeedrate>
+          <MaxCrossoverDistance state="Default">0.7</MaxCrossoverDistance>
+          <StartPoint state="Default" />
+          <CustomMOPHeader state="Default" />
+          <CustomMOPFooter state="Default" />
+          <Name>Holes</Name>
+        </profile>
+        <profile>
+          <TargetDepth state="Value">-10.2</TargetDepth>
+          <DepthIncrement state="Value">3.5</DepthIncrement>
+          <FinalDepthIncrement state="Default">0</FinalDepthIncrement>
+          <CutOrdering state="Default">DepthFirst</CutOrdering>
+          <CutWidth state="Default">0</CutWidth>
+          <StepOver state="Default">0.4</StepOver>
+          <StepoverFeedrate state="Default">Plunge Feedrate</StepoverFeedrate>
+          <InsideOutside state="Value">Outside</InsideOutside>
+          <MillingDirection state="Default">Conventional</MillingDirection>
+          <CollisionDetection state="Default">True</CollisionDetection>
+          <CornerOvercut state="Default">False</CornerOvercut>
+          <LeadInMove state="Default" />
+          <LeadOutMove state="Default" />
+          <HoldingTabs state="Default">
+            <TabMethod>None</TabMethod>
+            <Width>3</Width>
+            <Height>3</Height>
+            <MinimumTabs>3</MinimumTabs>
+            <MaximumTabs>6</MaximumTabs>
+            <TabDistance>40</TabDistance>
+            <SizeThreshold>4</SizeThreshold>
+            <UseLeadIns>False</UseLeadIns>
+            <TabStyle>Triangle</TabStyle>
+          </HoldingTabs>
+          <SideProfile state="Default" />
+          <StockSurface state="Default">0</StockSurface>
+          <RoughingClearance state="Default">0</RoughingClearance>
+          <ClearancePlane state="Value">3</ClearancePlane>
+          <SpindleDirection state="Default">CW</SpindleDirection>
+          <SpindleSpeed state="Value">18000</SpindleSpeed>
+          <SpindleRange state="Default">0</SpindleRange>
+          <VelocityMode state="Default">Undefined</VelocityMode>
+          <primitive>
+            <prim>1</prim>
+            <prim>2</prim>
+            <prim>3</prim>
+            <prim>4</prim>
+          </primitive>
+          <WorkPlane state="Default">XY</WorkPlane>
+          <OptimisationMode state="Default">Experimental</OptimisationMode>
+          <RoughingFinishing state="Default">Roughing</RoughingFinishing>
+          <ToolDiameter state="Value">4</ToolDiameter>
+          <ToolNumber state="Default">0</ToolNumber>
+          <ToolProfile state="Default">EndMill</ToolProfile>
+          <PlungeFeedrate state="Default">300</PlungeFeedrate>
+          <CutFeedrate state="Default">800</CutFeedrate>
+          <MaxCrossoverDistance state="Default">0.7</MaxCrossoverDistance>
+          <StartPoint state="Default" />
+          <CustomMOPHeader state="Default" />
+          <CustomMOPFooter state="Default" />
+          <Name>Outlines</Name>
+        </profile>
+      </machineops>
+      <Stock>
+        <PMin>0,0</PMin>
+        <PMax>0,0</PMax>
+        <Color>0,0,0</Color>
+      </Stock>
+      <ToolProfile>Unspecified</ToolProfile>
+      <Nesting>
+        <BasePoint>0,0</BasePoint>
+      </Nesting>
+    </part>
+  </parts>
+  <ActiveLayer>Default</ActiveLayer>
+  <ActivePart>Part1</ActivePart>
+</CADFile>

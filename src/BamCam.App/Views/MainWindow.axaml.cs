@@ -160,13 +160,17 @@ public partial class MainWindow : Window
         // Plugins after the window is shown: new plugins are confirmed in a dialog.
         Opened += async (_, _) =>
         {
-            await LoadPluginsAsync();
+            _pluginsReady = LoadPluginsAsync();
+            await _pluginsReady;
             await StartupUpdateCheck();
             await LinuxRenderingNote();
         };
     }
 
     // ------------------------------------------------------------------ messages / status
+
+    /// <summary>Done when the plugins are loaded (a recording waits for it: its steps may use their commands).</summary>
+    private Task _pluginsReady = Task.CompletedTask;
 
     private void Log(string message)
     {

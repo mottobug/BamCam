@@ -28,6 +28,9 @@ One step per line; `#` starts a comment. Coordinates are drawing coordinates in 
 | `key H` | Presses a key (`H`, `Escape`, `Enter`, ...) |
 | `answer 12` | Answers the next value prompt, typed visibly; put it **before** the click that opens the prompt |
 | `zoom` | Zoom to fit |
+| `value Width 160` | Sets a field of the open window of values (the window of a plugin, e.g. the boxes plugin): the name of the property, then the value (true / false for a check box) |
+| `ok` | Closes the open window of values with OK |
+| `grid on` | Shows the grid of the drawing (a recording starts without it: it reaches far beyond the drawing); `grid off` hides it again |
 | `property ToolDiameter 6` | Sets a property of what the properties show (the name of the property in the code): scrolls to its row, types the value and enters it |
 | `gcode` | Produces the G-code with the toolbar button (into the recording's folder, without a file dialog) and shows the start of the file |
 | `close` | Closes the windows BamCam opened (the simulation) and the G-code shown |

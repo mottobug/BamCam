@@ -296,7 +296,8 @@ public sealed partial class PropertyGrid : DockPanel
     public bool SetForDiagnostics(string key, string text)
     {
         if (_target == null || NodesFor(_target, 0, "", null).FirstOrDefault(n => n.Key == key) is not { } node) return false;
-        object? value = node.Type == typeof(int) ? int.Parse(text, Inv)
+        object? value = node.Type == typeof(bool) ? bool.Parse(text)
+            : node.Type == typeof(int) ? int.Parse(text, Inv)
             : node.Type == typeof(double) ? double.Parse(text, NumberStyles.Float, Inv)
             : node.Type.IsEnum ? Enum.Parse(node.Type, text)
             : node.Type == typeof(Matrix4) ? Matrix4.FromArray(text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(s => double.Parse(s, NumberStyles.Float, Inv)).ToArray())

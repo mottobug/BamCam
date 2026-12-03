@@ -862,8 +862,35 @@ public sealed partial class DrawingView : Control, IToolHost
             {
                 if (ent.Hidden) continue;
                 var selected = session.IsSelected(ent) || (highlightIds?.Contains(ent.Id) ?? false);
+                if (layer.IsClamp) DrawClamp(dc, ent, LayerColour(layer, anySelected), layer.ClampHeight, tol);
                 DrawEntity(dc, ent, selected ? selectPen : pen, tol);
             }
+        }
+    }
+
+    /// <summary>
+    /// A clamp (a closed outline on a clamp layer) as a block up to the clamp height: filled lightly, its top drawn at
+    /// that height and joined to the outline at the corners, so that its height shows in a 3D view.
+    /// </summary>
+    private void DrawClamp(DrawingContext dc, Entity ent, Color colour, double height, double tol)
+    {
+        var fill = new SolidColorBrush(Color.FromArgb((byte)(colour.A * 0.25), colour.R, colour.G, colour.B));
+        var pen = new Pen(new SolidColorBrush(Color.FromArgb((byte)(colour.A * 0.7), colour.R, colour.G, colour.B)), 1);
+        foreach (var path in ent.ToPaths().Where(p => p.Closed && p.Count >= 2))
+        {
+            var bottom = Flatten3D(path, tol);
+            var top = bottom.Select(p => p with { Z = height }).ToList();
+            var geo = new StreamGeometry();
+            using (var ctx = geo.Open())
+            {
+                ctx.BeginFigure(_view.ToScreen(top[0]), true);
+                for (var i = 1; i < top.Count; i++) ctx.LineTo(_view.ToScreen(top[i]));
+                ctx.EndFigure(true);
+            }
+            dc.DrawGeometry(fill, pen, geo);
+            // The edges up from the corners (a circle: two of them, on its sides).
+            foreach (var v in path.Vertices)
+                dc.DrawLine(pen, _view.ToScreen(v.Point), _view.ToScreen(v.Point with { Z = height }));
         }
     }
 

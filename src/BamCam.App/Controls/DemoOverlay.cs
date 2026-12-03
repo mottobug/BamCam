@@ -115,6 +115,8 @@ public sealed class DemoOverlay : Control
         {
             var text = Text(Caption, 20, Brushes.White, maxWidth: Math.Min(size.Width - 120, 900));
             var box = new Rect((size.Width - text.Width) / 2 - 16, size.Height - text.Height - 52, text.Width + 32, text.Height + 18);
+            // Over a highlighted part at the bottom (the messages) the caption goes to the top, so that it hides nothing.
+            if (Highlight is { } shown && shown.Intersects(box)) box = box.WithY(56);
             dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(200, 20, 24, 32)), null, box, 8, 8);
             dc.DrawText(text, new Point(box.X + 16, box.Y + 9));
         }

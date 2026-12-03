@@ -1,0 +1,51 @@
+# BamCam tutorial: clamps – rapid moves over the clamps that hold the stock.
+# Steps: see docs/tutorials/README.md. The drawing is examples_to_test/Clamps (video).cb.
+
+title de: Spannmittel: über die Pratzen hinweg | en: Clamps: over the clamps
+order 7
+size 1280 720
+fps 25
+pace 1.4
+
+open ../../examples_to_test/Clamps (video).cb
+zoom
+caption de: Vier Teile aus einer Platte: Taschen, Bohrungen und die Umrisse | en: Four parts from one sheet: pockets, holes and the outlines
+wait 0.5
+highlight drawing
+caption de: Sieben Pratzen halten die Platte, an den Rändern und in der Mitte. Sie sind als Umrisse auf einem eigenen Layer gezeichnet, in Rot | en: Seven clamps hold the sheet, at the edges and in the middle. They are drawn as outlines on a layer of their own, in red
+wait 0.8
+highlight none
+
+caption de: Werkzeugwege erzeugen und schräg von oben ansehen | en: Generate the toolpaths and look at them at an angle from above
+button Generate toolpaths (Ctrl+T)
+wait 1
+axis ISO
+zoom
+caption de: Gestrichelt die Eilgänge: in Sicherheitshöhe, 3 mm über der Platte, quer durch die Pratzen | en: Dashed, the rapid moves: at the clearance plane, 3 mm over the sheet, straight through the clamps
+wait 2
+
+caption de: Der Layer der Pratzen wird zum Spannmittel | en: The layer of the clamps becomes a clamp layer
+tree Clamps
+highlight properties
+caption de: In seinen Eigenschaften: Spannmittel einschalten | en: In its properties: switch on Clamps
+property IsClamp true
+caption de: und die Höhe ihrer Oberkante eintragen: 15 mm | en: and enter the height of their top: 15 mm
+property ClampHeight 15
+wait 0.5
+highlight none
+caption de: Die Pratzen stehen jetzt mit ihrer Höhe in der Zeichnung | en: The clamps now stand in the drawing at their height
+wait 2
+
+caption de: Werkzeugwege neu erzeugen | en: Generate the toolpaths again
+button Generate toolpaths (Ctrl+T)
+wait 1
+caption de: Jetzt steigen die Eilgänge über jede Pratze, um den Sicherheitsabstand höher, und senken sich danach wieder | en: Now the rapid moves go up over each clamp, the clearance higher, and down again after it
+wait 3
+
+highlight messages
+caption de: Ein Teil liegt zu nah an der Pratze rechts: der Umriss schneidet hinein, und BamCam meldet es | en: One part is too close to the clamp on the right: its outline cuts into it, and BamCam reports it
+wait 1.5
+highlight none
+
+caption de: Das gilt auch im G-Code, auch zwischen zwei Bearbeitungen | en: The same in the G-code, also between two operations
+wait 1.5

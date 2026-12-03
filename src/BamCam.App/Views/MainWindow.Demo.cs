@@ -46,6 +46,8 @@ public partial class MainWindow
     private double _demoTime;
     private double _demoCaptionFrom;
     private readonly Queue<string> _demoAnswers = new();
+    /// <summary>The window of values open in a recording (see the steps "value" and "ok") and what it answers.</summary>
+    private (ValuesDialog Dialog, TaskCompletionSource<bool> Result)? _demoValues;
 
     /// <summary>How much slower than the plain timings: waits, pointer moves and the pauses after actions.</summary>
     private double _demoPace = 1.4;
@@ -74,6 +76,8 @@ public partial class MainWindow
     {
         _screenshotMode = true;
         _demoOut = Path.GetFullPath(outDir);
+        // The language of the video before the plugins are loaded: they take their texts from it then.
+        Tr.SetLanguage(language);
         WindowState = WindowState.Normal;
         // Off the screen: the window records itself and does not answer the mouse meanwhile, which looked like a
         // BamCam that hangs. (The recording does not need it on the screen.)
@@ -101,6 +105,7 @@ public partial class MainWindow
 
     private async Task PlayDemo(string script, string language)
     {
+        await _pluginsReady;
         var lines = File.ReadAllLines(script);
         var baseDir = Path.GetDirectoryName(script)!;
         Tr.SetLanguage(language);
@@ -119,6 +124,16 @@ public partial class MainWindow
         root.Children.Add(_demo);
         Content = root;
         Dialogs.DemoPrompt = DemoPromptAsync;
+        // A window of values (a plugin's AskValues) stays open while the script goes on: "value" fills it, "ok" closes it.
+        ValuesDialog.Demo = (dialog, owner) =>
+        {
+            _demoValues = (dialog, new TaskCompletionSource<bool>());
+            dialog.Show(owner);
+            return _demoValues.Value.Result.Task;
+        };
+        // The grid reaches far beyond the drawing and makes a picture restless: off unless a script asks for it.
+        View.Settings.ShowGrid = false;
+        View.Invalidate();
 
         string? caption = null;
         foreach (var raw in lines)
@@ -292,6 +307,34 @@ public partial class MainWindow
                 case "answer":
                     _demoAnswers.Enqueue(arg);
                     break;
+                case "value":
+                {
+                    // A field of the open window of values: "value Width 160".
+                    if (_demoValues is not var (dialog, _)) throw new FormatException("No window of values open for 'value'.");
+                    var sep = arg.IndexOf(' ');
+                    var key = sep < 0 ? arg : arg[..sep];
+                    var text = sep < 0 ? "" : arg[(sep + 1)..].Trim();
+                    if (!dialog.Fields.SetForDiagnostics(key, text)) throw new FormatException($"No field '{key}' in the window.");
+                    await Task.Delay(150);
+                    Snap(0.7 * _demoPace);
+                    break;
+                }
+                case "ok":
+                {
+                    if (_demoValues is not var (dialog, result)) throw new FormatException("No window of values open for 'ok'.");
+                    _demoValues = null;
+                    Snap(0.4 * _demoPace);
+                    dialog.Accept();
+                    result.TrySetResult(true);
+                    await Task.Delay(400);
+                    Snap(0.8 * _demoPace);
+                    break;
+                }
+                case "grid":
+                    View.Settings.ShowGrid = arg.Equals("on", StringComparison.OrdinalIgnoreCase);
+                    View.Invalidate();
+                    Snap(0.3);
+                    break;
                 case "zoom":
                     View.ZoomToFit();
                     Snap(0.4);
@@ -410,13 +453,18 @@ public partial class MainWindow
         Snap(1.0 / _demoFps);
         Ring();
         var box = new Rect(Properties.TranslatePoint(field.TopLeft, this) ?? field.TopLeft, field.Size);
-        for (var i = 0; i <= value.Length; i++)
+        // A check box (true / false) is clicked, not typed into.
+        var check = value is "true" or "false";
+        for (var i = 0; !check && i <= value.Length; i++)
         {
             _demo.Field = (box, value[..i]);
             Snap(i == 0 ? 0.3 * _demoPace : 0.12 * _demoPace);
         }
-        _demo.Key = "Enter";
-        Snap(0.4 * _demoPace);
+        if (!check)
+        {
+            _demo.Key = "Enter";
+            Snap(0.4 * _demoPace);
+        }
         if (!Properties.SetForDiagnostics(key, value)) throw new FormatException($"Property '{key}' not set.");
         await Task.Delay(100);
         _demo.Field = null;
