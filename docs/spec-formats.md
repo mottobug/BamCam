@@ -222,8 +222,31 @@ Entity element names observed (with counts):
 | `text` | 4 | 3 | text |
 | `line` | 2 | 1 (lathe-test) | multi-segment straight line |
 
-**Not observed anywhere** (exist per help, XML names unknown): arc, region, spline, bitmap, NC-file MOP,
+**Not observed anywhere** (exist per help, XML names unknown): arc, spline, bitmap, NC-file MOP,
 engrave MOP. See §2.
+
+**Region** (observed in `examples_to_test/Region.cb`, written by CamBam 0.9.8, issue 49): a generic `<entity>` with
+`xsi:type="Region"`. The outline is `<OuterCurve>`, the holes are `<Polyline>` elements in `<HoleCurves>`; each curve
+has `Closed`, its own `<ModificationCount>`, `<mat>` and `<pts>` as a `pline`:
+
+```xml
+<entity id="4" xsi:type="Region">
+  <ModificationCount>0</ModificationCount>
+  <mat m="Identity" />
+  <OuterCurve Closed="true">
+    <ModificationCount>0</ModificationCount>
+    <mat m="Identity" />
+    <pts><p>-53,0,0</p><p>0,0,0</p><p>0,41,0</p><p>-53,41,0</p></pts>
+  </OuterCurve>
+  <HoleCurves>
+    <Polyline Closed="true">
+      <ModificationCount>0</ModificationCount>
+      <mat m="Identity" />
+      <pts><p b="0.577…">-9.88,19,0</p><p b="0.577…">-16.06,22.57,0</p><p b="0.577…">-16.06,15.43,0</p></pts>
+    </Polyline>
+  </HoleCurves>
+</entity>
+```
 
 #### 1.4.1 `pline`
 

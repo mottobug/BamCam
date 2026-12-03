@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CADFile xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" Version="0.9.8.0" Name="Region">
+  <layers>
+    <layer name="Default" color="127,255,0">
+      <objects>
+        <entity id="4" xsi:type="Region">
+          <ModificationCount>0</ModificationCount>
+          <mat m="Identity" />
+          <OuterCurve Closed="true">
+            <ModificationCount>0</ModificationCount>
+            <mat m="Identity" />
+            <pts>
+              <p>-53,0,0</p>
+              <p>0,0,0</p>
+              <p>0,41,0</p>
+              <p>-53,41,0</p>
+            </pts>
+          </OuterCurve>
+          <HoleCurves>
+            <Polyline Closed="true">
+              <ModificationCount>0</ModificationCount>
+              <mat m="Identity" />
+              <pts>
+                <p b="0.57735026918962573">-9.87689437438234,19,0</p>
+                <p b="0.57735026918962573">-16.0615528128088,22.5707142142714,0</p>
+                <p b="0.57735026918962573">-16.0615528128088,15.4292857857286,0</p>
+              </pts>
+            </Polyline>
+            <Polyline Closed="true">
+              <ModificationCount>0</ModificationCount>
+              <mat m="Identity" />
+              <pts>
+                <p b="0.57735026918962573">-34.9009804864072,20,0</p>
+                <p b="0.57735026918962573">-42.5495097567964,24.4158804331639,0</p>
+                <p b="0.57735026918962573">-42.5495097567964,15.5841195668361,0</p>
+              </pts>
+            </Polyline>
+          </HoleCurves>
+        </entity>
+      </objects>
+      <ModificationCount>0</ModificationCount>
+    </layer>
+  </layers>
+  <MachiningOptions>
+    <Stock>
+      <PMin>0,0</PMin>
+      <PMax>0,0</PMax>
+      <Color>255,165,0</Color>
+    </Stock>
+    <ToolProfile>Unspecified</ToolProfile>
+  </MachiningOptions>
+  <parts />
+  <ActiveLayer>Default</ActiveLayer>
+</CADFile>

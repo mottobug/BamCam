@@ -233,9 +233,21 @@ public static class CbWriter
             }
             case RegionEntity reg:
             {
-                var result = new List<XElement> { PolylineXml(reg.Id, reg.Outer.LocalPath, reg.Transform) };
-                foreach (var h in reg.Holes) result.Add(PolylineXml(nextId++, h.LocalPath, reg.Transform));
-                return result;
+                // As CamBam writes it: the outline in <OuterCurve>, the holes as <Polyline> in <HoleCurves> (issue 49).
+                static XElement Curve(string name, PolylineEntity p) => new(name, new XAttribute("Closed", "true"),
+                    new XElement("ModificationCount", 0), Mat(p.Transform),
+                    new XElement("pts", p.Points.Select(v =>
+                    {
+                        var pt = new XElement("p", CbFormat.Pt3(v.Point));
+                        if (Math.Abs(v.Bulge) > 1e-15) pt.Add(new XAttribute("b", CbFormat.Double(v.Bulge)));
+                        return pt;
+                    })));
+                var el = new XElement("entity", new XAttribute("id", reg.Id), new XAttribute(Xsi + "type", "Region"),
+                    new XElement("ModificationCount", 0), Mat(reg.Transform),
+                    Curve("OuterCurve", reg.Outer),
+                    new XElement("HoleCurves", reg.Holes.Select(h => Curve("Polyline", h))));
+                AddCommon(el, e);
+                return [el];
             }
             case TextEntity t:
             {

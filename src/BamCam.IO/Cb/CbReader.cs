@@ -161,6 +161,26 @@ public static class CbReader
         var known = new HashSet<string>(CommonEntityChildren);
         switch (el.Name.LocalName)
         {
+            case "entity" when el.Attribute(XName.Get("type", "http://www.w3.org/2001/XMLSchema-instance"))?.Value == "Region":
+            {
+                // CamBam: <entity xsi:type="Region"> with the outline in <OuterCurve> and the holes as <Polyline> in
+                // <HoleCurves>, each with its own points and matrix (issue 49).
+                static PolylineEntity Curve(XElement c)
+                {
+                    var p = new PolylineEntity { Closed = (string?)c.Attribute("Closed") is not { } closed || CbFormat.ParseBool(closed) };
+                    foreach (var v in c.Element("pts")?.Elements("p") ?? [])
+                        p.Points.Add(new Vertex(CbFormat.ParsePoint3(v.Value), CbFormat.ParseDouble((string?)v.Attribute("b"))));
+                    p.Transform = CbFormat.ParseMatrix((string?)c.Element("mat")?.Attribute("m"));
+                    return p;
+                }
+                var region = new RegionEntity();
+                if (el.Element("OuterCurve") is { } outer) region.Outer = Curve(outer);
+                foreach (var hole in el.Element("HoleCurves")?.Elements("Polyline") ?? []) region.Holes.Add(Curve(hole));
+                known.Add("OuterCurve");
+                known.Add("HoleCurves");
+                e = region;
+                break;
+            }
             case "pline":
             {
                 var p = new PolylineEntity { Closed = CbFormat.ParseBool((string?)el.Attribute("Closed")) };
