@@ -64,7 +64,7 @@ public sealed partial class SketchTool : ViewTool
     public SketchEntity Entity => _entity;
 
     // While dragging a point, the snapped point is shown as when drawing.
-    public override bool PicksPoints => Mode is not (SketchMode.Select or SketchMode.Trim or SketchMode.Extend or SketchMode.Convert or SketchMode.Split) || _drag is DragKind.Points or DragKind.Radius || _circular != null || _transform != null;
+    public override bool PicksPoints => Mode is not (SketchMode.Select or SketchMode.Trim or SketchMode.Extend or SketchMode.Convert or SketchMode.Split) || _drag is DragKind.Points or DragKind.Radius || _circular != null || _transform != null || _scalingPicture;
 
     public override bool WantsPlainKeys => true;
 
@@ -164,7 +164,8 @@ public sealed partial class SketchTool : ViewTool
         }
     }
 
-    public override string Prompt => (_ordinate != null ? OrdinatePrompt
+    public override string Prompt => (_scalingPicture ? PictureScalePrompt
+        : _ordinate != null ? OrdinatePrompt
         : _transform != null ? TransformPrompt
         : _mirror != null ? T("Mirror: click the line to mirror about  [Esc = cancel]")
         : _offset != null ? T("Offset: click the side to offset to  [Esc = cancel]")
@@ -238,6 +239,8 @@ public sealed partial class SketchTool : ViewTool
         _circular = null;
         _transform = null;
         _ordinate = null;
+        _scalingPicture = false;
+        _scaleFrom = null;
         _tangentFromLine = false;
         ResetDrawing();
         if (mode != SketchMode.Select) _selection.Clear();
@@ -540,6 +543,14 @@ public sealed partial class SketchTool : ViewTool
     /// <summary>Deletes the selected geometry and constraints.</summary>
     public void DeleteSelection()
     {
+        if (_selection.Count == 0 && _pictureSelected && _s.Picture != null)
+        {
+            Remember();
+            _s.Picture = null;
+            _pictureSelected = false;
+            AfterChange(solve: false);
+            return;
+        }
         if (_selection.Count == 0) return;
         Remember();
         // Selected points delete the geometry they belong to.
@@ -593,7 +604,8 @@ public sealed partial class SketchTool : ViewTool
     private void Commit()
     {
         ResetDrawing();
-        var empty = !_s.Geometry.Any(g => !g.Points.Contains(Sketch.OriginId));
+        // Empty: no geometry of its own and no picture (a sketch with only a picture to draw over stays).
+        var empty = !_s.Geometry.Any(g => !g.Points.Contains(Sketch.OriginId)) && _s.Picture == null;
         var data = _s.Serialize();
         _entity.Data = _originalData;
         _entity.Hidden = _wasHidden;
@@ -613,7 +625,7 @@ public sealed partial class SketchTool : ViewTool
         ResetDrawing();
         _entity.Data = _originalData;
         _entity.Hidden = _wasHidden;
-        if (_isNew && !_s.Geometry.Any(g => !g.Points.Contains(Sketch.OriginId)))
+        if (_isNew && !_s.Geometry.Any(g => !g.Points.Contains(Sketch.OriginId)) && _s.Picture == null)
         {
             var doc = Host.Session.Document;
             Host.Session.Execute(T("Delete empty sketch"), () => doc.RemoveEntity(_entity));
@@ -635,7 +647,7 @@ public sealed partial class SketchTool : ViewTool
         switch (key)
         {
             case Key.Escape:
-                if (EndOrdinate()) return true;
+                if (EndOrdinate() || EndPictureScale()) return true;
                 if (_mirror != null || _offset != null || _circular != null || _transform != null)
                 {
                     _mirror = null;

@@ -25,7 +25,7 @@ public sealed partial class SketchTool
     /// <summary>What the cursor snaps to while drawing (shown with a marker).</summary>
     private Snapped _cursorSnap;
 
-    private enum DragKind { None, Points, Radius, Label, Box }
+    private enum DragKind { None, Points, Radius, Label, Box, Picture, PictureCorner }
 
     // Drawing state.
     private Snapped? _first;
@@ -609,6 +609,12 @@ public sealed partial class SketchTool
             CircularAt(SnapAt(screen, world));
             return;
         }
+        if (_scalingPicture)
+        {
+            _drag = DragKind.None;
+            PictureScaleAt(SnapAt(screen, world).Pos);
+            return;
+        }
         if (_transform != null)
         {
             _drag = DragKind.None;
@@ -670,6 +676,18 @@ public sealed partial class SketchTool
                 _drag = _dragStart.Count > 0 ? DragKind.Points : DragKind.None;
             }
         }
+        else if (_pressHit.Id == null && _pictureSelected && PictureCornerAt(screen) is { } corner)
+        {
+            // A corner of the selected picture: it scales, the opposite corner stays.
+            _drag = DragKind.PictureCorner;
+            _pictureCorner = corner;
+            _pictureStart = PictureState();
+        }
+        else if (_pressHit.Id == null && _pictureSelected && PictureContains(_pressLocal))
+        {
+            _drag = DragKind.Picture;
+            _pictureStart = PictureState();
+        }
         else if (_pressHit.Id == null)
         {
             _drag = DragKind.Box;
@@ -681,7 +699,7 @@ public sealed partial class SketchTool
         _cursorScreen = screen;
         // Drawing (and the centre of a circular pattern) snaps; selecting, trimming, extending and the side of an
         // offset take the cursor as it is.
-        var snaps = Mode is not (SketchMode.Select or SketchMode.Trim or SketchMode.Extend or SketchMode.Convert or SketchMode.Split) || _circular != null || _transform != null;
+        var snaps = Mode is not (SketchMode.Select or SketchMode.Trim or SketchMode.Extend or SketchMode.Convert or SketchMode.Split) || _circular != null || _transform != null || _scalingPicture;
         _cursorSnap = snaps ? SnapAt(screen, world) : default;
         _cursor = snaps ? _cursorSnap.Pos : ToLocal(Host.View.ToWorld(screen));
         if (Mode == SketchMode.Select && _drag == DragKind.None) _hover = HitAt(screen);
@@ -712,6 +730,10 @@ public sealed partial class SketchTool
                 case DragKind.Radius when _s.Geo(_dragGeo) is { } circle:
                     circle.Radius = Math.Max(Point2.Distance(_s.P(circle.Points[0]), ToLocal(world)), Pixels(1));
                     _result = SketchSolver.Solve(_s);
+                    AfterChange(solve: false, notify: false);
+                    break;
+                case DragKind.Picture or DragKind.PictureCorner:
+                    DragPicture();
                     AfterChange(solve: false, notify: false);
                     break;
                 case DragKind.Label when _pressHit.Constraint is { } cid && _s.Constraint(cid) is { } dim:
@@ -746,7 +768,9 @@ public sealed partial class SketchTool
         }
         else
         {
-            // A click selects (Ctrl / Shift adds or removes).
+            // A click selects (Ctrl / Shift adds or removes); a click on the picture where there is nothing else selects it.
+            var onPicture = _pressHit.Id == null && PictureContains(_pressLocal);
+            if (!add) _pictureSelected = onPicture;
             if (_pressHit.Id is { } id)
             {
                 if (!add) _selection.Clear();
@@ -765,6 +789,12 @@ public sealed partial class SketchTool
 
     public override bool DoubleClick(Point screen, Point2 world)
     {
+        // On the picture (nothing else there): its values.
+        if (Mode == SketchMode.Select && HitAt(screen).Id == null && PictureContains(ToLocal(Host.View.ToWorld(screen))))
+        {
+            Picture();
+            return true;
+        }
         if (Mode != SketchMode.Select || HitAt(screen).Constraint is not { } id || _s.Constraint(id) is not { IsDimension: true } dim) return false;
         _ = EditDimension(dim.Id);
         return true;

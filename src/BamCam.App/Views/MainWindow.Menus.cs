@@ -18,6 +18,12 @@ public partial class MainWindow
     private readonly List<(MenuItem Item, Func<bool> IsChecked)> _checkItems = [];
     private readonly List<(ToggleButton Button, Func<bool> IsChecked)> _toggleButtons = [];
     private readonly List<(Button Button, Func<ViewTool, bool> IsActive)> _toolButtons = [];
+
+    /// <summary>Toolbar buttons that do not belong in a sketch (drawing tools, operations): greyed out while sketching.</summary>
+    private readonly List<Button> _notInSketch = [];
+
+    /// <summary>The Draw menu: its entries (but Sketch) are greyed out while sketching.</summary>
+    private MenuItem? _drawMenu;
     private MenuItem? _postMenu;
 
     /// <summary>True while the main menu is built: shortcuts and check items are registered only then (context menus reuse the same builders).</summary>
@@ -141,7 +147,8 @@ public partial class MainWindow
 
         MainMenu.Items.Add(Sub("_Edit", EditMenuItems()));
         MainMenu.Items.Add(Sub("_View", ViewMenuItems()));
-        MainMenu.Items.Add(Sub("_Draw", DrawMenuItems()));
+        _drawMenu = Sub("_Draw", DrawMenuItems());
+        MainMenu.Items.Add(_drawMenu);
         // Filled now (an empty submenu has no arrow and never opens, issue 29) and again when it opens, for the current
         // drawing and post processors.
         _postMenu = Sub("Post Processor");
@@ -438,6 +445,8 @@ public partial class MainWindow
             action();
             View.Focus();
         };
+        // Operations do not belong in a sketch either.
+        if (iconBrush != null && ReferenceEquals(iconBrush, OperationIconBrush)) _notInSketch.Add(b);
         return b;
     }
 
@@ -479,6 +488,7 @@ public partial class MainWindow
     {
         var b = ToolButton(iconKey, tip, start, DrawIconBrush);
         _toolButtons.Add((b, isActive));
+        _notInSketch.Add(b);
         return b;
     }
 
@@ -493,6 +503,25 @@ public partial class MainWindow
             else button.ClearValue(BackgroundProperty);
             if (button.Content is Path icon) icon.Stroke = active ? Brushes.White : DrawIconBrush;
         }
+        // While sketching the plain drawing tools and the operations are greyed out: they would end the sketch and draw
+        // objects that are not part of it. The sketch bar has the sketch's own tools.
+        var sketching = View.Tool is Sketching.SketchTool;
+        var hint = T("Not while sketching: use the tools of the sketch bar, or finish the sketch first.");
+        foreach (var b in _notInSketch)
+        {
+            if (b.Tag is not string tip)
+            {
+                tip = ToolTip.GetTip(b) as string ?? "";
+                b.Tag = tip;
+            }
+            b.IsEnabled = !sketching;
+            b.Opacity = sketching ? 0.35 : 1;
+            ToolTip.SetShowOnDisabled(b, true);
+            ToolTip.SetTip(b, sketching ? tip + "\n" + hint : tip);
+        }
+        if (_drawMenu != null)
+            foreach (var item in _drawMenu.Items.OfType<MenuItem>())
+                item.IsEnabled = !sketching || item.Header as string == T("S_ketch");
     }
 
     /// <summary>A toolbar icon (24 x 24 geometry scaled to 18 px).</summary>
@@ -600,6 +629,7 @@ public partial class MainWindow
         p.Children.Clear();
         _toggleButtons.Clear();
         _toolButtons.Clear();
+        _notInSketch.Clear();
         p.Children.Add(ToolButton("IconNew", "New", NewDrawing));
         p.Children.Add(ToolButton("IconOpen", "Open", OpenDialog));
         p.Children.Add(ToolButton("IconSave", "Save", () => _ = Save()));
@@ -646,7 +676,9 @@ public partial class MainWindow
         p.Children.Add(ToolModeButton("IconRect", "Rectangle (R)", () => View.SetTool(new RectangleTool()), t => t is RectangleTool));
         p.Children.Add(ToolModeButton("IconPoints", "Point list (D)", () => View.SetTool(new PointListTool()), t => t is PointListTool));
         p.Children.Add(ToolModeButton("IconText", "Text (T)", DrawText, t => t is TextTool));
-        p.Children.Add(ToolModeButton("IconSketch", "Sketch: geometry held by constraints and dimensions", NewSketch, t => t is Sketching.SketchTool));
+        var sketchButton = ToolModeButton("IconSketch", "Sketch: geometry held by constraints and dimensions", NewSketch, t => t is Sketching.SketchTool);
+        _notInSketch.Remove(sketchButton);
+        p.Children.Add(sketchButton);
         p.Children.Add(ToolSeparator());
         // One button for aligning: a menu with the six edges and the reference.
         // A plain toolbar button (same look and height as the others) with a small arrow and a menu.

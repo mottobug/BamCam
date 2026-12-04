@@ -76,6 +76,7 @@ public sealed partial class SketchTool
         if (values.Remove)
         {
             _s.Picture = null;
+            _pictureSelected = false;
             AfterChange(solve: false);
             return;
         }
@@ -90,6 +91,169 @@ public sealed partial class SketchTool
         picture.Opacity = Math.Clamp(values.Opacity / 100, 0.05, 1);
         _s.Picture = picture;
         AfterChange(solve: false);
+    }
+
+    // ------------------------------------------------------------------ selecting, moving and scaling with the mouse
+
+    /// <summary>The picture is selected: dragging it moves it, dragging a corner scales it, Del removes it.</summary>
+    private bool _pictureSelected;
+
+    /// <summary>The corner being dragged (index into <see cref="SketchPicture.Corners"/>).</summary>
+    private int _pictureCorner;
+
+    /// <summary>Where the picture was when the drag started.</summary>
+    private (double X, double Y, double Width, double Height) _pictureStart;
+
+    private (double X, double Y, double Width, double Height) PictureState() =>
+        _s.Picture is { } p ? (p.X, p.Y, p.Width, p.Height) : default;
+
+    /// <summary>Whether a point of the sketch lies on the picture.</summary>
+    private bool PictureContains(Point2 local)
+    {
+        if (_s.Picture is not { } p) return false;
+        var a = p.Angle * Math.PI / 180;
+        var rel = local - new Point2(p.X, p.Y);
+        var x = Point2.Dot(rel, Point2.FromAngle(a, 1));
+        var y = Point2.Dot(rel, Point2.FromAngle(a + Math.PI / 2, 1));
+        return x >= 0 && x <= p.Width && y >= 0 && y <= p.Height;
+    }
+
+    /// <summary>The corner of the picture within 8 pixels of a screen point.</summary>
+    private int? PictureCornerAt(Point screen)
+    {
+        if (_s.Picture is not { } p) return null;
+        var corners = p.Corners();
+        for (var i = 0; i < 4; i++)
+            if (Distance(ToScreen(corners[i]), screen) < 8) return i;
+        return null;
+    }
+
+    /// <summary>While dragging the picture or one of its corners.</summary>
+    private void DragPicture()
+    {
+        if (_s.Picture is not { } p) return;
+        var start = _pictureStart;
+        if (_drag == DragKind.Picture)
+        {
+            var delta = _cursor - _pressLocal;
+            p.X = start.X + delta.X;
+            p.Y = start.Y + delta.Y;
+            return;
+        }
+        // A corner: scaled about the opposite one, keeping its proportions.
+        var before = new SketchPicture { X = start.X, Y = start.Y, Width = start.Width, Height = start.Height, Angle = p.Angle }.Corners();
+        var fixedCorner = before[(_pictureCorner + 2) % 4];
+        var diagonal = before[_pictureCorner] - fixedCorner;
+        var k = Math.Max(0.01, Point2.Dot(_cursor - fixedCorner, diagonal) / Math.Max(Point2.Dot(diagonal, diagonal), 1e-12));
+        var origin = fixedCorner + (new Point2(start.X, start.Y) - fixedCorner) * k;
+        p.X = origin.X;
+        p.Y = origin.Y;
+        p.Width = start.Width * k;
+        p.Height = start.Height * k;
+    }
+
+    /// <summary>The frame and corner handles of the selected picture.</summary>
+    private void DrawPictureSelection(DrawingContext dc)
+    {
+        if (!_pictureSelected || _s.Picture is not { } p) return;
+        var corners = p.Corners().Select(ToScreen).ToArray();
+        var pen = new Pen(new SolidColorBrush(SelectedColor), 1.5, DashStyle.Dash);
+        for (var i = 0; i < 4; i++) dc.DrawLine(pen, corners[i], corners[(i + 1) % 4]);
+        foreach (var c in corners) dc.FillRectangle(new SolidColorBrush(SelectedColor), new Rect(c.X - 4, c.Y - 4, 8, 8));
+    }
+
+    /// <summary>Scale Picture: on while its two points are clicked; the first once clicked.</summary>
+    private bool _scalingPicture;
+    private Point2? _scaleFrom;
+
+    /// <summary>The last real distance given for Scale Picture.</summary>
+    private static string _lastPictureDistance = "100";
+
+    /// <summary>
+    /// Scale Picture: click two points on the picture whose distance is known, then give that distance; the picture is
+    /// scaled about the first point so that they lie that far apart.
+    /// </summary>
+    public void StartPictureScale()
+    {
+        if (_s.Picture == null)
+        {
+            _log(T("Scale picture: first put a picture into the sketch (Sketch Picture)."));
+            return;
+        }
+        SetMode(SketchMode.Select);
+        _selection.Clear();
+        _scalingPicture = true;
+        _scaleFrom = null;
+        UpdatePrompt();
+        Host.Invalidate();
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private string PictureScalePrompt => _scaleFrom == null
+        ? T("Scale picture: click the first of two points on the picture whose distance you know  [Esc = cancel]")
+        : T("Scale picture: click the second point  [Esc = cancel]");
+
+    /// <summary>Ends Scale Picture; true when it was on.</summary>
+    private bool EndPictureScale()
+    {
+        if (!_scalingPicture) return false;
+        _scalingPicture = false;
+        _scaleFrom = null;
+        UpdatePrompt();
+        Host.Invalidate();
+        StateChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    private async void PictureScaleAt(Point2 at)
+    {
+        if (_scaleFrom is not { } from)
+        {
+            _scaleFrom = at;
+            UpdatePrompt();
+            Host.Invalidate();
+            return;
+        }
+        var measured = Point2.Distance(from, at);
+        EndPictureScale();
+        if (measured < 1e-9 || _s.Picture is not { } picture) return;
+        var answer = await _ask(T("Scale Picture"),
+            F("Real distance between the two points (now {0}; value or formula):", SketchCommands.Format(measured)), _lastPictureDistance);
+        if (answer == null || answer.Trim().Length == 0) return;
+        double real;
+        try
+        {
+            var values = _s.NamedValues(out _);
+            real = SketchExpression.Evaluate(answer.Trim(), n => values.TryGetValue(n, out var v) ? v : null);
+        }
+        catch (FormatException ex)
+        {
+            _log(ex.Message);
+            return;
+        }
+        if (real <= 0)
+        {
+            _log(T("Scale picture: the distance must be greater than 0."));
+            return;
+        }
+        _lastPictureDistance = answer.Trim();
+        var k = real / measured;
+        Remember();
+        // About the first point: it stays where it is.
+        picture.X = from.X + (picture.X - from.X) * k;
+        picture.Y = from.Y + (picture.Y - from.Y) * k;
+        picture.Width *= k;
+        picture.Height *= k;
+        AfterChange(solve: false);
+        _log(F("Sketch picture scaled by {0}: now {1} x {2}.", SketchCommands.Format(k), SketchCommands.Format(picture.Width), SketchCommands.Format(picture.Height)));
+    }
+
+    /// <summary>While Scale Picture waits for the second point: the line measured and its length now.</summary>
+    private void DrawPictureScale(DrawingContext dc)
+    {
+        if (!_scalingPicture || _scaleFrom is not { } from) return;
+        dc.DrawLine(PreviewPen, ToScreen(from), ToScreen(_cursor));
+        Label(dc, SketchCommands.Format(Point2.Distance(from, _cursor)), _cursorScreen + new Point(30, 18), HoverColor, small: true);
     }
 
     /// <summary>An image file as PNG data (scaled down when large) and its bitmap.</summary>

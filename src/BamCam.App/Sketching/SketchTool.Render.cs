@@ -140,6 +140,8 @@ public sealed partial class SketchTool
             dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(40, 255, 176, 32)), new Pen(new SolidColorBrush(SelectedColor), 1, DashStyle.Dash), new Rect(a, b));
         }
         DrawPreview(dc, view);
+        DrawPictureScale(dc);
+        DrawPictureSelection(dc);
 
         DrawSnapMarker(dc);
         DrawDimensionPreview(dc);
@@ -376,6 +378,15 @@ public sealed partial class SketchTool
                 dc.DrawLine(pen, ToScreen(a), ToScreen(a2));
                 dc.DrawLine(pen, ToScreen(b), ToScreen(b2));
                 dc.DrawLine(pen, ToScreen(a2), ToScreen(b2));
+                // A label beyond the ends (a short distance such as an offset): the dimension line goes on to it, so that
+                // it is clear what it belongs to.
+                var along = Point2.Dot(labelAt - mid, d);
+                var half = Math.Abs(Point2.Dot(b - a, d)) / 2;
+                if (Math.Abs(along) > half)
+                {
+                    var nearer = Point2.Dot(a2 - mid, d) * along > 0 ? a2 : b2;
+                    dc.DrawLine(pen, ToScreen(nearer), ToScreen(mid + d * along + n * offset));
+                }
                 foreach (var end in new[] { a2, b2 })
                 {
                     var s = ToScreen(end);

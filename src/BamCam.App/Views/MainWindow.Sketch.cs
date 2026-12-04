@@ -239,7 +239,8 @@ public partial class MainWindow
             ("IconSkVariables", T("Variables..."), T("Named values the dimensions can use in formulas, e.g. Width = 60, Height = Width / 3"), null, tool.EditVariables),
             ("IconSkRelations", T("Relations..."), T("List of the constraints and dimensions: what they apply to, which contradict or repeat others; select and delete them"), null, () => ShowSketchRelations(tool)),
             ("IconSkCheck", T("Check Sketch"), T("Look for open ends, branches, crossings, duplicates and overlaps in the outlines, which spoil pockets and profiles; they are marked in red"), null, tool.CheckSketch),
-            ("IconSkPicture", T("Sketch Picture..."), T("A picture in the background of the sketch to draw over: choose the image, then its place, width, angle and opacity; again to change or remove it"), null, tool.Picture));
+            ("IconSkPicture", T("Sketch Picture..."), T("A picture in the background of the sketch to draw over: choose the image, then its place, width, angle and opacity; again to change or remove it"), null, tool.Picture),
+            ("IconSkPictureScale", T("Scale Picture"), T("Scale the sketch picture: click two points on it whose distance you know, then give that distance; the first point stays where it is"), null, tool.StartPictureScale));
         Gap();
         Cmd("IconSkDelete", T("Delete"), T("Delete the selected geometry and constraints (Del)"), tool.DeleteSelection);
         SketchBar.IsVisible = true;

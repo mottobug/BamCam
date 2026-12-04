@@ -330,6 +330,10 @@ operations machine, and drawings also store them as plain polylines, so CamBam s
 - **Sketch Picture** (beside *Variables*): an image (PNG, JPG, BMP, GIF; large ones are scaled down to 2000 pixels)
   in the background of the sketch to draw over, with its place, width (the height follows), angle and opacity; again to
   change or remove it. It is saved in the sketch and shown while the sketch is edited.
+  *Scale Picture* sets its size from a known distance: click two points on it (for example the ends of a ruler in the
+  photo), give their real distance, and the picture is scaled about the first point.
+  A click on the picture (where there is no geometry) selects it: drag it to move it, drag a corner to scale it (the
+  opposite corner stays), `Del` removes it, a double-click opens its values.
 - **Convert Entities:** click objects of the drawing to take their lines, arcs and circles into the sketch. They are
   fixed where the objects are (marked ⇩), so the sketch can be dimensioned to them, and when the sketch is opened again
   they follow the objects if these were moved or changed.
