@@ -293,6 +293,12 @@ public sealed partial class PropertyGrid : DockPanel
     public string? DisplayNameFor(string key) =>
         _target == null ? null : NodesFor(_target, 0, "", null).FirstOrDefault(n => n.Key == key)?.Display;
 
+    /// <summary>The text a value is shown with: for a choice of an enum its translated text, else the value as it is.</summary>
+    public string ShownTextFor(string key, string text) =>
+        _target != null && NodesFor(_target, 0, "", null).FirstOrDefault(n => n.Key == key) is { Type.IsEnum: true } node
+            ? Tr.T(EnumText(node.Type, text))
+            : text;
+
     public bool SetForDiagnostics(string key, string text)
     {
         if (_target == null || NodesFor(_target, 0, "", null).FirstOrDefault(n => n.Key == key) is not { } node) return false;

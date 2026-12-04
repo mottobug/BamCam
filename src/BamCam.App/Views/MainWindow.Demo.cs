@@ -494,11 +494,12 @@ public partial class MainWindow
         Snap(1.0 / _demoFps);
         Ring();
         var box = new Rect(Properties.TranslatePoint(field.TopLeft, this) ?? field.TopLeft, field.Size);
-        // A check box (true / false) is clicked, not typed into.
+        // A check box (true / false) is clicked, not typed into; a choice is shown with its translated text.
+        var shown = Properties.ShownTextFor(key, value);
         var check = value is "true" or "false";
-        for (var i = 0; !check && i <= value.Length; i++)
+        for (var i = 0; !check && i <= shown.Length; i++)
         {
-            _demo.Field = (box, value[..i]);
+            _demo.Field = (box, shown[..i]);
             Snap(i == 0 ? 0.3 * _demoPace : 0.12 * _demoPace);
         }
         if (!check)

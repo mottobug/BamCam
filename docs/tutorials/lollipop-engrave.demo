@@ -1,0 +1,65 @@
+# BamCam tutorial: engraving a line onto the vertical side of a round box with a lollipop cutter (a ball on a thin
+# neck), laid on from the front; the neck and shank are checked against the model.
+# Steps: see docs/tutorials/README.md. The drawing is made by BamCam's tests (no third-party content).
+
+title de: 3D-Gravur mit dem Lollipop-Fräser | en: 3D engraving with a lollipop cutter
+order 13
+size 1280 720
+fps 25
+pace 1.4
+
+open ../../examples_to_test/Lollipop (video).cb
+axis ISO
+zoom
+caption de: Eine Welle soll in die senkrechte Seite dieser Dose graviert werden | en: A wave is to be engraved into the vertical side of this box
+wait 0.5
+caption de: Ein Lollipop-Fräser, eine Kugel an einem dünnen Hals, graviert mit der Seite der Kugel | en: A lollipop cutter, a ball on a thin neck, engraves with the side of the ball
+wait 0.5
+axis XY
+zoom
+caption de: Die Linie ist in der Zeichnung so gezeichnet, wie man die Dose von vorn sieht: X quer, Y als Höhe | en: The line is drawn in the drawing as the box is seen from the front: X across, Y as the height
+wait 1.5
+axis ISO
+zoom
+
+caption de: Dose und Linie auswählen, dann Bearbeitung, 3D-Gravur (Lollipop) | en: Select the box and the line, then Machining, 3D Engrave (Lollipop)
+menu Edit > Select All
+menu de: Bearbeitung > 3D-Gravur (Lollipop) | en: Machining > 3D Engrave (Lollipop)
+wait 0.5
+caption de: Die Kugel hat 3 mm, die Linie wird von vorn auf die Dose gelegt | en: The ball is 3 mm, the line is laid onto the box from the front
+property ToolDiameter 3
+property ClearancePlane 25
+property Direction Front
+caption de: Graviert wird 0,3 mm tief, senkrecht zur Oberfläche gemessen | en: It engraves 0.3 mm deep, measured square to the surface
+say de: Graviert wird 0,3 Millimeter tief, senkrecht zur Oberfläche gemessen | en: It engraves 0.3 millimeters deep, measured square to the surface
+property EngraveDepth 0.3
+caption de: Ein Hals von 2 mm, 8 mm lang, darüber ein Schaft von 6 mm | en: A neck of 2 mm, 8 mm long, above it a shank of 6 mm
+property NeckDiameter 2
+property NeckLength 8
+property ShankDiameter 6
+
+caption de: Werkzeugwege erzeugen | en: Generate the toolpaths
+button Generate toolpaths (Ctrl+T)
+wait 1.5
+highlight messages
+caption de: BamCam prüft Kugel, Hals und Schaft: unten an der Welle würde der Schaft an die Dose stoßen | en: BamCam checks the ball, the neck and the shank: low on the wave the shank would hit the box
+wait 1
+caption de: Diese Punkte lässt es aus und sagt, wie viele | en: It leaves those points out and says how many
+wait 1
+highlight none
+
+caption de: Mit einem längeren Hals reicht der Schaft über die Dose | en: With a longer neck the shank reaches over the box
+property NeckLength 14
+button Generate toolpaths (Ctrl+T)
+wait 1.5
+caption de: Jetzt folgt die Kugel der ganzen Welle auf der senkrechten Wand | en: Now the ball follows the whole wave on the vertical wall
+wait 1
+axis XZ
+zoom
+wait 1.5
+axis ISO
+zoom
+caption de: Unter kleinen Überhängen fährt das Werkzeug erst seitlich weg, bevor es nach oben geht | en: Under small overhangs the tool first moves away sideways before it goes up
+wait 1.5
+caption de: Mehr Richtungen: von oben, hinten, links und rechts | en: More directions: from above, the back, the left and the right
+wait 1.5

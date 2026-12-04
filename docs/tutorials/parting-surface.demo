@@ -1,0 +1,63 @@
+# BamCam tutorial: a two-part mold for a soft bait whose parting line is not flat – parting line, parting surface and
+# the two mold halves as 3D profiles.
+# Steps: see docs/tutorials/README.md. The drawings are made by BamCam's tests (no third-party content).
+
+title de: Form mit nicht ebener Trennlinie | en: A mold with a parting line that is not flat
+order 12
+size 1280 720
+fps 25
+pace 1.4
+
+open ../../examples_to_test/Mold (video).cb
+axis ISO
+zoom
+caption de: Ein weicher Köder soll in eine zweiteilige Form. Er ist gebogen: seine breiteste Stelle läuft auf und ab | en: A soft bait is to go into a two-part mold. It is bent: its widest outline runs up and down
+wait 0.5
+caption de: Eine ebene Trennung schnitte schräg durch ihn; die Trennlinie muss dem Körper folgen | en: A flat parting would cut across it at a slant; the parting line has to follow the body
+wait 0.5
+
+menu Edit > Select All
+menu de: Bearbeiten > Fläche > Trennlinie | en: Edit > Surface > Parting Line
+caption de: Bearbeiten, Fläche, Trennlinie: wo die Flächen von oben nach unten wechseln, als 3D-Linie | en: Edit, Surface, Parting Line: where the faces turn from looking up to looking down, as a 3D line
+wait 1
+axis XZ
+zoom
+caption de: Von vorn sieht man, wie die Linie dem gebogenen Körper folgt | en: From the front you see the line follow the bent body
+wait 1.5
+axis ISO
+zoom
+
+caption de: Daraus wird die Trennfläche: von der Linie gerade nach außen, auf ihrer Höhe, bis zum Formblock | en: From it comes the parting surface: straight out from the line, at its height, to the mold block
+answer 12
+menu de: Bearbeiten > Fläche > Trennfläche... | en: Edit > Surface > Parting Surface...
+zoom
+wait 1.5
+caption de: Beide Formhälften schließen auf dieser Fläche | en: Both mold halves close on this surface
+wait 1
+
+caption de: Gefräst wird mit zwei 3D-Profilen auf Körper und Trennfläche | en: Two 3D profiles on the body and the parting surface do the machining
+open ../../examples_to_test/Mold machined (video).cb
+axis ISO
+zoom
+caption de: Formhälfte Untere Hälfte: die Unterseite des Köders als Hohlraum, außen herum die Trennfläche | en: Mold Half Lower Half: the underside of the bait as the cavity, the parting surface around it
+tree Lower half
+property MoldHalf Lower
+wait 0.5
+caption de: Obere Hälfte: die Oberseite, umgedreht gefräst wie bei Rückseite | en: Upper Half: the top side, machined turned over as with Back Face
+tree Upper half
+property MoldHalf Upper
+wait 0.5
+
+caption de: Werkzeugwege erzeugen | en: Generate the toolpaths
+button Generate toolpaths (Ctrl+T)
+wait 2
+tree Lower half
+caption de: Die untere Hälfte: der Hohlraum taucht unter die Trennfläche ab | en: The lower half: the cavity dips below the parting surface
+wait 1
+button 3D simulation (Ctrl+Shift+T)
+wait 10
+close
+caption de: Der Formblock mit dem Hohlraum, die Trennfläche läuft mit dem Köder auf und ab | en: The mold block with the cavity; the parting surface rises and falls with the bait
+wait 1.5
+caption de: Die obere Hälfte genauso, umgedreht gespannt: beide Blöcke passen aufeinander | en: The upper half the same way, clamped upside down: both blocks fit together
+wait 1.5
