@@ -325,6 +325,98 @@ public static class SketchEditing
         return made;
     }
 
+    // ================================================================== split and segment
+
+    /// <summary>
+    /// Splits a line, arc or circle at the point of it nearest to <paramref name="at"/> (as Split Entities in
+    /// SolidWorks): a line or arc becomes two, joined there and held in line (Collinear) or on one circle (Concentric,
+    /// Equal); a circle becomes an arc starting and ending there, which further splits divide. Returns the new geometry
+    /// and constraints; empty and the reason when it cannot be split there.
+    /// </summary>
+    public static List<int> Split(Sketch s, int geoId, Point2 at, out string? error)
+    {
+        error = null;
+        var made = new List<int>();
+        if (s.Geo(geoId) is not { Kind: not SketchGeometryKind.Point } g || g.Points.Contains(Sketch.OriginId))
+        {
+            error = T("Split: click a line, arc or circle.");
+            return made;
+        }
+        var t = ParamOf(s, g, at);
+        var end = EndParam(s, g);
+        if (g.Kind == SketchGeometryKind.Line) t = Math.Clamp(t, 0, 1);
+        var p = PointAt(s, g, t);
+        if (g.Kind == SketchGeometryKind.Circle)
+        {
+            // Round from the point back to it.
+            var start = s.AddPoint(p).Id;
+            var stop = s.AddPoint(p).Id;
+            g.Kind = SketchGeometryKind.Arc;
+            g.Points = [g.Points[0], start, stop];
+            made.Add(s.AddConstraint(ConstraintKind.Coincident, [start, stop]).Id);
+            return made;
+        }
+        var tol = 1e-6;
+        var nearEnd = g.Kind == SketchGeometryKind.Line ? t < tol || t > 1 - tol
+            : (t < tol || t > end - tol) && Point2.Distance(s.P(g.Points[1]), s.P(g.Points[2])) > 1e-9;
+        if (nearEnd)
+        {
+            error = T("Split: click between the ends, not on one.");
+            return made;
+        }
+        var ia = g.Kind == SketchGeometryKind.Line ? 0 : 1;
+        var b = g.Points[ia + 1];
+        var bPos = s.P(b);
+        var part = g.Kind == SketchGeometryKind.Line
+            ? s.AddLine(p, bPos, g.Construction)
+            : s.AddArc(s.P(g.Points[0]), p, bPos, g.Construction);
+        made.Add(part.Id);
+        // The far end goes to the new part with what holds it; the old geometry ends at the split.
+        var newEnd = part.Points[ia + 1];
+        foreach (var c in s.Constraints)
+            c.Refs = c.Refs.Select(r => r == b ? newEnd : r).ToArray();
+        if (g.Kind == SketchGeometryKind.Line) DropLength(s, g);
+        s.Point(b)!.Position = p;
+        made.Add(s.AddConstraint(ConstraintKind.Coincident, [b, part.Points[ia]]).Id);
+        if (g.Kind == SketchGeometryKind.Line)
+            made.Add(s.AddConstraint(ConstraintKind.Collinear, [g.Id, part.Id]).Id);
+        else
+        {
+            made.Add(s.AddConstraint(ConstraintKind.Concentric, [g.Id, part.Id]).Id);
+            made.Add(s.AddConstraint(ConstraintKind.Equal, [g.Id, part.Id]).Id);
+        }
+        return made;
+    }
+
+    /// <summary>
+    /// Segment (as in SolidWorks): <paramref name="count"/> − 1 points dividing a line or arc into equal parts, held
+    /// there when it changes (Fraction). Returns the new points and constraints; empty and the reason when it does not fit.
+    /// </summary>
+    public static List<int> Segment(Sketch s, int geoId, int count, out string? error)
+    {
+        error = null;
+        var made = new List<int>();
+        if (s.Geo(geoId) is not { Kind: SketchGeometryKind.Line or SketchGeometryKind.Arc } g)
+        {
+            error = T("Segment: select a line or an arc.");
+            return made;
+        }
+        if (count < 2)
+        {
+            error = T("Segment: the number of parts must be at least 2.");
+            return made;
+        }
+        var end = EndParam(s, g);
+        for (var k = 1; k < count; k++)
+        {
+            var share = (double)k / count;
+            var point = s.AddPointGeometry(PointAt(s, g, share * end));
+            made.Add(point.Id);
+            made.Add(s.AddConstraint(ConstraintKind.Fraction, [point.Points[0], g.Id], [share]).Id);
+        }
+        return made;
+    }
+
     /// <summary>
     /// Where an extend at <paramref name="at"/> goes: the end of the line or arc nearer to it, to the next geometry
     /// beyond it. Null when nothing lies in the way.
@@ -834,6 +926,40 @@ public static class SketchEditing
         Add(ConstraintKind.Tangent, [bottom.Id, arcB.Id], SketchCommands.TangentData(s, bottom.Id, arcB.Id));
         Add(ConstraintKind.Equal, [arcA.Id, arcB.Id]);
         return [top, bottom, arcA, arcB, axis];
+    }
+
+    /// <summary>
+    /// A rectangle through four corners (in order round it): four lines joined at the corners, with horizontal and
+    /// vertical sides when <paramref name="axisAligned"/>, else turned (opposite sides parallel, the first two sides at
+    /// right angles). With <paramref name="centre"/> a construction diagonal and a construction point in its middle
+    /// (the centre of the rectangle). Returns the lines (line i starts at corner i) and the centre point;
+    /// the constraints are added to <paramref name="added"/>.
+    /// </summary>
+    public static (SketchGeometry[] Lines, int? Centre) AddRectangle(Sketch s, IReadOnlyList<Point2> corners, bool axisAligned, bool centre,
+        bool construction, List<int> added)
+    {
+        var lines = Enumerable.Range(0, 4).Select(i => s.AddLine(corners[i], corners[(i + 1) % 4], construction)).ToArray();
+        for (var i = 0; i < 4; i++)
+            added.Add(s.AddConstraint(ConstraintKind.Coincident, [lines[i].Points[1], lines[(i + 1) % 4].Points[0]]).Id);
+        if (axisAligned)
+        {
+            var d = corners[1] - corners[0];
+            var (first, second) = Math.Abs(d.Y) <= Math.Abs(d.X) ? (ConstraintKind.Horizontal, ConstraintKind.Vertical) : (ConstraintKind.Vertical, ConstraintKind.Horizontal);
+            for (var i = 0; i < 4; i++) added.Add(s.AddConstraint(i % 2 == 0 ? first : second, [lines[i].Id]).Id);
+        }
+        else
+        {
+            added.Add(s.AddConstraint(ConstraintKind.Parallel, [lines[0].Id, lines[2].Id]).Id);
+            added.Add(s.AddConstraint(ConstraintKind.Parallel, [lines[1].Id, lines[3].Id]).Id);
+            added.Add(s.AddConstraint(ConstraintKind.Perpendicular, [lines[0].Id, lines[1].Id]).Id);
+        }
+        if (!centre) return (lines, null);
+        var diagonal = s.AddLine(corners[0], corners[2], construction: true);
+        added.Add(s.AddConstraint(ConstraintKind.Coincident, [diagonal.Points[0], lines[0].Points[0]]).Id);
+        added.Add(s.AddConstraint(ConstraintKind.Coincident, [diagonal.Points[1], lines[2].Points[0]]).Id);
+        var middle = s.AddPointGeometry((corners[0] + corners[2]) * 0.5, construction: true);
+        added.Add(s.AddConstraint(ConstraintKind.Midpoint, [middle.Points[0], diagonal.Id]).Id);
+        return (lines, middle.Points[0]);
     }
 
     /// <summary>

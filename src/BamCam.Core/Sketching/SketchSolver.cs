@@ -482,6 +482,23 @@ public static class SketchSolver
                         Eq(Union(c1.Vars, c2.Vars), x => c1.R(x) - c2.R(x));
                     break;
                 }
+                // The radius of a circle (geometry taken over from the drawing): Data [radius].
+                case ConstraintKind.Fix when r.Length == 1 && sketch.Geo(r[0]) is { Kind: SketchGeometryKind.Circle } && Round(r[0]) is { } fixedCircle:
+                {
+                    var radius = D(0, 0);
+                    Eq(fixedCircle.Vars, x => fixedCircle.R(x) - radius);
+                    break;
+                }
+                // Only along a direction (the end of an arc taken over, which its radius already holds on the circle):
+                // Data [x, y, 3, dx, dy].
+                case ConstraintKind.Fix when r.Length == 1 && c.Data.Length >= 5 && c.Data[2] == 3:
+                {
+                    var p = Pt(P(0));
+                    var f = new Point2(D(0, 0), D(1, 0));
+                    var dir = new Point2(D(3, 0), D(4, 0));
+                    Eq(VarsOf(P(0)), x => Point2.Dot(p(x) - f, dir));
+                    break;
+                }
                 case ConstraintKind.Fix when r.Length == 1:
                 {
                     var p = Pt(P(0));
@@ -675,6 +692,46 @@ public static class SketchSolver
                     var sign = D(0);
                     var horizontal = c.Kind == ConstraintKind.HorizontalDistance;
                     Eq(vars, x => sign * (horizontal ? b!(x).X - a(x).X : b!(x).Y - a(x).Y) - value);
+                    break;
+                }
+                case ConstraintKind.Fraction when r.Length == 2:
+                {
+                    var p = Pt(P(0));
+                    var t = D(0, 0);
+                    if (LineOf(r[1]) is { } line)
+                    {
+                        var vars = Union(VarsOf(P(0)), line.Vars);
+                        Eq(vars, x => p(x).X - (line.A(x).X + (line.B(x).X - line.A(x).X) * t));
+                        Eq(vars, x => p(x).Y - (line.A(x).Y + (line.B(x).Y - line.A(x).Y) * t));
+                    }
+                    else if (sketch.Geo(r[1]) is { Kind: SketchGeometryKind.Arc } onArc)
+                    {
+                        var centre = Pt(onArc.Points[0]);
+                        var start = Pt(onArc.Points[1]);
+                        var end = Pt(onArc.Points[2]);
+                        var vars = Union(VarsOf(P(0)), VarsOf(onArc.Points[0], onArc.Points[1], onArc.Points[2]));
+                        Point2 At(double[] x)
+                        {
+                            var cc = centre(x);
+                            var ss = start(x);
+                            var angle = (ss - cc).Angle + t * Sketch.ArcSweep(cc, ss, end(x));
+                            return cc + Point2.FromAngle(angle, Point2.Distance(cc, ss));
+                        }
+                        Eq(vars, x => p(x).X - At(x).X);
+                        Eq(vars, x => p(x).Y - At(x).Y);
+                    }
+                    break;
+                }
+                case ConstraintKind.ArcLength when r.Length == 1 && sketch.Geo(r[0]) is { Kind: SketchGeometryKind.Arc } arc:
+                {
+                    var centre = Pt(arc.Points[0]);
+                    var start = Pt(arc.Points[1]);
+                    var end = Pt(arc.Points[2]);
+                    Eq(VarsOf(arc.Points[0], arc.Points[1], arc.Points[2]), x =>
+                    {
+                        var cc = centre(x);
+                        return Point2.Distance(cc, start(x)) * Sketch.ArcSweep(cc, start(x), end(x)) - value;
+                    });
                     break;
                 }
                 case ConstraintKind.Radius or ConstraintKind.Diameter when r.Length == 1 && Round(r[0]) is { } circle:

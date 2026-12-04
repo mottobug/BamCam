@@ -23,12 +23,15 @@ public sealed partial class SketchTool
     public override void RenderOverlay(DrawingContext dc, ViewTransform view)
     {
         _labels.Clear();
+        DrawPicture(dc);
         var bad = _result.Conflicting.Concat(_result.Redundant).Concat(_result.ExpressionErrors.Keys).ToHashSet();
         var badRefs = _s.Constraints.Where(c => bad.Contains(c.Id)).SelectMany(c => c.Refs).ToHashSet();
+        // What selected constraints and dimensions (e.g. in the list of relations) apply to.
+        var relationRefs = _s.Constraints.Where(c => _selection.Contains(c.Id)).SelectMany(c => c.Refs.Concat(c.Refs.Select(_s.PointOf))).ToHashSet();
 
         Color ColorOf(int id, bool construction, bool determined)
         {
-            if (_selection.Contains(id)) return SelectedColor;
+            if (_selection.Contains(id) || relationRefs.Contains(id)) return SelectedColor;
             if (_hover.Id == id && _drag == DragKind.None) return HoverColor;
             if (badRefs.Contains(id)) return ErrorColor;
             if (construction) return ConstructionColor;
@@ -78,10 +81,13 @@ public sealed partial class SketchTool
         }
         // The old corners of fillets and chamfers (construction points) are held on their lines without a symbol.
         var cornerPoints = _s.Geometry.Where(g => g is { Kind: SketchGeometryKind.Point, Construction: true }).Select(g => g.Points[0]).ToHashSet();
+        var takenOver = _s.Geometry.Where(g => g.Source != null).SelectMany(g => g.Points.Append(g.Id)).ToHashSet();
         // Pattern copies are held without a symbol per point (they would cover the drawing).
-        foreach (var c in _s.Constraints.Where(c => !c.IsDimension && c.Kind is not (ConstraintKind.Coincident or ConstraintKind.LinearCopy or ConstraintKind.CircularCopy)))
+        foreach (var c in _s.Constraints.Where(c => !c.IsDimension && c.Kind is not (ConstraintKind.Coincident or ConstraintKind.LinearCopy or ConstraintKind.CircularCopy or ConstraintKind.Fraction)))
         {
             if (c.Kind == ConstraintKind.PointOnObject && c.Refs.Length > 0 && cornerPoints.Contains(_s.PointOf(c.Refs[0]))) continue;
+            // Geometry taken over from the drawing: one mark for it (below), not a Fix per point.
+            if (c.Kind == ConstraintKind.Fix && c.Refs.Length == 1 && takenOver.Contains(c.Refs[0])) continue;
             var color = bad.Contains(c.Id) ? ErrorColor : _selection.Contains(c.Id) ? SelectedColor : _hover.Id == c.Id ? HoverColor : Color.FromRgb(230, 230, 230);
             var anchors = new List<int> { c.Refs.Length > 0 ? (c.Kind is ConstraintKind.PointOnObject or ConstraintKind.Midpoint ? _s.PointOf(c.Refs[0]) : c.Refs[0]) : 0 };
             // Touching at an end of an arc (a fillet): one symbol at that point.
@@ -101,8 +107,30 @@ public sealed partial class SketchTool
             }
         }
 
+        foreach (var g in _s.Geometry.Where(g => g.Source != null))
+        {
+            var (at, normal) = Anchor(g.Id);
+            placed.Add(Label(dc, "21E9", Free(ToScreen(at) + new Point(normal.X, -normal.Y) * 14), Color.FromRgb(230, 230, 230), small: true));
+        }
+
+        // Geometry taken over from the drawing: an arrow onto it (as On Edge in SolidWorks).
+        foreach (var g in _s.Geometry.Where(g => g.Source != null))
+        {
+            var (at, normal) = Anchor(g.Id);
+            placed.Add(Label(dc, "⇩", Free(ToScreen(at) + new Point(normal.X, -normal.Y) * 14), Color.FromRgb(230, 230, 230), small: true));
+        }
+
         // Dimensions.
         foreach (var c in _s.Constraints.Where(c => c.IsDimension)) DrawDimension(dc, c, bad.Contains(c.Id));
+
+        // What Check Sketch found: red rings.
+        var issuePen = new Pen(new SolidColorBrush(ErrorColor), 2.5);
+        foreach (var issue in _issues)
+        {
+            var at = ToScreen(issue.At);
+            dc.DrawEllipse(null, issuePen, at, 10, 10);
+            Label(dc, "!", at + new Point(14, -14), ErrorColor, small: true);
+        }
 
         // Selection box and the preview of what is being drawn.
         if (_drag == DragKind.Box && _moved)
@@ -149,8 +177,12 @@ public sealed partial class SketchTool
     /// </summary>
     private void DrawSnapMarker(DrawingContext dc)
     {
-        if (Mode is SketchMode.Select or SketchMode.Trim or SketchMode.Extend && _circular == null) return;
+        if (Mode is SketchMode.Select or SketchMode.Trim or SketchMode.Extend or SketchMode.Convert or SketchMode.Split && _circular == null && _transform == null) return;
         var snap = _cursorSnap;
+        // Lined up with points of the sketch: dotted lines from them (inference lines).
+        var guide = new Pen(new SolidColorBrush(Color.FromArgb(200, 255, 255, 0)), 1, DashStyle.Dot);
+        if (snap.AlignV is { } v) dc.DrawLine(guide, ToScreen(_s.P(v)), ToScreen(snap.Pos));
+        if (snap.AlignH is { } h) dc.DrawLine(guide, ToScreen(_s.P(h)), ToScreen(snap.Pos));
         if (snap.Point == null && snap.Geo == null) return;
         var s = ToScreen(snap.Pos);
         var pen = new Pen(Brushes.Yellow, 1.5);
@@ -252,10 +284,11 @@ public sealed partial class SketchTool
         var expr = c.Expression?.Trim() ?? "";
         var plainNumber = double.TryParse(expr, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
         // Along X or Y, as opposed to the direct distance (which has no mark).
-        var prefix = c.Kind switch
+        var prefix = c.Ordinate ? "" : c.Kind switch
         {
             ConstraintKind.Radius => "R",
             ConstraintKind.Diameter => "Ø",
+            ConstraintKind.ArcLength => "⌒ ",
             ConstraintKind.HorizontalDistance => "X ",
             ConstraintKind.VerticalDistance => "Y ",
             _ => "",
@@ -269,6 +302,20 @@ public sealed partial class SketchTool
         Point2 labelAt;
         switch (c.Kind)
         {
+            case ConstraintKind.HorizontalDistance or ConstraintKind.VerticalDistance when c.Ordinate && c.Refs.Length == 2:
+            {
+                // Ordinate: a leader from the point across to the row of values, the zero point marked 0 in the row.
+                var (zero, p) = _s.Ends(c.Refs);
+                labelAt = p + new Point2(c.LabelX, c.LabelY);
+                var horizontal = c.Kind == ConstraintKind.HorizontalDistance;
+                var bend = horizontal ? new Point2(p.X, labelAt.Y) : new Point2(labelAt.X, p.Y);
+                dc.DrawLine(pen, ToScreen(p), ToScreen(bend));
+                dc.DrawLine(pen, ToScreen(bend), ToScreen(labelAt));
+                var zeroAt = horizontal ? new Point2(zero.X, labelAt.Y) : new Point2(labelAt.X, zero.Y);
+                dc.DrawLine(pen, ToScreen(zero), ToScreen(zeroAt));
+                Label(dc, "0", ToScreen(zeroAt), color);
+                break;
+            }
             case ConstraintKind.Radius or ConstraintKind.Diameter when _s.Geo(c.Refs[0]) is { } g:
             {
                 var (center, r) = _s.CircleOf(g);
@@ -278,6 +325,20 @@ public sealed partial class SketchTool
                 var to = center + dir * r;
                 dc.DrawLine(pen, ToScreen(from), ToScreen(to));
                 dc.DrawLine(pen, ToScreen(to), ToScreen(labelAt));
+                break;
+            }
+            case ConstraintKind.ArcLength when _s.Geo(c.Refs[0]) is { Kind: SketchGeometryKind.Arc } arc:
+            {
+                // A dimension arc round the same centre through the label, with lines out to it from the ends.
+                var centre = _s.P(arc.Points[0]);
+                labelAt = ArcMiddle(_s, arc).At + new Point2(c.LabelX, c.LabelY);
+                var r = Math.Max(Point2.Distance(centre, labelAt), 1e-9);
+                Point2 Out(int k) => centre + (_s.P(arc.Points[k]) - centre).Normalized() * r;
+                var preview = new Sketch();
+                var dimensionArc = preview.AddArc(centre, Out(1), Out(2));
+                DrawPath(dc, Host.View, preview.PathOf(dimensionArc).Transformed(_m), pen);
+                dc.DrawLine(pen, ToScreen(_s.P(arc.Points[1])), ToScreen(Out(1)));
+                dc.DrawLine(pen, ToScreen(_s.P(arc.Points[2])), ToScreen(Out(2)));
                 break;
             }
             case ConstraintKind.Angle when _s.Geo(c.Refs[0]) is { } l1 && _s.Geo(c.Refs[1]) is { } l2:
@@ -341,8 +402,23 @@ public sealed partial class SketchTool
         var pen = PreviewPen;
         if (OffsetPreview() is { } offset)
             foreach (var path in offset) DrawPath(dc, view, _m.IsIdentity ? path : path.Transformed(_m), pen);
+        if (TransformPreview() is { } moved)
+            foreach (var path in moved) DrawPath(dc, view, _m.IsIdentity ? path : path.Transformed(_m), pen);
         switch (Mode)
         {
+            case SketchMode.Split when GeoAt(_cursorScreen) is { } id && _s.Geo(id) is { } g:
+            {
+                // Where a click splits: a short mark across the geometry.
+                var at = ToScreen(Project(g, _cursor));
+                var mark = new Pen(new SolidColorBrush(ErrorColor), 2.5);
+                dc.DrawLine(mark, at + new Point(-6, -6), at + new Point(6, 6));
+                dc.DrawLine(mark, at + new Point(-6, 6), at + new Point(6, -6));
+                break;
+            }
+            case SketchMode.Convert when DrawingObjectAt(_cursorScreen) is { } entity:
+                // The object a click takes over.
+                foreach (var path in entity.ToPaths()) DrawPath(dc, view, path, new Pen(new SolidColorBrush(SelectedColor), 2.5));
+                break;
             case SketchMode.Trim when GeoAt(_cursorScreen) is { } id && SketchEditing.PieceAt(_s, id, _cursor) is { } piece:
             {
                 // The piece that a click removes, in red.
@@ -396,8 +472,12 @@ public sealed partial class SketchTool
             case SketchMode.Line when _lineStart is { } start:
             {
                 var end = Straighten(start.Pos, _cursor, out var hv);
+                (ConstraintKind Kind, SketchGeometry Other)? inferred = null;
+                if (hv == null && _cursorSnap.Point == null && !_cursorSnap.Mid) end = Infer(start, end, out inferred);
                 dc.DrawLine(pen, ToScreen(start.Pos), ToScreen(end));
-                if (hv != null) Label(dc, hv == ConstraintKind.Horizontal ? "H" : "V", ToScreen((start.Pos + end) * 0.5) + new Point(0, -14), HoverColor, small: true);
+                var mark = hv == ConstraintKind.Horizontal ? "H" : hv == ConstraintKind.Vertical ? "V"
+                    : inferred?.Kind == ConstraintKind.Perpendicular ? "⊥" : inferred?.Kind == ConstraintKind.Tangent ? "T" : null;
+                if (mark != null) Label(dc, mark, ToScreen((start.Pos + end) * 0.5) + new Point(0, -14), HoverColor, small: true);
                 Label(dc, SketchCommands.Format(Point2.Distance(start.Pos, end)), _cursorScreen + new Point(30, 18), HoverColor, small: true);
                 break;
             }
@@ -407,6 +487,37 @@ public sealed partial class SketchTool
                 var p = Path2.FromPoints([a.Pos, new(c.X, a.Pos.Y), c, new(a.Pos.X, c.Y)], true);
                 DrawPath(dc, view, p.Transformed(_m), pen);
                 Label(dc, $"{SketchCommands.Format(Math.Abs(c.X - a.Pos.X))} x {SketchCommands.Format(Math.Abs(c.Y - a.Pos.Y))}", _cursorScreen + new Point(40, 18), HoverColor, small: true);
+                break;
+            }
+            case SketchMode.CenterRectangle or SketchMode.Rectangle3 or SketchMode.CenterRectangle3 when _first is { } a:
+            {
+                if (Mode != SketchMode.CenterRectangle && _second == null)
+                {
+                    dc.DrawLine(pen, ToScreen(a.Pos), ToScreen(_cursor));
+                    break;
+                }
+                if (RectangleCorners(Mode, a, _second, _cursor) is not var (corners, _)) break;
+                DrawPath(dc, view, Path2.FromPoints(corners, true).Transformed(_m), pen);
+                if (Mode != SketchMode.Rectangle3) dc.DrawLine(pen, ToScreen(corners[0]), ToScreen(corners[2]));
+                Label(dc, $"{SketchCommands.Format(Point2.Distance(corners[0], corners[1]))} x {SketchCommands.Format(Point2.Distance(corners[1], corners[2]))}",
+                    _cursorScreen + new Point(40, 18), HoverColor, small: true);
+                break;
+            }
+            case SketchMode.Circle3 when _first is { } p1:
+            {
+                if (_second is not { } p2)
+                {
+                    dc.DrawLine(pen, ToScreen(p1.Pos), ToScreen(_cursor));
+                    break;
+                }
+                if (Arc2.FromThreePoints(p1.Pos, p2.Pos, _cursor) is { } through)
+                {
+                    var preview = new Sketch();
+                    var g = preview.AddCircle(through.Center, through.Radius);
+                    DrawPath(dc, view, preview.PathOf(g).Transformed(_m), pen);
+                    Label(dc, "Ø" + SketchCommands.Format(2 * through.Radius), _cursorScreen + new Point(30, 18), HoverColor, small: true);
+                }
+                else dc.DrawLine(pen, ToScreen(p1.Pos), ToScreen(p2.Pos));
                 break;
             }
             case SketchMode.Circle when _first is { } center:

@@ -16,9 +16,11 @@ public sealed partial class SketchTool
 
     /// <summary>
     /// Where a click lands while drawing: the position and the sketch point or geometry it snapped to; with
-    /// <paramref name="Mid"/> the middle of the line <paramref name="Geo"/>.
+    /// <paramref name="Mid"/> the middle of the line <paramref name="Geo"/>; <paramref name="AlignV"/> and
+    /// <paramref name="AlignH"/>: lined up with that point of the sketch, straight above or below it (same X) or beside it
+    /// (same Y), as the inference lines of SolidWorks show.
     /// </summary>
-    private readonly record struct Snapped(Point2 Pos, int? Point, int? Geo, bool Mid = false);
+    private readonly record struct Snapped(Point2 Pos, int? Point, int? Geo, bool Mid = false, int? AlignV = null, int? AlignH = null);
 
     /// <summary>What the cursor snaps to while drawing (shown with a marker).</summary>
     private Snapped _cursorSnap;
@@ -101,7 +103,31 @@ public sealed partial class SketchTool
             var local = ToLocal(Host.View.ToWorld(screen));
             return new Snapped(Project(geo, local), null, g);
         }
-        return new Snapped(ToLocal(world), null, null);
+        return Align(new Snapped(ToLocal(world), null, null));
+    }
+
+    /// <summary>
+    /// A free point while drawing, lined up with a point of the sketch when it is within 6 pixels of its X or Y (the
+    /// points being drawn from do not count: lines straighten themselves).
+    /// </summary>
+    private Snapped Align(Snapped at)
+    {
+        if (Mode is SketchMode.Select or SketchMode.Trim or SketchMode.Extend or SketchMode.Convert or SketchMode.Split) return at;
+        var own = new[] { _first, _second, _lineStart }.Where(x => x != null).Select(x => x!.Value.Pos).ToList();
+        var limit = Pixels(6);
+        int? alignV = null, alignH = null;
+        double bestX = limit, bestY = limit;
+        foreach (var p in _s.Points)
+        {
+            if (own.Any(o => Point2.Distance(o, p.Position) < 1e-9)) continue;
+            var dx = Math.Abs(p.X - at.Pos.X);
+            var dy = Math.Abs(p.Y - at.Pos.Y);
+            if (dx < bestX) { bestX = dx; alignV = p.Id; }
+            if (dy < bestY) { bestY = dy; alignH = p.Id; }
+        }
+        if (alignV == null && alignH == null) return at;
+        var pos = new Point2(alignV is { } v ? _s.P(v).X : at.Pos.X, alignH is { } h ? _s.P(h).Y : at.Pos.Y);
+        return at with { Pos = pos, AlignV = alignV, AlignH = alignH };
     }
 
     /// <summary>The middle of the sketch line nearest to the cursor, within 7 pixels.</summary>
@@ -149,6 +175,12 @@ public sealed partial class SketchTool
         if (at.Point is { } p) added.Add(_s.AddConstraint(ConstraintKind.Coincident, [newPoint, p]).Id);
         else if (at.Geo is { } line && at.Mid) added.Add(_s.AddConstraint(ConstraintKind.Midpoint, [newPoint, line]).Id);
         else if (at.Geo is { } g) added.Add(_s.AddConstraint(ConstraintKind.PointOnObject, [newPoint, g]).Id);
+        // Lined up with another point: kept so (vertical or horizontal between the two points).
+        if (at.Point == null && at.Geo == null)
+        {
+            if (at.AlignV is { } v && Math.Abs(_s.P(v).X - _s.P(newPoint).X) < 1e-9) added.Add(_s.AddConstraint(ConstraintKind.Vertical, [v, newPoint]).Id);
+            if (at.AlignH is { } h && Math.Abs(_s.P(h).Y - _s.P(newPoint).Y) < 1e-9) added.Add(_s.AddConstraint(ConstraintKind.Horizontal, [h, newPoint]).Id);
+        }
     }
 
     /// <summary>Settles the automatic constraints quietly (those that repeat others are dropped) and shows the result.</summary>
@@ -182,13 +214,52 @@ public sealed partial class SketchTool
     {
         ConstraintKind? hv = null;
         var end = straighten ? Straighten(a.Pos, b.Pos, out hv) : b.Pos;
+        (ConstraintKind Kind, SketchGeometry Other)? inferred = null;
+        if (hv == null && straighten && b.Point == null && !b.Mid) end = Infer(a, end, out inferred);
         // On an existing point or the middle of a line the end stays there; the solver makes it exact.
         if (b.Point != null || b.Mid) end = b.Pos;
         var line = _s.AddLine(a.Pos, end, ConstructionMode);
         Attach(added, line.Points[0], a);
-        Attach(added, line.Points[1], b with { Pos = end });
+        // Lined up along the direction the line was straightened or turned in: that no longer holds.
+        Attach(added, line.Points[1], b with
+        {
+            Pos = end,
+            AlignH = hv == ConstraintKind.Horizontal || inferred != null ? null : b.AlignH,
+            AlignV = hv == ConstraintKind.Vertical || inferred != null ? null : b.AlignV,
+        });
         if (hv is { } k) added.Add(_s.AddConstraint(k, [line.Id]).Id);
+        if (inferred is var (kind, other))
+            added.Add(kind == ConstraintKind.Tangent
+                ? _s.AddConstraint(ConstraintKind.Tangent, [line.Id, other.Id], SketchCommands.TangentData(_s, line.Id, other.Id)).Id
+                : _s.AddConstraint(ConstraintKind.Perpendicular, [other.Id, line.Id]).Id);
         return line;
+    }
+
+    /// <summary>
+    /// A line going on from the end of a line or arc: within 2° of a right angle to the line, or of the direction of the
+    /// arc there, it is made so (perpendicular, tangent).
+    /// </summary>
+    private Point2 Infer(Snapped a, Point2 end, out (ConstraintKind Kind, SketchGeometry Other)? inferred)
+    {
+        inferred = null;
+        if (a.Point is not { } p || SketchEditing.TangentAt(_s, p) is not var (dir, from)) return end;
+        var d = end - a.Pos;
+        var length = d.Length;
+        if (length < 1e-9) return end;
+        var u = d / length;
+        if (from.Kind == SketchGeometryKind.Line && Math.Abs(Point2.Dot(u, dir)) < Math.Sin(2 * Math.PI / 180))
+        {
+            var n = new Point2(-dir.Y, dir.X);
+            if (Point2.Dot(n, u) < 0) n = -n;
+            inferred = (ConstraintKind.Perpendicular, from);
+            return a.Pos + n * length;
+        }
+        if (from.Kind == SketchGeometryKind.Arc && Point2.Dot(u, dir) > Math.Cos(2 * Math.PI / 180))
+        {
+            inferred = (ConstraintKind.Tangent, from);
+            return a.Pos + dir * length;
+        }
+        return end;
     }
 
     private void Click(Snapped at)
@@ -245,6 +316,53 @@ public sealed partial class SketchTool
                     Attach(added, lines[1].Points[1], at);
                     Built(added);
                     _first = null;
+                }
+                break;
+            case SketchMode.CenterRectangle:
+                if (_first is not { } rectCentre)
+                {
+                    _first = at;
+                    break;
+                }
+                AddRectangle(Mode, rectCentre, null, at);
+                break;
+            case SketchMode.Rectangle3 or SketchMode.CenterRectangle3:
+                if (_first is not { } rectA)
+                {
+                    _first = at;
+                    break;
+                }
+                if (_second is not { } rectB)
+                {
+                    if (Point2.Distance(rectA.Pos, at.Pos) < Pixels(2)) break;
+                    _second = at;
+                    break;
+                }
+                AddRectangle(Mode, rectA, rectB, at);
+                break;
+            case SketchMode.Circle3:
+                if (_first is not { } c1)
+                {
+                    _first = at;
+                    break;
+                }
+                if (_second is not { } c2)
+                {
+                    if (Point2.Distance(c1.Pos, at.Pos) < Pixels(2)) break;
+                    _second = at;
+                    break;
+                }
+                {
+                    if (Arc2.FromThreePoints(c1.Pos, c2.Pos, at.Pos) is not { } through) break;
+                    Remember();
+                    var added = new List<int>();
+                    var circle = _s.AddCircle(through.Center, through.Radius, ConstructionMode);
+                    // Clicked on points of the sketch: they stay on the circle.
+                    foreach (var p in new[] { c1, c2, at }.Where(p => p.Point != null).Select(p => p.Point!.Value).Distinct())
+                        added.Add(_s.AddConstraint(ConstraintKind.PointOnObject, [p, circle.Id]).Id);
+                    Built(added);
+                    _first = null;
+                    _second = null;
                 }
                 break;
             case SketchMode.Circle:
@@ -392,6 +510,58 @@ public sealed partial class SketchTool
         Host.Invalidate();
     }
 
+    /// <summary>
+    /// The corners (in order round it) of a rectangle drawn in <paramref name="mode"/> from the first clicks and
+    /// <paramref name="last"/> (the third click or the cursor), and whether its sides are horizontal and vertical:
+    /// centre rectangle (centre, corner), 3-point rectangle (corner, next corner, width), 3-point centre rectangle
+    /// (centre, middle of a side, width). A first side within 2° of horizontal or vertical is made so. Null while too small.
+    /// </summary>
+    private (Point2[] Corners, bool AxisAligned)? RectangleCorners(SketchMode mode, Snapped a, Snapped? b, Point2 last)
+    {
+        var c = a.Pos;
+        if (mode == SketchMode.CenterRectangle)
+        {
+            var (dx, dy) = (Math.Abs(last.X - c.X), Math.Abs(last.Y - c.Y));
+            if (dx < Pixels(2) || dy < Pixels(2)) return null;
+            return ([new(c.X - dx, c.Y - dy), new(c.X + dx, c.Y - dy), new(c.X + dx, c.Y + dy), new(c.X - dx, c.Y + dy)], true);
+        }
+        if (b is not { } second) return null;
+        var end = SlotEnd(a, second, out var hv);
+        var d = end - c;
+        if (d.Length < Pixels(2)) return null;
+        var n = new Point2(-d.Y, d.X).Normalized();
+        var w = Point2.Dot(last - c, n);
+        if (Math.Abs(w) < Pixels(2)) return null;
+        if (mode == SketchMode.Rectangle3) return ([c, end, end + n * w, c + n * w], hv != null);
+        // 3-point centre rectangle: the middle of a side, then half the other side.
+        return ([c + d - n * w, c + d + n * w, c - d + n * w, c - d - n * w], hv != null);
+    }
+
+    /// <summary>A rectangle of the drawing modes other than corner to corner, from its clicks.</summary>
+    private void AddRectangle(SketchMode mode, Snapped a, Snapped? b, Snapped last)
+    {
+        if (RectangleCorners(mode, a, b, last.Pos) is not var (corners, axisAligned)) return;
+        Remember();
+        var added = new List<int>();
+        var centre = mode != SketchMode.Rectangle3;
+        var (lines, middle) = SketchEditing.AddRectangle(_s, corners, axisAligned, centre, ConstructionMode, added);
+        if (centre && middle is { } m) Attach(added, m, a);
+        if (mode == SketchMode.CenterRectangle)
+        {
+            // The corner clicked: the one on its side of the centre.
+            var k = last.Pos.X >= a.Pos.X ? last.Pos.Y >= a.Pos.Y ? 2 : 1 : last.Pos.Y >= a.Pos.Y ? 3 : 0;
+            Attach(added, lines[k].Points[0], last with { Pos = corners[k] });
+        }
+        else if (mode == SketchMode.Rectangle3)
+        {
+            Attach(added, lines[0].Points[0], a);
+            if (b is { } second) Attach(added, lines[1].Points[0], second with { Pos = corners[1] });
+        }
+        Built(added);
+        _first = null;
+        _second = null;
+    }
+
     /// <summary>The second centre of a slot: on an existing point as it is, else straightened (horizontal / vertical).</summary>
     private Point2 SlotEnd(Snapped a, Snapped b, out ConstraintKind? hv)
     {
@@ -417,6 +587,16 @@ public sealed partial class SketchTool
             ExtendAt(screen);
             return;
         }
+        if (Mode == SketchMode.Convert)
+        {
+            ConvertAt(screen);
+            return;
+        }
+        if (Mode == SketchMode.Split)
+        {
+            SplitAt(screen);
+            return;
+        }
         if (_offset != null)
         {
             _drag = DragKind.None;
@@ -427,6 +607,18 @@ public sealed partial class SketchTool
         {
             _drag = DragKind.None;
             CircularAt(SnapAt(screen, world));
+            return;
+        }
+        if (_transform != null)
+        {
+            _drag = DragKind.None;
+            TransformAt(SnapAt(screen, world));
+            return;
+        }
+        if (_ordinate != null)
+        {
+            _drag = DragKind.None;
+            OrdinateAt(screen);
             return;
         }
         if (Mode != SketchMode.Select)
@@ -489,7 +681,7 @@ public sealed partial class SketchTool
         _cursorScreen = screen;
         // Drawing (and the centre of a circular pattern) snaps; selecting, trimming, extending and the side of an
         // offset take the cursor as it is.
-        var snaps = Mode is not (SketchMode.Select or SketchMode.Trim or SketchMode.Extend) || _circular != null;
+        var snaps = Mode is not (SketchMode.Select or SketchMode.Trim or SketchMode.Extend or SketchMode.Convert or SketchMode.Split) || _circular != null || _transform != null;
         _cursorSnap = snaps ? SnapAt(screen, world) : default;
         _cursor = snaps ? _cursorSnap.Pos : ToLocal(Host.View.ToWorld(screen));
         if (Mode == SketchMode.Select && _drag == DragKind.None) _hover = HitAt(screen);
@@ -619,6 +811,8 @@ public sealed partial class SketchTool
     /// <summary>The point a dimension's label is placed relative to (as the drawing of the dimension uses it).</summary>
     private Point2 LabelAnchor(Sketch s, SketchConstraint c)
     {
+        // An ordinate dimension: its label is placed from the point it dimensions.
+        if (c.Ordinate && c.Refs.Length == 2) return s.Ends(c.Refs).B;
         switch (c.Kind)
         {
             case ConstraintKind.Offset:
@@ -626,6 +820,8 @@ public sealed partial class SketchTool
                 var (from, to) = s.OffsetEnds(c);
                 return (from + to) * 0.5;
             }
+            case ConstraintKind.ArcLength when s.Geo(c.Refs[0]) is { Kind: SketchGeometryKind.Arc } arc:
+                return ArcMiddle(s, arc).At;
             case ConstraintKind.Radius or ConstraintKind.Diameter when s.Geo(c.Refs[0]) is { } g:
                 return s.CircleOf(g).Center;
             case ConstraintKind.Angle when s.Geo(c.Refs[0]) is { } l1 && s.Geo(c.Refs[1]) is { } l2:
@@ -680,6 +876,14 @@ public sealed partial class SketchTool
                 c.LabelY = d.Y * offset;
                 break;
             }
+            case ConstraintKind.ArcLength when s.Geo(c.Refs[0]) is { Kind: SketchGeometryKind.Arc } arc:
+            {
+                // Outside the arc, beside its middle.
+                var dir = ArcMiddle(s, arc).Direction;
+                c.LabelX = dir.X * offset;
+                c.LabelY = dir.Y * offset;
+                break;
+            }
             case ConstraintKind.Radius or ConstraintKind.Diameter when s.Geo(c.Refs[0]) is { } g:
             {
                 // Beyond the rim, at 45°.
@@ -694,6 +898,15 @@ public sealed partial class SketchTool
                 c.LabelY = offset;
                 break;
         }
+    }
+
+    /// <summary>The middle of an arc and the direction from its centre to there.</summary>
+    private static (Point2 At, Point2 Direction) ArcMiddle(Sketch s, SketchGeometry arc)
+    {
+        var c = s.P(arc.Points[0]);
+        var start = s.P(arc.Points[1]);
+        var dir = Point2.FromAngle((start - c).Angle + Sketch.ArcSweep(c, start, s.P(arc.Points[2])) / 2, 1);
+        return (c + dir * Point2.Distance(c, start), dir);
     }
 
     private static Point2 Project(Sketch s, SketchGeometry line, Point2 p)

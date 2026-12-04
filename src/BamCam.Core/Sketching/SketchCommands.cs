@@ -40,7 +40,7 @@ public static class SketchCommands
                     F(p == 2 && g == 0 || l == 1 && p == 0 && r == 0, p == 1 && g == 0),
                 ConstraintKind.Radius or ConstraintKind.Diameter => F(r == 1 && p == 0 && l == 0, false),
                 _ => F(r == 1 && p == 0 && l == 0 || l == 1 && p == 0 && r == 0 || p == 2 && g == 0 || p == 1 && l == 1 && r == 0
-                       || l == 2 && p == 0 && r == 0, p == 1 && g == 0),
+                       || l == 2 && p == 0 && r == 0 || ArcWithEnds(s, selection) != null, p == 1 && g == 0 || r == 1 && p == 1 && l == 0),
             };
         return kind switch
         {
@@ -57,6 +57,15 @@ public static class SketchCommands
             ConstraintKind.Collinear => F(l >= 2 && r == 0 && p == 0, l == 1 && r == 0 && p == 0),
             _ => Fit.No,
         };
+    }
+
+    /// <summary>An arc selected with its two end points (for its arc length), else null.</summary>
+    public static SketchGeometry? ArcWithEnds(Sketch s, IReadOnlyList<int> selection)
+    {
+        var points = selection.Where(id => IsPointLike(s, id)).Select(s.PointOf).Distinct().ToList();
+        var geometry = selection.Select(s.Geo).Where(g => g is { Kind: not SketchGeometryKind.Point }).ToList();
+        return geometry is [{ Kind: SketchGeometryKind.Arc } arc] && points.Count == 2 && points.Contains(arc.Points[1]) && points.Contains(arc.Points[2])
+            ? arc : null;
     }
 
     /// <summary>What to pick for a constraint or dimension, as the message shown when the selection does not fit.</summary>
@@ -229,6 +238,16 @@ public static class SketchCommands
             var d = kind == ConstraintKind.HorizontalDistance ? b.X - a.X : b.Y - a.Y;
             c = s.AddConstraint(kind.Value, refs, [d < 0 ? -1 : 1]);
         }
+        else if (kind == ConstraintKind.ArcLength || ArcWithEnds(s, selection) != null)
+        {
+            var arc = ArcWithEnds(s, selection) ?? (rounds.Count == 1 && points.Count == 0 && lines.Count == 0 && s.Geo(rounds[0]) is { Kind: SketchGeometryKind.Arc } only ? only : null);
+            if (arc == null)
+            {
+                error = T("Arc length: select an arc, or an arc and its two end points.");
+                return null;
+            }
+            c = s.AddConstraint(ConstraintKind.ArcLength, [arc.Id]);
+        }
         else if (rounds.Count == 1 && points.Count == 0 && lines.Count == 0)
         {
             var g = s.Geo(rounds[0])!;
@@ -264,7 +283,7 @@ public static class SketchCommands
         }
         if (c == null)
         {
-            error = T("Dimension: select a line, two points, a point and a line, a circle or arc, or two lines.");
+            error = T("Dimension: select a line, two points, a point and a line, a circle or arc, an arc and its two ends, or two lines.");
             return null;
         }
         c.Expression = Format(s.Measure(c));

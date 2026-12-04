@@ -307,6 +307,37 @@ operations machine, and drawings also store them as plain polylines, so CamBam s
   Every dimension has a **name** shown in front of its label (`d1`, `d2`, ...): a formula can use it: `d1` alone takes its value (as `=` in SolidWorks), `d1 / 3`
   keeps one line a third of the length of the line dimensioned `d1`, also when `d1` changes (a reference dimension
   gives its measured value). Variables can use dimension names too.
+- **More shapes** (the arrows beside *Rectangle* and *Circle*): *Centre Rectangle* (centre, then a corner), *3-Point
+  Rectangle* (two corners give the first side, a third click the width; a turned rectangle keeps its right angles),
+  *3-Point Centre Rectangle* (centre, the middle of a side, the width) and *Circle (3 Points)* (points of the sketch
+  clicked stay on it). Centre rectangles get a construction diagonal with the centre point in its middle.
+- **Move, Copy, Rotate** (the arrow beside *Mirror*): select geometry, then click a base point and where it goes, or
+  for *Rotate* the centre and the angle. The constraints and dimensions among the geometry go with it (copied with new
+  names); those to the rest of the sketch are removed when it moves. A turn by 90° swaps horizontal and vertical, another
+  angle drops them.
+- **Scale** (also beside *Mirror*): select geometry, click the centre and give the factor; its dimensions are scaled
+  with it (a number times the factor, a formula `(W) * 2`).
+- **Inference lines while drawing:** a point lined up within 6 pixels with another point of the sketch (straight above,
+  below or beside it) snaps to it, shown by a dotted line, and stays lined up (vertical or horizontal between the two
+  points). A line going on from the end of a line within 2° of a right angle becomes perpendicular to it, from the end
+  of an arc within 2° of its direction tangent to it (⊥ and T beside the line).
+- **Split** and **Segment** (beside *Trim*): *Split* divides the clicked line, arc or circle there (the parts stay
+  joined and in line); *Segment* puts points dividing the selected line or arc into equal parts, which stay so when it
+  changes.
+- **Check Sketch** (beside *Variables*): looks for open ends, more than two lines meeting at a point, crossings,
+  duplicates, overlaps and pieces without length, which spoil pockets and profiles; they are listed in the messages
+  and marked in red until the sketch changes.
+- **Sketch Picture** (beside *Variables*): an image (PNG, JPG, BMP, GIF; large ones are scaled down to 2000 pixels)
+  in the background of the sketch to draw over, with its place, width (the height follows), angle and opacity; again to
+  change or remove it. It is saved in the sketch and shown while the sketch is edited.
+- **Convert Entities:** click objects of the drawing to take their lines, arcs and circles into the sketch. They are
+  fixed where the objects are (marked ⇩), so the sketch can be dimensioned to them, and when the sketch is opened again
+  they follow the objects if these were moved or changed.
+- **Arc length:** with *Dimension* click an arc and its two ends. **Ordinate dimensions** (*Horizontal / Vertical
+  Ordinate*): click the zero point, then the points; each gets its distance along X or Y from it, the values in a row.
+- **Relations...** lists the constraints and dimensions: what they apply to and whether they contradict or repeat
+  others (all, those of the selected elements, or only those with problems). Rows chosen are selected in the sketch
+  together with what they apply to; *Delete* removes them.
 - **Colours:** green = fully determined, blue = can still move, red = constraints that contradict or repeat each other;
   the bar and the property *Constraint Status* say how many degrees of freedom are left.
 - **Finish** (Enter, or Esc with nothing selected) keeps the sketch as one undo step; **Cancel** drops the changes of this

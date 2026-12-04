@@ -45,6 +45,10 @@ public enum ConstraintKind
     Angle,
     /// <summary>An offset contour: one distance for pairs [copy, original, copy, original, ...].</summary>
     Offset,
+    /// <summary>The length of an arc along it (Refs [arc]).</summary>
+    ArcLength,
+    /// <summary>A point at a share of a line or arc (Refs [point, line or arc], Data [t], 0 the start, 1 the end): Segment.</summary>
+    Fraction,
 }
 
 /// <summary>A point of a sketch; lines, arcs and circles refer to their points by id.</summary>
@@ -78,6 +82,12 @@ public sealed class SketchGeometry
 
     /// <summary>Construction geometry helps with constraints but is not part of the outlines.</summary>
     public bool Construction { get; set; }
+
+    /// <summary>
+    /// Taken over from an object of the drawing (Convert Entities): "entity id:path:segment", or "entity id:path:circle"
+    /// for a whole circle. Its points are fixed where the object is and follow it when the sketch is opened.
+    /// </summary>
+    public string? Source { get; set; }
 }
 
 /// <summary>
@@ -118,6 +128,12 @@ public sealed class SketchConstraint
     public bool Reference { get; set; }
 
     /// <summary>
+    /// Drawn as an ordinate dimension: a distance along X or Y [zero point, point] shown as a value at the end of a
+    /// leader from the point, the zero point marked 0 (several share one zero point).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Ordinate { get; set; }
+
+    /// <summary>
     /// Name of a dimension (d1, d2, ...), by which the formulas of other dimensions and the variables refer to its
     /// value (a reference dimension: the measured value).
     /// </summary>
@@ -128,7 +144,35 @@ public sealed class SketchConstraint
     public double LabelY { get; set; }
 
     [JsonIgnore] public bool IsDimension => Kind is ConstraintKind.Distance or ConstraintKind.HorizontalDistance or ConstraintKind.VerticalDistance
-        or ConstraintKind.Radius or ConstraintKind.Diameter or ConstraintKind.Angle or ConstraintKind.Offset;
+        or ConstraintKind.Radius or ConstraintKind.Diameter or ConstraintKind.Angle or ConstraintKind.Offset or ConstraintKind.ArcLength;
+}
+
+/// <summary>
+/// A picture in the background of a sketch to draw over (Sketch Picture in SolidWorks): the image as PNG and where it
+/// lies, in the sketch's coordinates.
+/// </summary>
+public sealed class SketchPicture
+{
+    /// <summary>The image, PNG in Base64.</summary>
+    public string Data { get; set; } = "";
+    /// <summary>The lower left corner.</summary>
+    public double X { get; set; }
+    public double Y { get; set; }
+    public double Width { get; set; } = 100;
+    public double Height { get; set; } = 100;
+    /// <summary>Turned counter-clockwise about the lower left corner, in degrees.</summary>
+    public double Angle { get; set; }
+    /// <summary>0 (invisible) to 1.</summary>
+    public double Opacity { get; set; } = 0.5;
+
+    /// <summary>The corners: lower left, lower right, upper right, upper left.</summary>
+    public Point2[] Corners()
+    {
+        var o = new Point2(X, Y);
+        var u = Point2.FromAngle(Angle * Math.PI / 180, Width);
+        var v = Point2.FromAngle(Angle * Math.PI / 180 + Math.PI / 2, Height);
+        return [o, o + u, o + u + v, o + v];
+    }
 }
 
 /// <summary>A named value of a sketch that dimensions can use in their formulas.</summary>
@@ -150,6 +194,9 @@ public sealed class Sketch
     public List<SketchGeometry> Geometry { get; set; } = [];
     public List<SketchConstraint> Constraints { get; set; } = [];
     public List<SketchVariable> Variables { get; set; } = [];
+
+    /// <summary>A picture in the background to draw over; null without.</summary>
+    public SketchPicture? Picture { get; set; }
     public int NextId { get; set; } = OriginId + 1;
 
     /// <summary>A new sketch with its origin point (locked at 0, 0).</summary>
@@ -306,6 +353,12 @@ public sealed class Sketch
                 var d2 = P(l2.Points[1]) - P(l2.Points[0]);
                 var a = Math.Atan2(d1.X * d2.Y - d1.Y * d2.X, Point2.Dot(d1, d2)) * 180 / Math.PI;
                 return Math.Abs(a);
+            }
+            case ConstraintKind.ArcLength when Geo(r[0]) is { Kind: SketchGeometryKind.Arc } arc:
+            {
+                var c0 = P(arc.Points[0]);
+                var s0 = P(arc.Points[1]);
+                return Point2.Distance(c0, s0) * ArcSweep(c0, s0, P(arc.Points[2]));
             }
             case ConstraintKind.Offset when r.Length >= 2:
             {

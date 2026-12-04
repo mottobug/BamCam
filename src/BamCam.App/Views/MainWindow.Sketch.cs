@@ -30,6 +30,17 @@ public partial class MainWindow
             (title, label, value) => Dialogs.Prompt(this, title, label, value, remember: false),
             text => Dialogs.EditText(this, T("Sketch variables (one per line: name = value or formula)"), text),
             Log);
+        tool.PickPicture = async () =>
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+            {
+                Title = T("Sketch Picture"),
+                AllowMultiple = false,
+                FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType(T("Images")) { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif"] }],
+            });
+            return files.Count == 0 ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]);
+        };
+        tool.AskValues = (title, values) => new ValuesDialog(title, values, null).ShowFor(this);
         tool.StateChanged += (_, _) => UpdateSketchBar(tool);
         tool.Ended += (_, _) =>
         {
@@ -72,7 +83,7 @@ public partial class MainWindow
         {
             b.Content = icon != null ? Icon(icon) : text;
             b.Margin = new Thickness(1);
-            b.Padding = icon != null ? new Thickness(3) : new Thickness(6, 2);
+            b.Padding = icon != null ? new Thickness(2) : new Thickness(6, 2);
             b.FontSize = 12;
             ToolTip.SetTip(b, icon != null ? $"{text}: {tip}" : tip);
             b.Click += (_, _) =>
@@ -102,7 +113,7 @@ public partial class MainWindow
             ToolTip.SetShowOnDisabled(b, true);
             _sketchPickButtons.Add((b, kind, dimension));
         }
-        void Gap() => p.Children.Add(new Border { Width = 1, Margin = new Thickness(5, 3), Background = Brushes.Gray });
+        void Gap() => p.Children.Add(new Border { Width = 1, Margin = new Thickness(3, 3), Background = Brushes.Gray });
 
         // A group of related tools (as the flyouts of SolidWorks): the button runs the one last chosen, the arrow beside
         // it lists them all. A drawing mode chosen by its key shows on the button too.
@@ -170,9 +181,14 @@ public partial class MainWindow
         ModeButton("IconSkLine", T("Line"), T("Lines in a chain; nearly horizontal or vertical lines get the constraint (L)"), SketchMode.Line);
         Group("rectangle",
             ("IconRect", T("Rectangle"), T("Rectangle with horizontal and vertical sides (R)"), SketchMode.Rectangle, () => tool.SetMode(SketchMode.Rectangle)),
+            ("IconSkCenterRect", T("Centre Rectangle"), T("Rectangle from its centre and a corner, with horizontal and vertical sides"), SketchMode.CenterRectangle, () => tool.SetMode(SketchMode.CenterRectangle)),
+            ("IconSkRect3", T("3-Point Rectangle"), T("Turned rectangle: two corners (the first side), then the width"), SketchMode.Rectangle3, () => tool.SetMode(SketchMode.Rectangle3)),
+            ("IconSkCenterRect3", T("3-Point Centre Rectangle"), T("Turned rectangle from its centre: the middle of a side, then the width"), SketchMode.CenterRectangle3, () => tool.SetMode(SketchMode.CenterRectangle3)),
             ("IconSkSlot", T("Slot"), T("Straight slot: the centre of one end, of the other end, then the width"), SketchMode.Slot, () => tool.SetMode(SketchMode.Slot)),
             ("IconSkPolygon", T("Polygon"), T("Regular polygon: the number of sides, then the centre and a corner"), SketchMode.Polygon, tool.StartPolygon));
-        ModeButton("IconCircle", T("Circle"), T("Circle: centre, then a point on it (C)"), SketchMode.Circle);
+        Group("circle",
+            ("IconCircle", T("Circle"), T("Circle: centre, then a point on it (C)"), SketchMode.Circle, () => tool.SetMode(SketchMode.Circle)),
+            ("IconSkCircle3", T("Circle (3 Points)"), T("Circle through three points; points of the sketch clicked stay on it"), SketchMode.Circle3, () => tool.SetMode(SketchMode.Circle3)));
         Group("arc",
             ("IconArc", T("Arc"), T("Arc: start, end, then a point on the arc (A)"), SketchMode.Arc, () => tool.SetMode(SketchMode.Arc)),
             ("IconSkArcCenter", T("Arc (Centre)"), T("Arc: centre, start, end, counter-clockwise (Shift+A)"), SketchMode.ArcCenter, () => tool.SetMode(SketchMode.ArcCenter)),
@@ -201,19 +217,48 @@ public partial class MainWindow
             ("IconSkChamfer", T("Chamfer"), T("Chamfer the selected corners: the same length off both lines (N)"), null, () => tool.RoundCorners(chamfer: true)));
         Group("trim",
             ("IconSkTrim", T("Trim"), T("Click the piece of a line, circle or arc to remove, up to where other geometry crosses it; without crossings it goes"), SketchMode.Trim, () => tool.SetMode(SketchMode.Trim)),
-            ("IconSkExtend", T("Extend"), T("Click a line or arc near the end to extend it to the next geometry"), SketchMode.Extend, () => tool.SetMode(SketchMode.Extend)));
+            ("IconSkExtend", T("Extend"), T("Click a line or arc near the end to extend it to the next geometry"), SketchMode.Extend, () => tool.SetMode(SketchMode.Extend)),
+            ("IconSkConvert", T("Convert Entities"), T("Click objects of the drawing to take their lines, arcs and circles into the sketch, fixed where they are; they follow the objects when the sketch is opened again"), SketchMode.Convert, () => tool.SetMode(SketchMode.Convert)),
+            ("IconSkSplit", T("Split"), T("Click a line, arc or circle where to split it in two; the parts stay joined and in line"), SketchMode.Split, () => tool.SetMode(SketchMode.Split)),
+            ("IconSkSegment", T("Segment"), T("Points dividing the selected line or arc into equal parts; they stay so when it changes"), null, tool.Segment));
         Cmd("IconSkOffset", T("Offset"), T("Copy the selected lines, arcs and circles at a distance to the side clicked; joined pieces stay joined, one dimension holds the distance"), tool.Offset);
         Group("copy",
             ("IconSkMirror", T("Mirror"), T("Mirror the selected geometry about a line: a selected construction line, or the line clicked next. The copy follows the original"), null, tool.Mirror),
             ("IconSkLinearPattern", T("Linear Pattern"), T("Copies of the selected geometry in a row: number and spacing; the copies follow the original"), null, tool.LinearPattern),
-            ("IconSkCircularPattern", T("Circular Pattern"), T("Copies of the selected geometry round a centre: number and angle, then the centre; the copies follow the original"), null, tool.CircularPattern));
+            ("IconSkCircularPattern", T("Circular Pattern"), T("Copies of the selected geometry round a centre: number and angle, then the centre; the copies follow the original"), null, tool.CircularPattern),
+            ("IconSkMove", T("Move"), T("Move the selected geometry: click a base point, then where it goes. Constraints to the rest of the sketch are removed"), null, () => tool.StartTransform(SketchTool.TransformKind.Move)),
+            ("IconSkCopyEntities", T("Copy"), T("Copy the selected geometry with its constraints and dimensions: click a base point, then where the copy goes"), null, () => tool.StartTransform(SketchTool.TransformKind.Copy)),
+            ("IconSkRotate", T("Rotate"), T("Rotate the selected geometry: click the centre, then give the angle. Constraints to the rest of the sketch are removed"), null, () => tool.StartTransform(SketchTool.TransformKind.Rotate)),
+            ("IconSkScale", T("Scale"), T("Scale the selected geometry: click the centre, then give the factor; its dimensions are scaled too. Constraints to the rest of the sketch are removed"), null, () => tool.StartTransform(SketchTool.TransformKind.Scale)));
         Gap();
-        PickButton("IconSkDimension", T("Dimension"), T("Click a line, two points, a point and a line, two lines (angle or distance) or a circle, then place the dimension: above or below along X, left or right along Y, between direct; in a circle the radius, outside the diameter (D)"), null, true, () => tool.Dimension());
-        Cmd("IconSkVariables", T("Variables..."), T("Named values the dimensions can use in formulas, e.g. Width = 60, Height = Width / 3"), tool.EditVariables);
+        PickButton("IconSkDimension", T("Dimension"), T("Click a line, two points, a point and a line, two lines (angle or distance), a circle, or an arc and its two ends (arc length), then place the dimension: above or below along X, left or right along Y, between direct; in a circle the radius, outside the diameter (D)"), null, true, () => tool.Dimension());
+        Group("ordinate",
+            ("IconSkOrdinateH", T("Horizontal Ordinate"), T("Ordinate dimensions along X: click the zero point, then the points to dimension; Enter ends"), null, () => tool.StartOrdinate(horizontal: true)),
+            ("IconSkOrdinateV", T("Vertical Ordinate"), T("Ordinate dimensions along Y: click the zero point, then the points to dimension; Enter ends"), null, () => tool.StartOrdinate(horizontal: false)));
+        Group("lists",
+            ("IconSkVariables", T("Variables..."), T("Named values the dimensions can use in formulas, e.g. Width = 60, Height = Width / 3"), null, tool.EditVariables),
+            ("IconSkRelations", T("Relations..."), T("List of the constraints and dimensions: what they apply to, which contradict or repeat others; select and delete them"), null, () => ShowSketchRelations(tool)),
+            ("IconSkCheck", T("Check Sketch"), T("Look for open ends, branches, crossings, duplicates and overlaps in the outlines, which spoil pockets and profiles; they are marked in red"), null, tool.CheckSketch),
+            ("IconSkPicture", T("Sketch Picture..."), T("A picture in the background of the sketch to draw over: choose the image, then its place, width, angle and opacity; again to change or remove it"), null, tool.Picture));
         Gap();
         Cmd("IconSkDelete", T("Delete"), T("Delete the selected geometry and constraints (Del)"), tool.DeleteSelection);
         SketchBar.IsVisible = true;
         UpdateSketchBar(tool);
+    }
+
+    private SketchRelationsWindow? _sketchRelations;
+
+    /// <summary>The list of the sketch's constraints and dimensions (one at a time).</summary>
+    private void ShowSketchRelations(SketchTool tool)
+    {
+        if (_sketchRelations != null)
+        {
+            _sketchRelations.Activate();
+            return;
+        }
+        _sketchRelations = new SketchRelationsWindow(tool);
+        _sketchRelations.Closed += (_, _) => _sketchRelations = null;
+        _sketchRelations.Show(this);
     }
 
     private void UpdateSketchBar(SketchTool tool)
