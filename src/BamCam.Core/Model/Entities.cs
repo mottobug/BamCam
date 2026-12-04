@@ -636,6 +636,26 @@ public sealed class SurfaceEntity : Entity
         Faces = faces;
     }
 
+    /// <summary>Element that marks a parting surface in a .cb file (CamBam ignores it).</summary>
+    public const string PartingSurfaceElement = "BamCamPartingSurface";
+
+    /// <summary>
+    /// The parting surface of a mold (Edit > Surface > Parting Surface): a 3D profile with Mold Half cuts all of it,
+    /// of the other surfaces only the side of that half.
+    /// </summary>
+    [Category("Surface"), DisplayName("Parting Surface"),
+     Description("The parting surface of a mold: a 3D profile with Mold Half cuts all of it, of the bodies only the side of that half.")]
+    public bool PartingSurface
+    {
+        get => Extensions.Any(x => x.Name.LocalName == PartingSurfaceElement);
+        set
+        {
+            if (value == PartingSurface) return;
+            if (value) Extensions.Add(new XElement(PartingSurfaceElement));
+            else Extensions.RemoveAll(x => x.Name.LocalName == PartingSurfaceElement);
+        }
+    }
+
     public IEnumerable<Point3> WorldVertices() => Transform.IsIdentity ? Vertices : Vertices.Select(Transform.Transform);
 
     public override IEnumerable<Path2> ToPaths()

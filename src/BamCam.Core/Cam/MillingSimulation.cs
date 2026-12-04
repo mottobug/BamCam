@@ -275,7 +275,7 @@ public static class MillingSimulation
     }
 
     /// <summary>Whether the operation is cut with the part turned over (3D profile with Back Face).</summary>
-    public static bool IsBackFace(MachineOp op) => op is Profile3DOp { BackFace.Value: true };
+    public static bool IsBackFace(MachineOp op) => op is Profile3DOp { TurnedOver: true };
 
     /// <summary>
     /// A point of a back face toolpath in drawing coordinates, and back: the 3D profile turns the model 180° about the
@@ -283,7 +283,7 @@ public static class MillingSimulation
     /// </summary>
     public static Point3 TurnOver(MachineOp op, Point3 p)
     {
-        if (op is not Profile3DOp { BackFace.Value: true } b) return p;
+        if (op is not Profile3DOp { TurnedOver: true } b) return p;
         var zz = b.BackFaceZeroZ.Value;
         return b.FlipAxis.Value == FlipAxis.X ? new Point3(p.X, -p.Y, zz - p.Z) : new Point3(-p.X, p.Y, zz - p.Z);
     }
@@ -471,11 +471,11 @@ public static class MillingSimulation
                 var inner = region.SelectMany(s => Polygons.InsetShape(s, f.Cell * 1.5)).ToList();
                 Fill(f, inner, (float)depth);
             }
-            else if (op is Profile3DOp { BackFace.Value: false, Mold.Value: false, Additive.Value: false })
+            else if (op is Profile3DOp { BackFace.Value: false, Mold.Value: false, Additive.Value: false, MoldHalf.Value: MoldHalf.None })
             {
                 foreach (var s in op.PrimitiveIds.Select(doc.FindEntity).OfType<SurfaceEntity>()) Surface(f, s, op.MOPTransform.Value);
             }
-            else if (op is Profile3DOp { BackFace.Value: true, Mold.Value: false, Additive.Value: false })
+            else if (op is Profile3DOp { BackFace.Value: true, Mold.Value: false, Additive.Value: false, MoldHalf.Value: MoldHalf.None })
             {
                 // Cut with the part turned over: the underside of the surface, in drawing coordinates.
                 foreach (var s in op.PrimitiveIds.Select(doc.FindEntity).OfType<SurfaceEntity>()) Surface(f, s, op.MOPTransform.Value, underside: true);

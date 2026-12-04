@@ -169,6 +169,18 @@ or a profile. Select one or more surfaces (meshes) first; the polylines go to th
   depth is added to them), for example to engrave text into a relief.
 - **Invert Faces:** turns the normals of the selected meshes round (the order of the corners of each triangle), for
   meshes whose faces point inwards; saved in STL files.
+- **Parting Line:** the parting line of a closed body for a two-part mold, as a closed 3D polyline: where its faces
+  looking up meet those looking down, the widest outline seen from above at its own heights. It need not be flat; for
+  an organic shape it runs up and down. Lines inside it (overhangs, holes) are left out. Change it with its points if
+  you want the parting elsewhere.
+- **Parting Surface:** select closed parting lines (3D polylines), or just the body, and give a width: a surface from
+  the line outwards, each point at the height of the nearest point of the line, so it continues the line straight out
+  to the sides; it ends in the rectangle that far around the line, the mold block, so it covers the whole block. It is
+  marked as a parting surface (property *Parting Surface*). Machine the mold with two 3D profiles on the body and the
+  parting surface, with *Mold Half* (3D): **Lower Half** cuts the underside of the body as the cavity and the parting
+  surface around it; **Upper Half** cuts the top side, turned over about the *Flip Axis* with *Back Face Zero Z*
+  becoming Z 0 as with *Back Face*, so the two blocks close on the same parting surface. A body needs no undercuts
+  above or below its parting line; a part that bends (a soft lure) may have small ones.
 
 **Text:** Draw ▸ Text uses the installed fonts. Draw ▸ Text on Polyline bends a selected text along a selected
 polyline, line, arc or circle: click the start point; `U` reverses the direction, `S` puts the text on the other
@@ -490,6 +502,19 @@ Special operations:
   keeps *Roughing Clearance* off the surface; rough with a larger tool, then finish. The profile only says what is
   machined: to leave a dome standing free, draw the profile on out level to where it should end. Example:
   `examples/Helix profile.cb`. CamBam opens a drawing without this operation.
+- **3D engraving with a lollipop cutter** (Machining ▸ 3D Engrave (Lollipop)): a ball on a thin neck engraves lines
+  into a 3D model with the side of the ball, the *Engrave Depth* measured square to the surface, so steep and
+  vertical faces and small undercuts can be engraved on a 3-axis machine. Select the surfaces (meshes) and the lines
+  or texts together. *Direction* says from where the lines are laid onto the model: *From Above* takes their X and
+  Y; *From the Front*, *Back*, *Left* or *Right* takes the drawing as the view from that side, the X of the lines
+  across and their Y as the height, for vertical faces. The tool diameter is the ball; *Neck Diameter* (thinner than
+  the ball), *Neck Length* and *Shank Diameter* describe the rest of the cutter. Each point of the lines is checked:
+  where the ball would cut into the model elsewhere (a hollow narrower than the ball) or the neck or shank would
+  touch it, the point is left out and the message window says how many. To get in and out under an overhang the
+  tool first moves square off the surface and then sideways until it can go straight up. *Depth Increment* cuts
+  the depth in several passes; *Resolution* is the distance between the points along the lines. The engraving can
+  only reach as deep beside the neck as the ball is wider than the neck (radius of the ball less radius of the
+  neck). The simulation shows the ball only. CamBam opens a drawing without this operation.
 - **Drilling with a custom script**: with *Drilling Method* Custom Script the drill operation writes the text of
   *Custom Script* at every hole instead of a canned cycle, as in CamBam, e.g. `G84 X$x Y$y Z$z R$r F$f P$p` for
   a tapping cycle with your own numbers. `|` starts a new line. Macros: `$x` `$y` position of the hole, `$z` target

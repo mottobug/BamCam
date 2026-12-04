@@ -85,6 +85,25 @@ public static class MeshOutlines
     /// </summary>
     public static List<Path2> Edges(IReadOnlyList<Triangle> triangles, double angleDegrees, double weld = 1e-6)
     {
+        var (points, edges, normals) = Topology(triangles, weld);
+        var cos = Math.Cos(Angles.ToRadians(Math.Clamp(angleDegrees, 0, 180)));
+        var sharp = new List<(int, int)>();
+        foreach (var (key, faces) in edges)
+        {
+            if (faces.Count != 2) sharp.Add(key);
+            else if (Point3.Dot(normals[faces[0]], normals[faces[1]]) < cos - 1e-12) sharp.Add(key);
+        }
+        return Chain(sharp, points);
+    }
+
+    /// <summary>
+    /// The corners of the triangles welded (closer than <paramref name="weld"/> counts as one, as in STL files, where each
+    /// triangle has its own corners), the triangles at each edge (smaller corner first) and the unit normal of each
+    /// triangle with an area.
+    /// </summary>
+    internal static (List<Point3> Points, Dictionary<(int, int), List<int>> Edges, List<Point3> Normals) Topology(
+        IReadOnlyList<Triangle> triangles, double weld)
+    {
         // Weld the corners: a grid key per point.
         var index = new Dictionary<(long, long, long), int>();
         var points = new List<Point3>();
@@ -114,14 +133,7 @@ public static class MeshOutlines
                 list.Add(face);
             }
         }
-        var cos = Math.Cos(Angles.ToRadians(Math.Clamp(angleDegrees, 0, 180)));
-        var sharp = new List<(int, int)>();
-        foreach (var (key, faces) in edges)
-        {
-            if (faces.Count != 2) sharp.Add(key);
-            else if (Point3.Dot(normals[faces[0]], normals[faces[1]]) < cos - 1e-12) sharp.Add(key);
-        }
-        return Chain(sharp, points);
+        return (points, edges, normals);
     }
 
     /// <summary>
@@ -218,7 +230,7 @@ public static class MeshOutlines
     }
 
     /// <summary>Edges joined into polylines: from the ends and branch points first, then the closed loops that remain.</summary>
-    private static List<Path2> Chain(List<(int A, int B)> edges, List<Point3> points)
+    internal static List<Path2> Chain(List<(int A, int B)> edges, List<Point3> points)
     {
         var adjacent = new Dictionary<int, List<int>>();
         void Link(int p, int q)

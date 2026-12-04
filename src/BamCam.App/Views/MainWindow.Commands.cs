@@ -219,6 +219,59 @@ public partial class MainWindow
         AddOutlines(title, projected);
     }
 
+    /// <summary>
+    /// The parting lines of the selected bodies as 3D polylines (Edit > Surface > Parting Line): where their faces looking
+    /// up meet those looking down; they can be changed before the parting surface is made from them.
+    /// </summary>
+    private async Task SurfacePartingLine()
+    {
+        if (SelectedSurfaces() is not { } surfaces) return;
+        var tris = Core.Cam.MeshOutlines.Triangles(surfaces.Where(s => !s.PartingSurface));
+        var lines = await Task.Run(() => Core.Cam.PartingSurfaces.Lines(tris));
+        AddOutlines(T("Parting Line"), lines);
+    }
+
+    /// <summary>
+    /// A parting surface around the selected closed parting lines, or around the parting line of the selected bodies
+    /// (Edit > Surface > Parting Surface): from the line outwards at the height of its nearest point.
+    /// </summary>
+    private async Task SurfacePartingSurface()
+    {
+        var title = T("Parting Surface");
+        var lines = Selected.Where(e => e is not SurfaceEntity).SelectMany(e => e.ToPaths()).Where(p => p.Closed && p.Count >= 3).ToList();
+        var bodies = Selected.OfType<SurfaceEntity>().Where(s => !s.PartingSurface).ToList();
+        if (lines.Count == 0 && bodies.Count == 0)
+        {
+            Log(T("Select closed parting lines (3D polylines) or the surfaces (meshes) of the part."));
+            return;
+        }
+        var width = await Dialogs.PromptNumber(this, title, T("Width of the parting surface around the line (it ends in a rectangle, the mold block):"), 20);
+        if (width is not { } w || w <= 0) return;
+        if (lines.Count == 0)
+        {
+            var tris = Core.Cam.MeshOutlines.Triangles(bodies);
+            lines = await Task.Run(() => Core.Cam.PartingSurfaces.Lines(tris));
+            if (lines.Count == 0)
+            {
+                Log(F("{0}: nothing found.", title));
+                return;
+            }
+        }
+        var surfaces = await Task.Run(() => lines.Select(l => Core.Cam.PartingSurfaces.Build(l, w)).Where(s => s.Faces.Count > 0).ToList());
+        if (surfaces.Count == 0)
+        {
+            Log(F("{0}: nothing found.", title));
+            return;
+        }
+        _session.Execute(title, () =>
+        {
+            foreach (var s in surfaces) _session.Document.AddEntity(s, _session.Document.ActiveLayer);
+        });
+        _session.Select(surfaces.Cast<Entity>().ToList());
+        Log(F("{0}: {1} surface(s) created. A 3D profile with Mold Half cuts the lower or upper half of the mold with it.", title, surfaces.Count));
+        View.Invalidate();
+    }
+
     /// <summary>Open borders and sharp edges of the selected meshes as 3D polylines (Edit > Surface > Edge Detect).</summary>
     private async Task SurfaceEdges()
     {

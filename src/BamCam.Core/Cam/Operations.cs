@@ -132,6 +132,13 @@ public class Profile3DOp : AreaOp
     [Param(79, "3D"), DisplayName("Rest From Operation"),
      Description("Waterline Rough (also trochoidal): name of the roughing operation done before with a larger tool. Only the rest it left at each level is cut: corners, gaps and narrow places it could not reach. Empty = everything. Only BamCam has it: CamBam cuts everything.")]
     public CamParam<string> RestFromOperation { get; set; } = new("");
+    [Param(80, "3D"), DisplayName("Mold Half"),
+     Description("A mold with a parting surface (Edit > Surface > Parting Surface): Lower Half cuts the underside of the bodies and the parting surface around them, Upper Half their top side, turned over about the Flip Axis as with Back Face. Only BamCam has it.")]
+    public CamParam<MoldHalf> MoldHalf { get; set; } = new(Cam.MoldHalf.None);
+
+    /// <summary>Cut with the part turned over: Back Face, or the upper half of a mold.</summary>
+    [Browsable(false)]
+    public bool TurnedOver => BackFace.Value || MoldHalf.Value == Cam.MoldHalf.Upper;
     [Param(76, "Cutting")] public CamParam<RegionFillStyle> RegionFillStyle { get; set; } = new(Cam.RegionFillStyle.InsideOutsideOffsets);
 
     /// <summary>Entity ids used as boundary when <see cref="BoundaryMethod"/> is SelectedShapes (no state attribute).</summary>
@@ -242,6 +249,7 @@ public static class MachineOpFactory
         "BamCamVEngrave" => new VEngraveOp(),
         "BamCamThreadMill" => new ThreadMillOp(),
         "BamCamHelixProfile" => new HelixProfileOp(),
+        "BamCamLollipopEngrave" => new LollipopEngraveOp(),
         "BamCamTap" => new TapOp(),
         _ => null,
     };

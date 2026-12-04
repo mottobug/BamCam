@@ -93,6 +93,14 @@ public enum StartCorner
 
 public enum FlipAxis { X, Y }
 
+/// <summary>Which half of a mold a 3D profile cuts (issue 50): none (the surfaces as they are), the lower or the upper half.</summary>
+public enum MoldHalf
+{
+    None,
+    [System.ComponentModel.Description("Lower Half")] Lower,
+    [System.ComponentModel.Description("Upper Half")] Upper,
+}
+
 public enum BoundaryMethod { ShapeOutline, BoundingBox, SelectedShapes }
 
 /// <summary>Grid nesting order: the first direction, then the direction of the next row/column.</summary>

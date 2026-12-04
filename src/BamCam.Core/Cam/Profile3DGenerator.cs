@@ -52,7 +52,7 @@ internal static class Profile3DGenerator
     private static (Mesh Mesh, List<Path2> Boundary)? Prepare(GenContext ctx, Profile3DOp op, out string? problem)
     {
         problem = null;
-        var triangles = CollectTriangles(ctx, op, op.PrimitiveIds).ToList();
+        var triangles = CollectTriangles(ctx, op, op.PrimitiveIds, op.MoldHalf.Value).ToList();
         if (triangles.Count == 0)
         {
             problem = Tr.F("{0}: 3D profiles need surface (mesh) objects.", op.Name);
@@ -149,8 +149,8 @@ internal static class Profile3DGenerator
                 return null;
             }
             // Both must cut the model in the same position, or their coordinates do not match.
-            if (earlier.BackFace.Value != op.BackFace.Value || earlier.Mold.Value != op.Mold.Value ||
-                op.BackFace.Value && (earlier.FlipAxis.Value != op.FlipAxis.Value || Math.Abs(earlier.BackFaceZeroZ.Value - op.BackFaceZeroZ.Value) > 1e-9) ||
+            if (earlier.TurnedOver != op.TurnedOver || earlier.Mold.Value != op.Mold.Value || earlier.MoldHalf.Value != op.MoldHalf.Value ||
+                op.TurnedOver && (earlier.FlipAxis.Value != op.FlipAxis.Value || Math.Abs(earlier.BackFaceZeroZ.Value - op.BackFaceZeroZ.Value) > 1e-9) ||
                 !earlier.MOPTransform.Value.Equals(op.MOPTransform.Value))
             {
                 Warn(Tr.F("'{0}' cuts another side or position (Back Face, Mold or Transform differ).", name));
@@ -256,22 +256,35 @@ internal static class Profile3DGenerator
 
     // ------------------------------------------------------------------ input geometry
 
-    private static IEnumerable<Triangle> CollectTriangles(GenContext ctx, MachineOp op, IEnumerable<int> ids)
+    /// <summary>
+    /// The triangles of the surfaces. For a mold half (<paramref name="half"/>) only the faces of the bodies looking down
+    /// (lower half) or up (upper half), and the whole parting surfaces: from above, the lower half is then the underside of
+    /// the bodies inside the parting line and the parting surface around them.
+    /// </summary>
+    private static IEnumerable<Triangle> CollectTriangles(GenContext ctx, MachineOp op, IEnumerable<int> ids, MoldHalf half = MoldHalf.None)
     {
         var mt = op.MOPTransform.Value;
         foreach (var id in ids)
         {
             if (ctx.Doc.FindEntity(id) is not SurfaceEntity s) continue;
             var v = s.WorldVertices().Select(p => mt.IsIdentity ? p : mt.Transform(p)).ToList();
+            var side = half == MoldHalf.None || s.PartingSurface ? 0 : half == MoldHalf.Lower ? -1 : 1;
             for (var i = 0; i + 2 < s.Faces.Count; i += 3)
-                yield return new Triangle(v[s.Faces[i]], v[s.Faces[i + 1]], v[s.Faces[i + 2]]);
+            {
+                var t = new Triangle(v[s.Faces[i]], v[s.Faces[i + 1]], v[s.Faces[i + 2]]);
+                if (side != 0 && Point3.Cross(t.B - t.A, t.C - t.A).Z * side <= 0) continue;
+                yield return t;
+            }
         }
     }
 
-    /// <summary>Back face: rotate 180Â° about the flip axis with BackFaceZeroZ becoming Z=0. Mold: invert Z within the model's range.</summary>
+    /// <summary>
+    /// Turned over (Back Face, or the upper half of a mold): rotate 180° about the flip axis with BackFaceZeroZ becoming
+    /// Z=0. Mold: invert Z within the model's range.
+    /// </summary>
     private static List<Triangle> TransformForSide(Profile3DOp op, List<Triangle> tris)
     {
-        if (op.BackFace.Value)
+        if (op.TurnedOver)
         {
             var zz = op.BackFaceZeroZ.Value;
             var flipX = op.FlipAxis.Value == FlipAxis.X;
