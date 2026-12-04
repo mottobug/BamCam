@@ -23,6 +23,24 @@ internal static class ProfileGenerator
 
         var sources = ctx.SourcePaths().ToList();
 
+        // A sketch's outlines are one part: a closed outline inside an odd number of others of the same sketch is a hole,
+        // cut on the other side (an outside profile cuts the plate outside and its holes inside, as a pocket sees them).
+        var hole = new bool[sources.Count];
+        for (var i = 0; i < sources.Count; i++)
+        {
+            var (entity, path) = sources[i];
+            if (entity is not SketchEntity || !path.Closed || path.Count == 0) continue;
+            var at = path.Vertices[0].XY;
+            var around = 0;
+            for (var j = 0; j < sources.Count; j++)
+                if (j != i && ReferenceEquals(sources[j].Entity, entity) && sources[j].Path.Closed && sources[j].Path.Contains(at))
+                    around++;
+            hole[i] = around % 2 == 1;
+        }
+        int SignOf(int i) => hole[i] ? -sign : sign;
+        bool OutsideOf(int i) => outside ^ hole[i];
+        bool CcwOf(int i) => OutsideOf(i) ^ climb;
+
         // Raw offsets per (source index, extra distance), filled in one incremental series per source.
         var offsetCache = new Dictionary<(int, double), List<Path2>>();
         void PrepareOffsets(IEnumerable<double> extras)
@@ -34,7 +52,7 @@ internal static class ProfileGenerator
                 if (!src.Closed || src.Count < 2) continue;
                 var missing = list.Where(e => !offsetCache.ContainsKey((s, e))).ToList();
                 if (missing.Count == 0) continue;
-                var series = Polygons.OffsetSeries([src], missing.Select(e => sign * (baseOffset + e)).ToList(), JoinStyle.Round, ToolpathGenerator.ChordTolerance);
+                var series = Polygons.OffsetSeries([src], missing.Select(e => SignOf(s) * (baseOffset + e)).ToList(), JoinStyle.Round, ToolpathGenerator.ChordTolerance);
                 for (var k = 0; k < missing.Count; k++) offsetCache[(s, missing[k])] = series[k];
             }
         }
@@ -53,7 +71,7 @@ internal static class ProfileGenerator
                 var (entity, src) = sources[si];
                 if (src.Count < 2) continue;
                 var startTarget = op.StartXY
-                                  ?? (src.Closed ? DefaultStart(src, ccw, sign * (baseOffset + extra)) : src.StartPoint.XY);
+                                  ?? (src.Closed ? DefaultStart(src, CcwOf(si), SignOf(si) * (baseOffset + extra)) : src.StartPoint.XY);
                 if (!src.Closed)
                 {
                     // As in the reference output, an open shape is cut beside the line: Outside is to the right of its
@@ -69,22 +87,22 @@ internal static class ProfileGenerator
                     continue;
                 }
                 if (!offsetCache.TryGetValue((si, extra), out var offsets))
-                    offsets = offsetCache[(si, extra)] = Polygons.Offset([src], sign * (baseOffset + extra), JoinStyle.Round, ToolpathGenerator.ChordTolerance);
+                    offsets = offsetCache[(si, extra)] = Polygons.Offset([src], SignOf(si) * (baseOffset + extra), JoinStyle.Round, ToolpathGenerator.ChordTolerance);
                 foreach (var o in offsets)
                 {
                     var pts = LoopTools.Clean(o.Flatten());
                     if (pts.Count < 3) continue;
                     var loop = LoopTools.StartAt(new Loop
                     {
-                        Points = pts, SourceId = entity.Id, Source = src, IsOutside = outside,
+                        Points = pts, SourceId = entity.Id, Source = src, IsOutside = OutsideOf(si),
                         SnapSources = [src], SnapOffset = baseOffset + extra,
-                    }.Oriented(ccw), startTarget);
+                    }.Oriented(CcwOf(si)), startTarget);
                     passLoops.Add(loop);
                 }
             }
 
             if (op.CollisionDetection.Value && passLoops.Count(l => l.Closed) > 1)
-                passLoops = MergeOverlapping(passLoops, ccw);
+                passLoops = MergeOverlapping(passLoops, climb);
 
             // Only the wall has corners of the part to reach.
             if (op.CornerOvercut.Value && wallExtras.Contains(extra))
@@ -374,24 +392,36 @@ internal static class ProfileGenerator
     }
 
     /// <summary>Unions overlapping offset loops so neighbouring shapes don't gouge each other.</summary>
-    private static List<Loop> MergeOverlapping(List<Loop> loops, bool ccw)
+    private static List<Loop> MergeOverlapping(List<Loop> loops, bool climb)
     {
-        var closed = loops.Where(l => l.Closed).ToList();
-        var union = Polygons.Union(closed.Select(l => l.ToPath(0)));
-        if (union.Count >= closed.Count) return loops;
+        // Outside and inside loops apart: the holes of a sketch (cut inside) lie within its outline (cut outside) and must
+        // not be swallowed by it.
         var result = loops.Where(l => !l.Closed).ToList();
-        foreach (var u in union)
+        var merged = false;
+        foreach (var side in loops.Where(l => l.Closed).GroupBy(l => l.IsOutside))
         {
-            var pts = LoopTools.Clean(u.Flatten());
-            // Keep the source of the original loop the merged outline starts closest to.
-            var nearest = closed.OrderBy(l => u.DistanceTo(l.Start)).First();
-            result.Add(new Loop
+            var closed = side.ToList();
+            var union = Polygons.Union(closed.Select(l => l.ToPath(0)));
+            if (union.Count >= closed.Count)
             {
-                Points = pts, IsOutside = nearest.IsOutside, SourceId = 0,
-                SnapSources = closed.Select(l => l.Source).OfType<Path2>().ToList(), SnapOffset = nearest.SnapOffset,
-            }.Oriented(ccw).StartNearest(nearest.Start));
+                result.AddRange(closed);
+                continue;
+            }
+            merged = true;
+            foreach (var u in union)
+            {
+                var pts = LoopTools.Clean(u.Flatten());
+                // Keep the source of the original loop the merged outline starts closest to.
+                var nearest = closed.OrderBy(l => u.DistanceTo(l.Start)).First();
+                result.Add(new Loop
+                {
+                    Points = pts, IsOutside = nearest.IsOutside, SourceId = 0,
+                    SnapSources = closed.Select(l => l.Source).OfType<Path2>().ToList(), SnapOffset = nearest.SnapOffset,
+                }.Oriented(side.Key ^ climb).StartNearest(nearest.Start));
+            }
         }
-        return result;
+        // Nothing overlapped: the loops as they were, in their order.
+        return merged ? result : loops;
     }
 
     internal static Point2 AwayNormal(Loop loop, Point2 tangent)

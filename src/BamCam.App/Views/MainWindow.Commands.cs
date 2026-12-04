@@ -344,6 +344,9 @@ public partial class MainWindow
         if (Math.Abs(z) > 1e-12) entity.ApplyTransform(Matrix4.Translation(0, 0, z));
         var doc = _session.Document;
         var removed = sources.Select(e => e.Id).ToHashSet();
+        var partly = doc.Parts.SelectMany(p => p.Operations)
+            .Where(op => op.PrimitiveIds.Any(removed.Contains) && !removed.All(op.PrimitiveIds.Contains))
+            .Select(op => op.Name).ToList();
         _session.Execute(T("Convert to sketch"), () =>
         {
             var layer = sources[0].Layer ?? doc.ActiveLayer;
@@ -359,6 +362,8 @@ public partial class MainWindow
         });
         _session.Select(new List<Entity> { entity });
         Log(F("Converted {0} object(s) into a sketch ({1}); double-click it to add dimensions.", sources.Count, entity.Status));
+        if (partly.Count > 0)
+            Log(F("These operations used only some of the converted objects and now machine the whole sketch: {0}. A profile cuts outlines inside others (holes) on the other side.", string.Join(", ", partly)));
     }
 
     private void ReversePolylines()

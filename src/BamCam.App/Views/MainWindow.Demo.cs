@@ -46,6 +46,8 @@ public partial class MainWindow
     private double _demoTime;
     private double _demoCaptionFrom;
     private readonly Queue<string> _demoAnswers = new();
+    /// <summary>The last step clicked an entry of the drawing tree: a following <c>key Delete</c> deletes it there.</summary>
+    private bool _demoInTree;
     private readonly Queue<string> _demoFiles = new();
     private string _demoBaseDir = "";
     /// <summary>The window of values open in a recording (see the steps "value" and "ok") and what it answers.</summary>
@@ -148,6 +150,7 @@ public partial class MainWindow
             var space = line.IndexOf(' ');
             var command = (space < 0 ? line : line[..space]).ToLowerInvariant();
             var arg = space < 0 ? "" : line[(space + 1)..].Trim();
+            if (command is not ("key" or "wait" or "caption" or "say")) _demoInTree = false;
             switch (command)
             {
                 case "size":
@@ -268,6 +271,7 @@ public partial class MainWindow
                 }
                 case "tree":
                     await DemoTree(arg);
+                    _demoInTree = true;
                     break;
                 case "close":
                     // The windows BamCam opened (the simulation) and the G-code shown: closed again.
@@ -298,12 +302,25 @@ public partial class MainWindow
                     Ring();
                     break;
                 }
+                case "doubleclick":
+                {
+                    // A double-click at a drawing coordinate: opens the object there (a sketch), or a dimension in the sketch.
+                    var at = Coordinate(arg);
+                    MovePointer(View, View.ToViewPoint(at), worldTarget: at);
+                    _demo.ClickPhase = 0;
+                    Snap(1.0 / _demoFps);
+                    View.SimulateDoubleClick(at);
+                    await Task.Delay(150);
+                    Ring();
+                    break;
+                }
                 case "key":
                 {
                     var key = Enum.Parse<Key>(arg, ignoreCase: true);
                     _demo.Key = key switch { Key.Escape => "Esc", Key.Enter => "Enter", Key.Delete => "Del", _ => arg.ToUpperInvariant() };
                     Snap(0.35 * _demoPace);
-                    View.ForwardKeyToTool(key, KeyModifiers.None);
+                    if (_demoInTree && key == Key.Delete) DeleteTreeItem();
+                    else View.ForwardKeyToTool(key, KeyModifiers.None);
                     await Task.Delay(50);
                     Snap(0.5 * _demoPace);
                     _demo.Key = null;

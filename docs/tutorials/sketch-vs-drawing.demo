@@ -1,0 +1,113 @@
+# BamCam tutorial: why a sketch – a plate drawn with the plain drawing tools, the trouble of changing it, converted into
+# a sketch, dimensioned, and changed with one value; the operations follow.
+# Steps: see docs/tutorials/README.md. Coordinates are drawing coordinates in mm.
+
+title de: Skizze statt Zeichenwerkzeuge | en: Sketch instead of plain drawing
+order 4
+size 1280 720
+fps 25
+pace 1.4
+
+open ../../examples_to_test/Sketch (video).cb
+zoom
+caption de: Diese Platte ist mit den normalen Zeichenwerkzeugen gezeichnet: ein Rechteck und zwei Kreise | en: This plate is drawn with the plain drawing tools: a rectangle and two circles
+wait 0.5
+highlight tree
+caption de: Ein Profil schneidet sie aus, ein zweites die Bohrungen | en: One profile cuts it out, another one the holes
+wait 0.5
+highlight none
+
+caption de: Soll die Platte 100 statt 80 breit werden, ändert man die Breite des Rechtecks | en: To make the plate 100 instead of 80 wide, change the width of the rectangle
+click 40,0
+property Width 100
+zoom
+wait 0.5
+caption de: Die Bohrungen bleiben aber, wo sie waren: jedes Objekt muss man einzeln nachziehen | en: But the holes stay where they were: every object has to be moved on its own
+wait 1
+menu Edit > Undo
+zoom
+
+caption de: In einer Skizze halten Bedingungen und Maße alles zusammen. Vorhandene Objekte lassen sich umwandeln | en: In a sketch, constraints and dimensions hold everything together. Existing objects can be converted
+menu Edit > Select All
+menu Edit > Convert To > Sketch
+wait 0.5
+highlight tree
+caption de: Aus Rechteck und Kreisen wird eine Skizze; beide Profile arbeiten jetzt mit ihr | en: The rectangle and circles become one sketch; both profiles now work on it
+wait 0.5
+highlight messages
+caption de: BamCam weist darauf hin: ein Profil außen schneidet die Bohrungen einer Skizze innen | en: BamCam points out: an outside profile cuts the holes of a sketch inside
+wait 1
+highlight none
+caption de: Ein Profil genügt also, das zweite wird gelöscht | en: So one profile is enough, the second one is deleted
+tree Holes
+key Delete
+wait 0.5
+
+caption de: Doppelklick öffnet die Skizze: Ecken, waagrecht und senkrecht sind schon da, Maße fehlen noch | en: A double-click opens the sketch: corners, horizontal and vertical are there, dimensions are still missing
+doubleclick 40,0
+wait 1
+
+caption de: Breite und Höhe der Platte | en: Width and height of the plate
+button Dimension
+click 40,0
+answer 80
+click 40,-9
+wait 0.3
+click 0,25
+answer 50
+click -10,25
+wait 0.5
+
+caption de: Radius einer Bohrung, und beide Bohrungen gleich groß | en: The radius of a hole, and both holes the same size
+click 26,25
+answer 6
+click 21,27
+wait 0.3
+button Equal
+click 26,25
+click 66,25
+wait 0.5
+
+caption de: Beide Mittelpunkte auf einer Höhe | en: Both centres at one height
+button Horizontal
+click 20,25
+click 60,25
+wait 0.5
+
+caption de: Die Lage der Bohrungen: je 20 vom Rand und 25 von unten | en: Where the holes are: 20 from each side and 25 from the bottom
+button Dimension
+click 20,25
+click 0,25
+answer 20
+click 10,33
+wait 0.3
+click 60,25
+click 80,25
+answer 20
+click 70,33
+wait 0.3
+click 20,25
+click 20,0
+answer 25
+click 13,12
+wait 0.5
+key Escape
+zoom
+caption de: Grün: die Skizze ist vollständig bestimmt | en: Green: the sketch is fully defined
+wait 1
+
+caption de: Jetzt reicht ein Maß: Doppelklick auf die Breite, 100 | en: Now one dimension is enough: double-click the width, 100
+answer 100
+doubleclick 40,-9
+zoom
+wait 0.5
+caption de: Die rechte Bohrung bleibt 20 vom Rand, alles folgt | en: The right hole stays 20 from the edge, everything follows
+wait 1
+
+button Finish
+button Generate toolpaths (Ctrl+T)
+wait 1
+caption de: Das Profil folgt der geänderten Skizze: außen um die Platte, innen in den Bohrungen | en: The profile follows the changed sketch: outside around the plate, inside the holes
+wait 1.5
+caption de: Normale Objekte für schnelle Einzelstücke, Skizzen für Teile, die Maße haben und sich ändern | en: Plain objects for quick one-offs, sketches for parts that have dimensions and change
+wait 1.5

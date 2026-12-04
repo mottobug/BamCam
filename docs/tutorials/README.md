@@ -25,7 +25,8 @@ One step per line; `#` starts a comment. Coordinates are drawing coordinates in 
 | `sketch` | Starts a new sketch |
 | `button Rectangle` | Moves to the button whose tooltip starts with this text (translated into the language of the video) and clicks it; in the sketch mode the sketch bar first |
 | `move x,y`, `click x,y` | Moves the pointer to (and clicks) a drawing coordinate; the tool sees the pointer move (rubber bands, dimension previews) |
-| `key H` | Presses a key (`H`, `Escape`, `Enter`, ...) |
+| `doubleclick x,y` | Double-clicks at a drawing coordinate: opens the object there (a sketch in the sketch mode), or in a sketch a dimension to change it (its value from an `answer` before) |
+| `key H` | Presses a key (`H`, `Escape`, `Enter`, ...); right after `tree`, `key Delete` deletes that entry of the drawing tree |
 | `answer 12` | Answers the next value prompt, typed visibly; put it **before** the click that opens the prompt |
 | `menu Edit > Select All` | Opens a menu of the menu bar and clicks an entry (submenus with more `>`); the menus are drawn over the window. The texts in English, translated into the language of the video; for entries of plugins, which BamCam does not translate: `menu de: Bearbeiten > Bögen entfernen \| en: Edit > Remove Arcs` |
 | `file Band.nc` | The file the next file dialog of a plugin chooses (`ICommandContext.AskOpenFile`), its name typed visibly: in the recording's folder (e.g. the G-code written by `gcode`), else next to the script; put it **before** the step that opens the dialog |

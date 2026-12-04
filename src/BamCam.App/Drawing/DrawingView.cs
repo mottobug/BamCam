@@ -273,6 +273,19 @@ public sealed partial class DrawingView : Control, IToolHost
     /// <summary>Where a drawing coordinate is in the view (device independent pixels from its top left corner).</summary>
     public Point ToViewPoint(Point2 worldPoint) => _view.ToScreen(worldPoint);
 
+    /// <summary>A double-click at a drawing point (tutorials): opens the object there, or goes to the tool.</summary>
+    public void SimulateDoubleClick(Point2 worldPoint)
+    {
+        var pos = _view.ToScreen(worldPoint);
+        _cursorScreen = pos;
+        if (_tool is SelectTool)
+        {
+            if (HitTest(pos).FirstOrDefault() is { } hit) EntityDoubleClicked?.Invoke(this, hit);
+            return;
+        }
+        if (_tool.DoubleClick(pos, Snap(_view.ToWorld(pos), pos))) InvalidateVisual();
+    }
+
     public void SimulateClick(Point2 worldPoint, KeyModifiers mods = KeyModifiers.None)
     {
         var pos = _view.ToScreen(worldPoint);

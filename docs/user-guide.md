@@ -349,8 +349,11 @@ operations machine, and drawings also store them as plain polylines, so CamBam s
 - **From existing objects:** Edit ▸ Convert To ▸ **Sketch** turns the selected polylines, lines, arcs, circles and
   rectangles into one sketch in their place. Ends that meet stay joined (also with the origin), horizontal and vertical
   lines keep their direction and smooth joins of arcs stay tangent; there are no dimensions yet, so double-click the
-  sketch and add them. Operations that used the objects use the sketch. The objects must lie at one height (Z); at most
-  1500 segments at once.
+  sketch and add them. Operations that used the objects use the sketch; when one used only some of them, BamCam says
+  so, because it now machines the whole sketch. The objects must lie at one height (Z); at most 1500 segments at once.
+- **Profiles on a sketch:** outlines inside other outlines of the same sketch are holes. An outside profile cuts the
+  plate outside and its holes inside, an inside profile the other way round, so one profile is enough for a part with
+  holes.
 
 **Scripts menu:** your own C# scripts as `.csx` files, run with a click. They can read and change the whole drawing.
 New, edit, check and run them in the script editor, or copy files into the script folder. Before a file runs for the
