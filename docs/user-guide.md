@@ -18,7 +18,11 @@ Download the package for your system from the [releases](https://github.com/mott
   the browser: the app is not notarised, so macOS asks first. Try to open it once, then choose "Open Anyway" in System
   Settings ▸ Privacy & Security (before macOS 15: right click ▸ Open), or run
   `xattr -dr com.apple.quarantine /Applications/BamCam.app` in Terminal.
-- **Linux:** the `.deb` (Debian, Ubuntu, Linux Mint, LinuxCNC) or `.rpm` (Fedora, openSUSE) for x64 or arm64,
+- **Linux:** in a terminal
+  `curl -fsSL https://raw.githubusercontent.com/mottobug/BamCam/main/install-linux.sh | bash` installs the latest
+  release with the package manager (the `.deb` with apt, the `.rpm` with dnf, zypper or rpm; run it again to update;
+  `| bash -s -- --beta` for the newest beta, `--user` without root into `~/.local`). Or by hand: the `.deb` (Debian,
+  Ubuntu, Linux Mint, LinuxCNC) or `.rpm` (Fedora, openSUSE) for x64 or arm64,
   installed with the package manager: `sudo apt install ./BamCam-x.y.z-linux-x64.deb` or
   `sudo dnf install ./BamCam-x.y.z-linux-x64.rpm`. That gives the command `bamcam`, a menu entry and the file type; a
   newer package is installed the same way over it, and `sudo apt remove bamcam` / `sudo dnf remove bamcam` removes it.

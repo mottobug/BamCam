@@ -30,7 +30,7 @@ while [ $# -gt 0 ]; do
 done
 
 if [ "$(uname -s)" != "Darwin" ]; then
-    echo "This script is for macOS. Linux: see https://github.com/$repo/releases (deb, rpm, AppImage)." >&2
+    echo "This script is for macOS. Linux: install-linux.sh; Windows: see https://github.com/$repo/releases" >&2
     exit 1
 fi
 

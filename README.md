@@ -131,7 +131,17 @@ This puts the latest release for your Mac (Apple Silicon or Intel) into `/Applic
 again to update. `| bash -s -- --beta` takes the newest beta, `--user` installs into `~/Applications`. See
 [install-macos.sh](install-macos.sh).
 
-Downloaded the `.zip` in the browser instead? Try to open BamCam once, then click "Open Anyway" in System Settings ▸
+**Installing on Linux:** the latest release with the system's package manager (the `.deb` with apt on Debian, Ubuntu,
+Mint; the `.rpm` with dnf, zypper or rpm on Fedora, openSUSE):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mottobug/BamCam/main/install-linux.sh | bash
+```
+
+Run it again to update. `| bash -s -- --beta` takes the newest beta, `--user` installs without root into `~/.local`,
+`--version 0.9.6` a given version. See [install-linux.sh](install-linux.sh).
+
+Downloaded the macOS `.zip` in the browser instead? Try to open BamCam once, then click "Open Anyway" in System Settings ▸
 Privacy & Security (macOS 15 and later; before, right click ▸ Open), or remove the download flag in Terminal:
 
 ```bash

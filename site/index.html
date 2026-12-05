@@ -312,6 +312,8 @@ footer p { margin: 6px 0; }
     <p class="platforms" style="text-align:left">On macOS, install BamCam from Terminal and it starts without a warning (run it again to update):<br>
       <code>curl -fsSL https://raw.githubusercontent.com/mottobug/BamCam/main/install-macos.sh | bash</code><br>
       The app has no Apple developer certificate, so after a download in the browser macOS asks first: try to open it once, then choose “Open Anyway” in System Settings ▸ Privacy &amp; Security, or run <code>xattr -dr com.apple.quarantine /Applications/BamCam.app</code>.</p>
+    <p class="platforms" style="text-align:left">On Linux, one line installs the latest release with your package manager (<code>.deb</code> with apt, <code>.rpm</code> with dnf or zypper; run it again to update, add <code>-s -- --beta</code> after <code>bash</code> for the newest beta):<br>
+      <code>curl -fsSL https://raw.githubusercontent.com/mottobug/BamCam/main/install-linux.sh | bash</code></p>
   </div>
 </section>
 </main>
