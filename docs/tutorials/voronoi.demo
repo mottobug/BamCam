@@ -1,0 +1,62 @@
+# BamCam tutorial: the community plugin Voronoi Pattern by Geoffrey G Roy – a panel filled with Voronoi cells as pockets
+# with walls between them, then machined.
+# Steps: see docs/tutorials/README.md. The plugin is installed from its ZIP of the release (in a recording it is loaded
+# from the plugins folder next to the program).
+
+title de: Plugin Voronoi-Muster: Zellen als Taschen | en: Voronoi Pattern plugin: cells as pockets
+order 14
+size 1280 720
+fps 25
+pace 1.4
+
+open ../../examples_to_test/Voronoi (video).cb
+zoom
+caption de: Das Community-Plugin Voronoi-Muster von Geoffrey Roy füllt eine geschlossene Form mit Zellen | en: The community plugin Voronoi Pattern by Geoffrey Roy fills a closed shape with cells
+wait 0.5
+caption de: Hier eine Platte von 120 mal 80 mm mit runden Ecken: sie auswählen | en: Here a panel of 120 by 80 mm with rounded corners: select it
+say de: Hier eine Platte von 120 mal 80 Millimetern mit runden Ecken: sie auswählen | en: Here a panel of 120 by 80 millimeters with rounded corners: select it
+click 60,0
+wait 0.5
+
+caption de: Dann Plugins, Voronoi-Muster: ein Fenster mit den Werten und einer Vorschau | en: Then Plugins, Voronoi Pattern: a window with the values and a preview
+menu de: Plugins > Voronoi-Muster... | en: Plugins > Voronoi Pattern...
+wait 0.5
+caption de: Die Ausgangspunkte liegen auf einem Sechseckraster, 14 mm auseinander | en: The seed points lie on a hexagonal grid, 14 mm apart
+say de: Die Ausgangspunkte liegen auf einem Sechseckraster, 14 Millimeter auseinander | en: The seed points lie on a hexagonal grid, 14 millimeters apart
+value Grid Hexagonal
+value Spacing 14
+caption de: Ohne Zufallsversatz entstehen regelmäßige Waben | en: Without perturbation they make a regular honeycomb
+value Perturbation 0
+wait 1
+caption de: Mit Zufallsversatz werden die Zellen unregelmäßig, wie gewachsen | en: With perturbation the cells become irregular, as if grown
+value Perturbation 0.6
+value Seed 7
+wait 1
+caption de: Mit einer Stegbreite von 3 mm werden die Zellen zu Taschen mit Stegen dazwischen | en: With a border thickness of 3 mm the cells become pockets with walls between them
+say de: Mit einer Stegbreite von 3 Millimetern werden die Zellen zu Taschen mit Stegen dazwischen | en: With a border thickness of 3 millimeters the cells become pockets with walls between them
+value Thickness 3
+caption de: Zu kleine Zellen am Rand lässt die Mindestgröße weg | en: The minimum size leaves out cells at the edge that are too small
+value MinimumSize 5
+wait 0.5
+ok
+zoom
+highlight tree
+caption de: Die Zellen liegen auf einer neuen Ebene und sind ausgewählt | en: The cells are on a new layer and selected
+wait 1
+highlight none
+
+caption de: Gleich eine Tasche daraus: Bearbeitung, Tasche, mit einem 3-mm-Fräser, 3 mm tief | en: Make a pocket of them right away: Machining, Pocket, with a 3 mm tool, 3 mm deep
+say de: Gleich eine Tasche daraus: Bearbeitung, Tasche, mit einem 3-Millimeter-Fräser, 3 Millimeter tief | en: Make a pocket of them right away: Machining, Pocket, with a 3 millimeter tool, 3 millimeters deep
+menu Machining > Pocket
+property ToolDiameter 3
+property TargetDepth -3
+property DepthIncrement 1.5
+button Generate toolpaths (Ctrl+T)
+wait 1.5
+
+caption de: Die Simulation zeigt die Platte mit den Waben | en: The simulation shows the panel with the honeycomb
+button 3D simulation (Ctrl+Shift+T)
+wait 10
+close
+caption de: Jeder Lauf legt eine neue Ebene an; mit Zufallsstartwert 0 wird jedes Muster anders | en: Each run makes a new layer; with random seed 0 every pattern is different
+wait 1.5
