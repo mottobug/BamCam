@@ -216,10 +216,18 @@ public sealed partial class DrawingView : Control, IToolHost
         }
         if (props.IsMiddleButtonPressed)
         {
-            BeginDrag(DragMode.Pan, pos, e, MouseButton.Middle);
+            // Middle Drag: the middle button rotates, with Ctrl or Shift it pans.
+            var rotate = Settings.RotationMode == RotationMode.MiddleDrag &&
+                         !e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            BeginDrag(rotate ? DragMode.Rotate : DragMode.Pan, pos, e, MouseButton.Middle);
             return;
         }
-        if (props.IsRightButtonPressed) return;
+        if (props.IsRightButtonPressed)
+        {
+            // Right Drag: the right button rotates; released without moving it opens the context menu.
+            if (Settings.RotationMode == RotationMode.RightDrag) BeginDrag(DragMode.Rotate, pos, e, MouseButton.Right);
+            return;
+        }
 
         if (props.IsLeftButtonPressed && e.ClickCount == 2 && _tool is SelectTool && HitTest(pos).FirstOrDefault() is { } hit)
         {
@@ -415,11 +423,20 @@ public sealed partial class DrawingView : Control, IToolHost
                 e.Pointer.Capture(this);
                 return;
             }
-            var wasPan = _drag == DragMode.Pan;
+            var wasRotate = _drag == DragMode.Rotate;
             _drag = DragMode.None;
+            if (!_dragMoved && wasRotate && e.InitialPressMouseButton is MouseButton.Middle or MouseButton.Right)
+            {
+                // A click of the button that rotates (Middle Drag, Right Drag) is a click: the view stays as it was.
+                _view.SetRotation(_rotYaw0, _rotPitch0);
+                InvalidateVisual();
+            }
             // A middle click without movement is a "finish" command for tools.
-            if (wasPan && !_dragMoved && e.InitialPressMouseButton == MouseButton.Middle)
+            if (!_dragMoved && e.InitialPressMouseButton == MouseButton.Middle)
                 _tool.PointerReleased(pos, Snap(_view.ToWorld(pos), pos), MouseButton.Middle, e.KeyModifiers);
+            // Right Drag: a right click without movement opens the context menu.
+            if (!_dragMoved && wasRotate && e.InitialPressMouseButton == MouseButton.Right)
+                ContextMenuRequested?.Invoke(this, pos);
             return;
         }
 
@@ -1130,9 +1147,11 @@ public sealed partial class DrawingView : Control, IToolHost
 /// <summary>Display options of the drawing view (View menu toggles and colours).</summary>
 /// <summary>
 /// How the view is rotated (as CamBam's Rotation Mode): Alt + left drag; or hold the middle (LeftMiddle) or the right
-/// button (LeftRight) and drag with the left one, the held button may then be released.
+/// button (LeftRight) and drag with the left one, the held button may then be released. MiddleDrag: the middle button
+/// alone rotates, with Ctrl or Shift it pans. RightDrag: the right button alone rotates, a right click without moving
+/// still opens the context menu.
 /// </summary>
-public enum RotationMode { AltLeft, LeftMiddle, LeftRight }
+public enum RotationMode { AltLeft, LeftMiddle, LeftRight, MiddleDrag, RightDrag }
 
 public sealed class ViewSettings
 {

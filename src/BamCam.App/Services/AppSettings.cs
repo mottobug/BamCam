@@ -86,7 +86,7 @@ public sealed class AppSettings
     [Category("Drawing"), DisplayName("Repeat Commands"), Description("Drawing commands restart after finishing an object until Esc.")]
     public bool RepeatCommands { get; set; } = true;
     [Category("Drawing"), DisplayName("Rotation Mode"),
-     Description("Mouse buttons that rotate the view: Alt + left drag; Left Middle: hold the middle button and drag with the left one; Left Right: hold the right button and drag with the left one (for mice without a middle button). Alt + left drag works in every mode.")]
+     Description("Mouse buttons that rotate the view: Alt + left drag; Left Middle: hold the middle button and drag with the left one; Left Right: hold the right button and drag with the left one (for mice without a middle button); Middle Drag: drag with the middle button (Ctrl or Shift + middle button pans); Right Drag: drag with the right button (a right click without moving opens the context menu). Alt + left drag works in every mode.")]
     public RotationMode RotationMode { get; set; } = RotationMode.AltLeft;
     [Category("Drawing"), DisplayName("Snap To Grid")] public bool SnapToGrid { get; set; } = true;
     [Category("Drawing"), DisplayName("Snap To Points")] public bool SnapToPoints { get; set; }

@@ -59,7 +59,8 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
         else if (LeadIn.LeadMoveType == LeadMoveType.Spiral && loop.Closed && z < prevZ - 1e-9)
         {
             mb.MoveToAndPlunge(loop.Start.ToPoint3(prevZ), ctx.PlungeFeed, prevZ);
-            Ramp(loop, prevZ, z);
+            if (tabs.Count > 0 && z < TabTop - 1e-9) RampOverTabs(loop, prevZ, z, tabs);
+            else Ramp(loop, prevZ, z);
             if (helixContinues) return;
         }
         else if (LeadIn.LeadMoveType == LeadMoveType.Spiral && !loop.Closed && loop.Points.Count > 1 && z < prevZ - 1e-9)
@@ -154,6 +155,68 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
                 for (var k = idx + 1; k < segments.Count; k++)
                     mb.Segment(segments[k] with { End = segments[k].End with { Z = toZ } }, ctx.CutFeed);
                 return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The spiral entry of a loop with holding tabs that ramps below their top: along the points of the loop, lifted
+    /// to the top of each tab where it passes one (straight up before it, down again after it), as the flat laps do.
+    /// Like <see cref="Ramp"/> it ends at the start of the loop, the rest of the lap after the ramp at depth.
+    /// </summary>
+    private void RampOverTabs(Loop loop, double fromZ, double toZ, IReadOnlyList<TabInterval> tabs)
+    {
+        var pts = new List<Point2>(loop.Points) { loop.Points[0] };
+        var len = loop.Length;
+        if (len < 1e-9) return;
+        var angle = LeadIn.SpiralAngle;
+        var rampFeed = LeadIn.LeadMoveFeedrate > 0 ? LeadIn.LeadMoveFeedrate : ctx.CutFeed;
+        var rampLen = angle > 0.01 ? (fromZ - toZ) / Math.Tan(Angles.ToRadians(angle)) : len;
+        double RampZ(double s) => fromZ - (fromZ - toZ) * Math.Min(s, rampLen) / rampLen;
+        bool InTab(double s)
+        {
+            var m = s - Math.Floor(s / len) * len;
+            return tabs.Any(t => m > t.Start + 1e-9 && m < t.End - 1e-9);
+        }
+        // Whole laps until the ramp has reached the depth, so that it ends at the start of the loop.
+        var laps = Math.Max(1, (int)Math.Ceiling(rampLen / len - 1e-9));
+        var z = fromZ;
+        double walked = 0;
+        for (var lap = 0; lap < laps; lap++)
+        {
+            for (var i = 1; i < pts.Count; i++)
+            {
+                var a = pts[i - 1];
+                var b = pts[i];
+                var segLen = Point2.Distance(a, b);
+                if (segLen < 1e-12) continue;
+                // Pieces between the ends of the tabs and the end of the ramp.
+                var cuts = new List<double> { walked, walked + segLen };
+                foreach (var t in tabs)
+                    foreach (var edge in new[] { t.Start, t.End })
+                    {
+                        var at = lap * len + edge;
+                        if (at > walked + 1e-9 && at < walked + segLen - 1e-9) cuts.Add(at);
+                    }
+                if (rampLen > walked + 1e-9 && rampLen < walked + segLen - 1e-9) cuts.Add(rampLen);
+                cuts.Sort();
+                for (var k = 1; k < cuts.Count; k++)
+                {
+                    var s0 = cuts[k - 1];
+                    var s1 = cuts[k];
+                    if (s1 - s0 < 1e-12) continue;
+                    var tab = InTab((s0 + s1) / 2);
+                    var z0 = tab ? Math.Max(RampZ(s0), TabTop) : RampZ(s0);
+                    var z1 = tab ? Math.Max(RampZ(s1), TabTop) : RampZ(s1);
+                    var p0 = Point2.Lerp(a, b, (s0 - walked) / segLen);
+                    var p1 = Point2.Lerp(a, b, (s1 - walked) / segLen);
+                    // Straight up onto a tab, straight down after it.
+                    if (z0 > z + 1e-9) mb.Rapid(p0.ToPoint3(z0));
+                    else if (z0 < z - 1e-9) mb.Line(p0.ToPoint3(z0), ctx.PlungeFeed);
+                    mb.Line(p1.ToPoint3(z1), s0 < rampLen - 1e-9 ? rampFeed : ctx.CutFeed);
+                    z = z1;
+                }
+                walked += segLen;
             }
         }
     }
