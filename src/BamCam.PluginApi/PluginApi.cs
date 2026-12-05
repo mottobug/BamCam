@@ -83,7 +83,15 @@ public interface IPluginHost
 }
 
 /// <summary>A file type: its name in file dialogs and its extensions (".xyz").</summary>
-public sealed record FileFormat(string Name, params string[] Extensions);
+public sealed record FileFormat(string Name, params string[] Extensions)
+{
+    /// <summary>
+    /// File ▸ Open and drag and drop add a file of this format to the open drawing (as STL files are), instead of
+    /// replacing the drawing with it (as .cb files do). For models of parts, e.g. STEP: several files one after the other
+    /// end up together. File ▸ Insert File always adds.
+    /// </summary>
+    public bool AddsToDrawing { get; init; }
+}
 
 /// <summary>What a post processor macro of a plugin sees.</summary>
 public sealed record PostMacroContext(CadDocument Document, MachineOp? Operation, string? Arguments);

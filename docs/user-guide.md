@@ -670,7 +670,8 @@ fills do not matter: the outline of each path is imported, not the width of its 
 **STEP and IGES** (`.step`, `.stp`, `.iges`, `.igs`, from Fusion, SolidWorks, FreeCAD, Onshape and other 3D CAD
 programs) are read by the plugin *STEP/IGES Import*, which comes as a ZIP of its own for each system
 (`BamCam.StepImport-<version>-<platform>.zip` in the release; install it with Tools ▸ Plugins ▸ Install from ZIP). Then
-File ▸ Open, File ▸ Insert File or drag and drop read them:
+File ▸ Open, File ▸ Insert File or drag and drop add them to the open drawing, so several parts one after the other
+end up together (each insertion one undo step):
 
 - each solid as a mesh on the layer *Bodies*, at most 0.02 mm off the exact surfaces, for 3D profiles and the
   simulation (faces that belong to no solid come as one more mesh);

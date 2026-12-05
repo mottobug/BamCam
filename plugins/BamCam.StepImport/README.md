@@ -1,7 +1,7 @@
 # STEP/IGES Import
 
 Opens STEP (`.step`, `.stp`) and IGES (`.iges`, `.igs`) files from 3D CAD programs (Fusion, SolidWorks, FreeCAD,
-Onshape, ...) in BamCam: **File ▸ Open**.
+Onshape, ...) in BamCam: **File ▸ Open**, **File ▸ Insert File** or drag and drop add them to the open drawing.
 
 - **Bodies** (layer *Bodies*): each solid as a triangle mesh, at most 0.02 mm off the exact surfaces, for 3D profiles
   and the simulation. Faces that belong to no solid come as one more mesh.
@@ -18,4 +18,5 @@ runs, the plugin checks its files against the checksums of the build.
 `linux-x64`, `linux-arm64`, `osx-x64` or `osx-arm64`), in BamCam with **Tools ▸ Plugins... ▸ Install from ZIP...**.
 
 - **Version:** 1.0.0
+- **Needs BamCam:** 0.9.7-beta.5 or later
 - **Licence:** MIT (the plugin); Open CASCADE: LGPL 2.1 with the OCCT exception

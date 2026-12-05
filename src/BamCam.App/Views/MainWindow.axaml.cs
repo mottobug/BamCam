@@ -145,7 +145,7 @@ public partial class MainWindow : Window
             activatable.Activated += async (_, e) =>
             {
                 if (e is Avalonia.Controls.ApplicationLifetimes.FileActivatedEventArgs files &&
-                    files.Files.FirstOrDefault()?.TryGetLocalPath() is { } path && await ConfirmDiscard())
+                    files.Files.FirstOrDefault()?.TryGetLocalPath() is { } path && (AddsToDrawing(path) || await ConfirmDiscard()))
                     OpenPath(path);
             };
         Closing += OnClosing;
@@ -711,6 +711,15 @@ public partial class MainWindow : Window
             Log(F("Error opening {0}: {1}", path, ex.Message));
             return;
         }
+        await InsertDrawing(path, source);
+    }
+
+    /// <summary>
+    /// Adds a read drawing to the open one (File ▸ Insert File, and File ▸ Open of formats that add, e.g. STEP): its
+    /// objects on their layers, scaled when the units differ, its operations on request; one undo step.
+    /// </summary>
+    private async Task InsertDrawing(string path, CadDocument source)
+    {
         var doc = _session.Document;
         var withOperations = false;
         var operations = source.Parts.Sum(p => p.Operations.Count);
@@ -762,6 +771,16 @@ public partial class MainWindow : Window
         View.ZoomToFit();
     }
 
+    /// <summary>
+    /// Whether opening <paramref name="path"/> adds it to the drawing (STL, formats of plugins that add, e.g. STEP)
+    /// instead of replacing the drawing: then there is nothing to ask about unsaved changes.
+    /// </summary>
+    private bool AddsToDrawing(string path)
+    {
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        return ext == ".stl" || ext is not (".cb" or ".dxf" or ".svg") && _plugins.Importers.FirstOrDefault(i => i.Handles(path)) is { Format.AddsToDrawing: true };
+    }
+
     private void OpenPath(string path)
     {
         try
@@ -778,6 +797,12 @@ public partial class MainWindow : Window
             {
                 // Anything else is treated as G-code and back-plotted as an NC File operation.
                 InsertNcFile(path);
+                return;
+            }
+            if (importer is { Format.AddsToDrawing: true })
+            {
+                // A model of a part (STEP, ...): added to the open drawing, as an STL file is.
+                _ = InsertDrawing(path, importer.Read!(path));
                 return;
             }
             if (importer != null)
@@ -945,8 +970,8 @@ public partial class MainWindow : Window
         if (files?.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
         // A dropped script only joins the Scripts menu; it does not run.
         if (Path.GetExtension(path).Equals(ScriptLibrary.Extension, StringComparison.OrdinalIgnoreCase)) _ = AddScriptFile(path);
-        // A dropped drawing replaces this one: unsaved changes are asked about first.
-        else if (await ConfirmDiscard()) OpenPath(path);
+        // A dropped drawing replaces this one (unsaved changes are asked about first); an STL or STEP file is added.
+        else if (AddsToDrawing(path) || await ConfirmDiscard()) OpenPath(path);
     }
 
     private async void OnClosing(object? sender, WindowClosingEventArgs e)

@@ -328,8 +328,11 @@ host.AddImporter(format, path => { var doc = new CadDocument(); /* read */ retur
 host.AddExporter(format, (doc, path) => { /* write */ });
 ```
 
-Importers appear in File ▸ Open (the drawing replaces the open one; saving asks for a .cb file name), exporters in
-File ▸ Export. The built-in formats (.cb, .dxf, .stl) keep their own readers.
+Importers appear in File ▸ Open (the drawing replaces the open one; saving asks for a .cb file name) and in File ▸
+Insert File (added to the open drawing), exporters in File ▸ Export. A format of models of parts can add to the open
+drawing with File ▸ Open and drag and drop as well, as STL files do: `new FileFormat("STEP", ".step", ".stp") {
+AddsToDrawing = true }` (several files one after the other then end up together; needs BamCam 0.9.7-beta.5 or later).
+The built-in formats (.cb, .dxf, .svg, .stl) keep their own readers.
 
 A parametric object can show parameters depending on its values by overriding `HiddenParameters`, as
 [`plugins/BamCam.SquirclePlugin`](../plugins/BamCam.SquirclePlugin) does for its two kinds of shape. The same shapes

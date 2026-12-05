@@ -13,8 +13,9 @@ public sealed class StepImportPlugin : IBamCamPlugin
     public void Initialize(IPluginHost host)
     {
         var german = host.Language == "de";
-        host.AddImporter(new FileFormat(german ? "STEP (3D-CAD)" : "STEP (3D CAD)", ".step", ".stp"), path => OcctImport.Read(path, german));
-        host.AddImporter(new FileFormat(german ? "IGES (3D-CAD)" : "IGES (3D CAD)", ".iges", ".igs"), path => OcctImport.Read(path, german));
+        // Parts are added to the open drawing, also with File ▸ Open: several files one after the other end up together.
+        host.AddImporter(new FileFormat(german ? "STEP (3D-CAD)" : "STEP (3D CAD)", ".step", ".stp") { AddsToDrawing = true }, path => OcctImport.Read(path, german));
+        host.AddImporter(new FileFormat(german ? "IGES (3D-CAD)" : "IGES (3D CAD)", ".iges", ".igs") { AddsToDrawing = true }, path => OcctImport.Read(path, german));
     }
 }
 
