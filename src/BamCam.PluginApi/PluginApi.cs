@@ -178,6 +178,17 @@ public interface ICommandContext
     Task<string?> AskOpenFile(string title, string filterName, params string[] patterns) => Task.FromResult<string?>(null);
 
     /// <summary>
+    /// Asks where to save a file, in BamCam's file dialog: <paramref name="suggestedName"/> is the name offered (e.g.
+    /// "shapes.txt"), <paramref name="filterName"/> and <paramref name="patterns"/> (e.g. "DSM import", "*.txt") the file
+    /// types; the first pattern gives the extension added to a name typed without one. An existing file is only chosen
+    /// after the user agreed to replace it. The full path, or null when cancelled (or in a host that does not offer
+    /// this); the plugin writes the file itself. In a recorded tutorial the script chooses the name, in the recording's
+    /// folder.
+    /// </summary>
+    Task<string?> AskSaveFile(string title, string suggestedName, string filterName, params string[] patterns) =>
+        Task.FromResult<string?>(null);
+
+    /// <summary>
     /// Starts an interactive tool in the drawing (picking points with the mouse). The command returns at once; the
     /// tool runs until it calls <see cref="IToolContext.End"/> or the user presses Esc.
     /// </summary>

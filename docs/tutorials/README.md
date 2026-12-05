@@ -29,7 +29,7 @@ One step per line; `#` starts a comment. Coordinates are drawing coordinates in 
 | `key H` | Presses a key (`H`, `Escape`, `Enter`, ...); right after `tree`, `key Delete` deletes that entry of the drawing tree |
 | `answer 12` | Answers the next value prompt, typed visibly; put it **before** the click that opens the prompt |
 | `menu Edit > Select All` | Opens a menu of the menu bar and clicks an entry (submenus with more `>`); the menus are drawn over the window. The texts in English, translated into the language of the video; for entries of plugins, which BamCam does not translate: `menu de: Bearbeiten > Bögen entfernen \| en: Edit > Remove Arcs` |
-| `file Band.nc` | The file the next file dialog of a plugin chooses (`ICommandContext.AskOpenFile`), its name typed visibly: in the recording's folder (e.g. the G-code written by `gcode`), else next to the script; put it **before** the step that opens the dialog |
+| `file Band.nc` | The file the next file dialog of a plugin chooses, its name typed visibly. To open (`ICommandContext.AskOpenFile`): in the recording's folder (e.g. the G-code written by `gcode`), else next to the script. To save (`AskSaveFile`): the name in the recording's folder (without a `file` step the suggested name). Put it **before** the step that opens the dialog |
 | `show Band_wrapped.nc` | Shows a text file as `gcode` shows the G-code (in the recording's folder, else next to the script); `close` hides it |
 | `zoom` | Zoom to fit |
 | `value Width 160` | Sets a field of the open window of values (the window of a plugin, e.g. the boxes plugin): the name of the property, then the value (true / false for a check box) |

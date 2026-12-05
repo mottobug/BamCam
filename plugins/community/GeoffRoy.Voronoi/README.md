@@ -3,7 +3,7 @@
 Fills a closed shape with a Voronoi pattern: cells grown around a grid of points that are moved a little at random.
 With a border thickness the cells come out as separate pockets with walls of that thickness between them, ready to machine (for example as a pocket operation).
 
-- **Author:** Author
+- **Author:** Geoffrey G Roy
 - **Version:** 1.0.3
 - **Licence:** MIT
 - **Needs BamCam:** 0.9.2 or later (uses `AskValues`)

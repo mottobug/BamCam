@@ -43,6 +43,11 @@
   </ItemGroup>
   -->
 
+  <!-- The German texts of the window (BamCam reads lang/*.json next to the plugin's DLL). -->
+  <ItemGroup>
+    <None Update="lang\de.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <Target Name="CheckBamCamDir" BeforeTargets="ResolveAssemblyReferences"
           Condition="!Exists('..\..\..\src\BamCam.PluginApi\BamCam.PluginApi.csproj') and !Exists('$(BamCamDir)BamCam.PluginApi.dll')">
     <Error Text="BamCam was not found. Build with -p:BamCamDir=&quot;folder of BamCam.exe\&quot; or set BamCamDir in this .csproj." />

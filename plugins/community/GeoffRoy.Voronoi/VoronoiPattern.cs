@@ -1,6 +1,6 @@
 using BamCam.Core.Geometry;
 
-namespace Author.Voronoi;
+namespace GeoffRoy.Voronoi;
 
 /// <summary>What <see cref="VoronoiPattern.Build"/> made.</summary>
 internal sealed class PatternResult

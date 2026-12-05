@@ -1,0 +1,12 @@
+// German texts of the DSMExport plugin: the fields of its window (the English text is the key).
+// "Tolerance" (Toleranz) is already translated by BamCam itself.
+{
+  "Output Type": "Ausgabe",
+  "Line Type": "Linienart",
+  "Straight Lines: every shape as straight lines. Splines: arcs, circles and splines as splines, straight lines as lines.": "Gerade Linien: jede Form aus geraden Linien. Splines: Bögen, Kreise und Splines als Splines, gerade Linien als Linien.",
+  "Fit": "Anpassen",
+  "Splines only: DSM fits the splines to the points (fit=true in the file).": "Nur Splines: DSM passt die Splines an die Punkte an (fit=true in der Datei).",
+  "Largest distance between a curve and the straight lines that replace it. Splines take points ten times as far apart.": "Größter Abstand zwischen einer Kurve und den geraden Linien, die sie ersetzen. Splines nehmen Punkte in zehnfachem Abstand.",
+  "Straight Lines": "Gerade Linien",
+  "Splines": "Splines",
+}

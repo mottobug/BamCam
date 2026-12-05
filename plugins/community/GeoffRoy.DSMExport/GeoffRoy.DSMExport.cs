@@ -1,451 +1,184 @@
-﻿//====================================
+﻿// ============================================================================
+// DSMExport - BamCam plugin (C#, .NET 10)
 //
-//===================================
-using Avalonia;
-using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Controls.Platform;
-using Avalonia.Controls.Shapes;
-using Avalonia.Platform.Storage;
-using Avalonia.Threading;
-using BamCam.Core.Geometry;   // Point2, Point3
-using BamCam.Core.Model;      // SurfaceEntity
-using BamCam.Plugins;         // IBamCamPlugin, IPluginHost, PluginCommand
-using System;
-using System.Collections.Generic;
+// Plugins ▸ DSMExport...: writes the selected point lists, lines, rectangles, polylines, arcs, circles and splines as a
+// text file that the free version of DesignSpark Mechanical (DSM) imports (its "+File" button). Each shape is a block
+// of lines "0 x y" in drawing coordinates, the blocks separated by an empty line; DSM draws a block as a polyline or as
+// a spline through its points.
+// ============================================================================
 using System.ComponentModel;
-using System.ComponentModel.Design;
-using System.Diagnostics;
-using System.Linq;
-using System.Net.NetworkInformation;
-using System.Reflection.Metadata;
-using System.Threading.Tasks;
-using System.Transactions;
+using System.Globalization;
+using System.Text;
+using BamCam.Core.Geometry;
+using BamCam.Core.Model;
+using BamCam.Plugins;
 
+namespace GeoffRoy.DSMExport;
 
-namespace DSMExport
+public sealed class DSMExportPlugin : IBamCamPlugin
 {
-
-    public sealed class DSMExportPlugin : IBamCamPlugin
+    public void Initialize(IPluginHost host)
     {
-        public void Initialize(IPluginHost host)
+        var german = host.Language == "de";
+        host.AddCommand(new PluginCommand
         {
-            var german = host.Language == "de";
-            host.AddCommand(new PluginCommand
-            {
-                Header = german ? "_DSMExport..." : "_DSMExport...",
-                Menu = "Plugins",                  // "Plugins", "Draw", "Edit" or "Machining"
-                Description = german ? "Exportiert ausgewählte Zeilen in die DSM-Importdatei (.txt)." : "Exports selected lines to DSM import file (.txt)",
-                RequiresSelection = true,
-                Execute = async ctx => await DSMExportCommand.Run(ctx, german),
+            Header = "_DSMExport...",
+            Menu = "Plugins",
+            Description = german
+                ? "Exportiert die ausgewählten Formen als Importdatei (.txt) für DesignSpark Mechanical."
+                : "Exports the selected shapes as an import file (.txt) for DesignSpark Mechanical.",
+            RequiresSelection = true,
+            Execute = ctx => DSMExportCommand.Run(ctx, german),
+        });
+    }
+}
 
-            });
+/// <summary>How the shapes are written for DSM.</summary>
+public enum OutputType
+{
+    /// <summary>Every shape as a polyline of straight lines (curves flattened within the tolerance).</summary>
+    [Description("Straight Lines")] StraightLine,
+
+    /// <summary>Arcs, circles and splines as splines through points on them, straight lines as lines.</summary>
+    [Description("Splines")] Spline,
+}
+
+/// <summary>The values of the export window (the English texts are the keys of lang/de.json).</summary>
+public sealed class DSMExportValues
+{
+    [Category("Output Type"), DisplayName("Line Type"),
+     Description("Straight Lines: every shape as straight lines. Splines: arcs, circles and splines as splines, straight lines as lines.")]
+    public OutputType LineType { get; set; } = OutputType.StraightLine;
+
+    [Category("Output Type"), DisplayName("Fit"),
+     Description("Splines only: DSM fits the splines to the points (fit=true in the file).")]
+    public bool Fit { get; set; }
+
+    [Category("Output Type"), DisplayName("Tolerance"),
+     Description("Largest distance between a curve and the straight lines that replace it. Splines take points ten times as far apart.")]
+    public double Tolerance { get; set; } = 0.1;
+}
+
+internal static class DSMExportCommand
+{
+    /// <summary>The values of the last use in this session.</summary>
+    private static readonly DSMExportValues Last = new();
+
+    public static async Task Run(ICommandContext ctx, bool german)
+    {
+        if (!await ctx.AskValues("DSMExport", Last)) return;
+        if (!(Last.Tolerance > 0))
+        {
+            ctx.Log(german ? "DSMExport: Die Toleranz muss größer als 0 sein." : "DSMExport: the tolerance must be greater than 0.");
+            return;
+        }
+        var text = new StringBuilder(Header(Last));
+        var shapes = 0;
+        foreach (var entity in ctx.Selection)
+            if (Write(text, entity, Last)) shapes++;
+        if (shapes == 0)
+        {
+            ctx.Log(german
+                ? "DSMExport: Keine passenden Formen ausgewählt (Punktliste, Linie, Rechteck, Polylinie, Bogen, Kreis, Spline)."
+                : "DSMExport: no shapes to export selected (point list, line, rectangle, polyline, arc, circle, spline).");
+            return;
         }
 
-
-
-
+        var path = await ctx.AskSaveFile(german ? "DSM-Export" : "DSM Export", "shapes.txt", german ? "DSM-Import" : "DSM import", "*.txt");
+        if (path == null) return;
+        try
+        {
+            await File.WriteAllTextAsync(path, text.ToString());
+            ctx.Log(german ? $"DSMExport: {shapes} Form(en) in {path} gespeichert." : $"DSMExport: {shapes} shape(s) saved as {path}.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ctx.Log($"DSMExport: {ex.Message}");
+        }
     }
 
-    public enum OutputType { StraightLine, Spline }
-    // public enum DimensionType { TwoD, ThreeD}
-
-    internal static class DSMExportCommand
+    /// <summary>The lines at the top of the file: 2D, polylines or splines, and the spline fit.</summary>
+    internal static string Header(DSMExportValues v)
     {
-
-        private static readonly DSMExportValues Last = new();    // keeps the values for the session
-        public static async Task<Task> Run(ICommandContext ctx, bool german)
+        var header = new StringBuilder();
+        Line(header, "3d=false");
+        if (v.LineType == OutputType.StraightLine)
+            Line(header, "Polyline=true");
+        else
         {
-            var entities = ctx.Selection;
-            bool validfound = false;
-            if (entities == null)
+            Line(header, "Polyline=false");
+            if (v.Fit)
             {
-                ctx.Log(german ? "Mindestens eine Entität muss ausgewählt werden." : "At least one entity must be selected.");
-                return Task.CompletedTask;
-            }
-
-            //var param1 = await ctx.AskNumber("DSMExport", "Param 1", 3);
-            //var param2 = await ctx.AskText("DSMExport", "Param 2", "AAA");
-            bool done = await ctx.AskValues("DSMExport", Last);
-
-
-
-            int numEntities = 0;
-            foreach (Entity entity in entities)
-            {
-                numEntities++;
-            }
-            ctx.Log($"DSMExport: Number of entities: {numEntities}");
-            ctx.Log($"LineType={Last.lineType}   Fit={Last.fit}  Tolerance={Last.tolerance}");
-
-            string outputText = "";
-
-            string data = GetData(ctx, Last, entities, out validfound);
-            outputText += headerText(Last);
-            outputText += data;
-            if (validfound)
-            {
-                saveData(ctx, outputText, german);
-            }
-
-            return Task.CompletedTask;
-        }
-
-        public static String headerText(DSMExportValues Last)
-        {
-            String header = "";
-            header += "3d=false" + Environment.NewLine;
-            if (Last.lineType == OutputType.StraightLine)
-            {
-                header += "Polyline=true" + Environment.NewLine;
-
+                Line(header, "fit=true");
+                Line(header, "fittol=" + v.Tolerance.ToString(CultureInfo.InvariantCulture));
             }
             else
-            {
-                header += "Polyline=false" + Environment.NewLine;
-                if (Last.fit) header += "fit=true" + Environment.NewLine + "fittol=" + Last.tolerance.ToString() + Environment.NewLine;
-                else header += "fit=false" + Environment.NewLine;
-            }
-
-            return header;
+                Line(header, "fit=false");
         }
-
-        //============================================
-        //  Get data for each entity selected
-        //============================================
-        public static string GetData(ICommandContext ctx, DSMExportValues Last, IReadOnlyList<Entity> entities, out bool validfound)
-        {
-            String data = "";
-            double Xp = 0.0;
-            double Yp = 0.0;
-
-            double Xp0 = 0.0;
-            double Yp0 = 0.0;
-            validfound = false;
-
-            foreach (Entity entity in entities)
-            {
-                if (entity is PointListEntity)
-                {
-                    PointListEntity points = (PointListEntity)entity;
-                    if (points == null) continue;
-                    validfound = true;
-                    foreach (Point3 point in points.Points)
-                    {
-                        Xp = point.X;
-                        Yp = point.Y;
-                        data += dataLine(Xp, Yp, 0);
-                        data += Environment.NewLine;
-                    }
-                }
-                else if (entity is LineEntity)
-                {
-                    LineEntity line = (LineEntity)entity;
-                    validfound = true;
-                    var paths = line.ToPaths();
-                    foreach (Path2 path in paths)
-                    {
-                        var vertices = path.Vertices.ToList();
-                        var startPoint = path.StartPoint;
-                        var endPoint = path.EndPoint;
-                        Xp = startPoint.X;
-                        Yp = startPoint.Y;
-                        data += dataLine(Xp, Yp, 0.0);
-                        Xp = endPoint.X;
-                        Yp = endPoint.Y;
-                        data += dataLine(Xp, Yp, 0.0);
-
-                    }
-                    data += Environment.NewLine;
-                }
-                if (entity is RectEntity)
-                {
-                    RectEntity rect = (RectEntity)entity;
-                    validfound = true;
-                    double width = rect.Width;
-                    double height = rect.Height;
-                    Xp = rect.LowerLeft.X;
-                    Yp = rect.LowerLeft.Y;
-                    if (Last.lineType == OutputType.StraightLine)
-                    {
-                        data += dataLine(Xp, Yp, 0);
-                        data += dataLine(Xp, Yp + height, 0);
-                        data += dataLine(Xp + width, Yp + height, 0);
-                        data += dataLine(Xp + width, Yp, 0);
-                        data += dataLine(Xp, Yp, 0);
-                    }
-                    else
-                    {
-                        data += dataLine(Xp, Yp, 0);
-                        data += dataLine(Xp, Yp + height, 0);
-                        data += Environment.NewLine;
-                        data += dataLine(Xp, Yp + height, 0);
-                        data += dataLine(Xp + width, Yp + height, 0);
-                        data += Environment.NewLine;
-                        data += dataLine(Xp + width, Yp + height, 0);
-                        data += dataLine(Xp + width, Yp, 0);
-                        data += Environment.NewLine;
-                        data += dataLine(Xp + width, Yp, 0);
-                        data += dataLine(Xp, Yp, 0);
-                    }
-                    data += Environment.NewLine;
-                }
-                else if (entity is PolylineEntity)
-                {
-                    PolylineEntity p = (PolylineEntity)entity;
-                    validfound = true;
-                    var paths = p.ToPaths();
-                    foreach (Path2 path in paths)
-                    {
-                        var vertices = path.Vertices.ToList();
-                        var points = new List<(double X, double Y)>();
-                        int segCount = path.Closed ? vertices.Count : vertices.Count - 1;
-                        var tpoints = new List<Point2>();
-                        
-                        int j = 0;
-                        if (Last.lineType == OutputType.StraightLine)
-                        {
-                            tpoints = path.Flatten(Last.tolerance);
-                            foreach (Point2 point in tpoints)
-                            {
-                                if (j == 0)
-                                {
-                                    Xp0 = point.X;
-                                    Yp0 = point.Y;
-                                }
-                                Xp = point.X;
-                                Yp = point.Y;
-
-                                data += dataLine(Xp, Yp, 0.0);
-
-                                j++;
-                            }
-
-
-
-                            if (p.Closed)
-                            {
-                                data += dataLine(Xp0, Yp0, 0);
-                            }
-                            data += Environment.NewLine;
-                        }
-                        else    // spline output
-                        {
-                            tpoints = path.Flatten(Last.tolerance);
-                            int n = tpoints.Count;
-                            for (int i = 0; i < n - 1; i++)
-                            {
-                                Xp0 = tpoints[i].X;
-                                Yp0 = tpoints[i].Y;
-                                data += dataLine(Xp0, Yp0, 0);
-                                Xp = tpoints[i + 1].X;
-                                Yp = tpoints[i + 1].Y;
-                                data += dataLine(Xp, Yp, 0);
-                                data += Environment.NewLine;
-                            }
-                            if (p.Closed)
-                            {
-                                Xp0 = tpoints[n - 1].X;
-                                Yp0 = tpoints[n - 1].Y;
-                                data += dataLine(Xp0, Yp0, 0);
-                                Xp = tpoints[0].X;
-                                Yp = tpoints[0].Y;
-                                data += dataLine(Xp, Yp, 0);
-                                data += Environment.NewLine;
-                            }
-
-                        }
-                    }
-
-                }
-                else if (entity is ArcEntity)
-                {
-                    ArcEntity arc = (ArcEntity)entity; //          ((ArcEntity)entity).                    ToPolyline();
-                    var path = arc.ToPaths().FirstOrDefault();
-                    if (path == null) continue;
-                    validfound = true;
-                    var points = new List<Point2>();
-
-                    if (Last.lineType == OutputType.StraightLine)
-                    {
-                        points = path.Flatten(Last.tolerance);
-                    }
-                    else
-                    {
-                        points = path.Flatten(10.0 * Last.tolerance);
-                    }
-
-
-                    foreach (Point2 p in points)
-                    {
-                        Xp = p.X;
-                        Yp = p.Y;
-
-                        data += dataLine(Xp, Yp, 0);
-                    }
-                    data += Environment.NewLine;
-                }
-                else if (entity is CircleEntity)
-                {
-                    CircleEntity circle = (CircleEntity)entity;
-                    var path = circle.ToPaths().FirstOrDefault();
-                    if (path == null) continue;
-                    validfound = true;
-                    var points = new List<Point2>();
-
-
-                    if (Last.lineType == OutputType.StraightLine)
-                    {
-                        points = path.Flatten(Last.tolerance);
-                    }
-                    else
-                    {
-                        points = path.Flatten(10.0 * Last.tolerance);
-                    }
-                    int j = 0;
-                    foreach (Point2 p in points)
-                    {
-                        if (j == 0)
-                        {
-                            Xp0 = p.X;
-                            Yp0 = p.Y;
-                        }
-                        Xp = p.X;
-                        Yp = p.Y;
-
-                        data += dataLine(Xp, Yp, 0);
-                        j++;
-                    }
-
-                    data += dataLine(Xp0, Yp0, 0);  // always add closing line segment
-                    data += Environment.NewLine;
-                }
-                else if (entity is SplineEntity)
-                {
-                    SplineEntity spline = (SplineEntity)entity;
-                    validfound = true;
-                    if (Last.lineType == OutputType.StraightLine)  // convert to Polyline
-                    {
-
-                        var path = spline.ToPaths().FirstOrDefault();
-                        if (path == null) continue;
-                        var points = new List<Point2>();
-                        points = path.Flatten(Last.tolerance);
-
-                        int j = 0;
-                        foreach (Point2 p in points)
-                        {
-                            if (j == 0)
-                            {
-                                Xp0 = p.X;
-                                Yp0 = p.Y;
-                            }
-
-                            Xp = p.X;
-                            Yp = p.Y;
-                            j++;
-                            data += dataLine(Xp, Yp, 0);
-                        }
-                        if (spline.Closed) data += dataLine(Xp0, Yp0, 0);
-                        data += Environment.NewLine;
-
-                    }
-                    else   // export control points for Spline
-                    {
-                        var cpoints = spline.ControlPoints.ToArray();
-                        if (cpoints == null) continue;
-
-                        for (int j = 0; j < cpoints.Count(); j += 3)   // skip Cambam intermediate points
-                        {
-                            if (j == 0)
-                            {
-                                Xp0 = cpoints[j].X;
-                                Yp0 = cpoints[j].Y;
-
-                            }
-                            Xp = cpoints[j].X;
-                            Yp = cpoints[j].Y;
-
-                            data += dataLine(Xp, Yp, 0);
-
-                        }
-                        if (spline.Closed) data += dataLine(Xp0, Yp0, 0);
-                        data += Environment.NewLine;
-                    }
-                }
-            }
-            if (!validfound) ctx.Log("No valid entities selected");
-            return data;
-        }
-        public static String dataLine(double Xp, double Yp, double Zp)
-        {
-            String line = "";
-            String doubleFormat = "{0:0.0000}";
-            line += "0" + " " + String.Format(doubleFormat, Xp) + " " + String.Format(doubleFormat, Yp) + Environment.NewLine;
-
-
-
-            return line;
-        }
-        public static async void saveData(ICommandContext ctx, string data, bool german)
-        {
-            var outputPath = await PickFile(false);
-            if (outputPath == null) return;
-            if (outputPath.Length == 0) return; // dialog cancelled
-            try
-            {
-                File.WriteAllText(outputPath, data);
-                ctx.Log(german ? $"Datei gespeichert als {outputPath}" : $"File saved as {outputPath}");
-
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                ctx.Log($"DSMExport: {ex.Message}");
-                return;
-            }
-
-        }
-
-        /// <summary>
-        /// Shows an open file dialog on BamCam's main window. Returns the chosen path, "" when the user cancelled and
-        /// null when there is no window to show it on. BamCam's Avalonia assemblies are shared with plugins.
-        /// </summary>
-        private static async Task<string?> PickFile(bool german)
-        {
-            return await Dispatcher.UIThread.InvokeAsync<string?>(async () =>
-            {
-                if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } window })
-                    return null;
-
-                var files = await window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-                {
-                    Title = german ? "G-Code-Datei wählen (.txt)" : "File to save for DSM(.txt)",
-                    DefaultExtension = "txt"
-
-                });
-                //return files.Count == 0 ? "" : files[0].TryGetLocalPath() ?? "";
-                if (files == null) return null;
-                return files.TryGetLocalPath();
-            });
-        }
-
+        return header.ToString();
     }
 
-    //====================================================
-    //  Data entry popup
-    //====================================================
-    public sealed class DSMExportValues()
+    /// <summary>
+    /// The blocks of one drawing object, in drawing coordinates (moved, rotated and scaled as it is drawn). False for an
+    /// object that is not exported.
+    /// </summary>
+    internal static bool Write(StringBuilder text, Entity entity, DSMExportValues v)
     {
-        [Category("Output Type"), DisplayName("Line Type"), Description("Output straight lines or splines")]
-        public OutputType lineType { get; set; }
-
-        [Category("Output Type"), DisplayName("Fit"), Description("Fits lines to points (DSM feature)")]
-        public bool fit { get; set; } = false;
-
-        [Category("Output Type"), DisplayName("Tolerance"), Description("Chord fit tolerance when flattening Arcs")]
-        public double tolerance { get; set; } = 0.1;
-        //[Category("Output Type"), DisplayName("Dimension"), Description("Dimnensions: 2D or 3D")]
-        // public DimensionType threeD { get; set; }
-
-       
+        switch (entity)
+        {
+            case PointListEntity points:
+                // Each point a block of its own.
+                foreach (var p in points.WorldPoints())
+                {
+                    Point(text, p.XY);
+                    Line(text, "");
+                }
+                return true;
+            case ArcEntity or CircleEntity or SplineEntity:
+                // Curves: points along them, one block (a spline in DSM in spline mode).
+                foreach (var path in entity.ToPaths().Where(p => p.Count >= 2))
+                    Block(text, path.Flatten(v.LineType == OutputType.Spline ? 10 * v.Tolerance : v.Tolerance), path.Closed);
+                return true;
+            case LineEntity or RectEntity or PolylineEntity:
+                foreach (var path in entity.ToPaths().Where(p => p.Count >= 2))
+                {
+                    if (v.LineType == OutputType.StraightLine)
+                    {
+                        Block(text, path.Flatten(v.Tolerance), path.Closed);
+                        continue;
+                    }
+                    // Splines: each straight segment a block of its two ends (a straight line in DSM), each arc (rounded
+                    // corners, bulges) a spline through points on it.
+                    foreach (var segment in path.Segments())
+                    {
+                        if (segment.IsArc)
+                        {
+                            var arc = segment.ToArc().Flatten(10 * v.Tolerance, includeStart: false);
+                            Block(text, [segment.Start.XY, .. arc], false);
+                        }
+                        else if (!segment.Start.XY.AlmostEquals(segment.End.XY))
+                            Block(text, [segment.Start.XY, segment.End.XY], false);
+                    }
+                }
+                return true;
+            default:
+                return false;
+        }
     }
+
+    /// <summary>The points as one block; a closed shape ends at its first point again.</summary>
+    private static void Block(StringBuilder text, IReadOnlyList<Point2> points, bool closed)
+    {
+        if (points.Count == 0) return;
+        foreach (var p in points) Point(text, p);
+        if (closed && points.Count > 2 && !points[^1].AlmostEquals(points[0])) Point(text, points[0]);
+        Line(text, "");
+    }
+
+    /// <summary>One point: "0 x y" with a decimal point whatever the language of the computer.</summary>
+    private static void Point(StringBuilder text, Point2 p) =>
+        Line(text, string.Format(CultureInfo.InvariantCulture, "0 {0:0.0000} {1:0.0000}", p.X, p.Y));
+
+    /// <summary>A line with Windows line ends, as DSM (a Windows program) expects them.</summary>
+    private static void Line(StringBuilder text, string line) => text.Append(line).Append("\r\n");
 }

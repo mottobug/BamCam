@@ -1,6 +1,6 @@
 using BamCam.Core.Geometry;
 
-namespace Author.Voronoi;
+namespace GeoffRoy.Voronoi;
 
 /// <summary>The seed points of the Voronoi diagram: a regular grid (or the user's points), perturbed at random.</summary>
 internal static class SeedGrid

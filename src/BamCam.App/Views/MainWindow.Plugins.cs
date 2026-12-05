@@ -138,6 +138,8 @@ public partial class MainWindow
         public Task<string?> PostGCode() => window.PostGCodeText();
         public Task<string?> AskOpenFile(string title, string filterName, params string[] patterns) =>
             Dialogs.OpenFile(window, title, filterName, patterns);
+        public Task<string?> AskSaveFile(string title, string suggestedName, string filterName, params string[] patterns) =>
+            Dialogs.SaveFile(window, title, suggestedName, filterName, patterns);
         public void StartTool(PluginTool tool) => window.View.SetTool(new PluginToolAdapter(window, tool));
     }
 
@@ -245,6 +247,8 @@ public partial class MainWindow
         public Task<string?> AskText(string title, string label, string defaultValue = "") => _commands.AskText(title, label, defaultValue);
         public Task<bool> AskValues(string title, object values, Func<IEnumerable<Path2>?>? preview = null) => _commands.AskValues(title, values, preview);
         public Task<string?> AskOpenFile(string title, string filterName, params string[] patterns) => _commands.AskOpenFile(title, filterName, patterns);
+        public Task<string?> AskSaveFile(string title, string suggestedName, string filterName, params string[] patterns) =>
+            _commands.AskSaveFile(title, suggestedName, filterName, patterns);
         public void StartTool(PluginTool next) => _commands.StartTool(next);
 
         private void Run(Action action)

@@ -1,4 +1,4 @@
-namespace Author.Voronoi;
+namespace GeoffRoy.Voronoi;
 
 /// <summary>
 /// The plugin's own texts (menu, prompts, messages) in English and German. The fields of the Voronoi window are

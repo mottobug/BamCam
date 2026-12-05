@@ -20,8 +20,8 @@ BamCam.
 | [Wrap G-Code](GeoffRoy.WrapGCode) | Geoffrey G Roy | Plugins ▸ Wrap G-Code (X to A): turns a G-code file for a 4th axis by replacing the X values with A angles between a start and an end angle. |
 | [Revolve XY](GeoffRoy.RevolveXY) | Geoffrey G Roy | Plugins ▸ Revolve XY...: revolves a shape drawn in X,Y about the Z axis (X is the radius, Y the height) through an angle up to 360° and makes a surface of it. |
 | [Remove Arcs](GeoffRoy.RemoveArcs) | Geoffrey G Roy | Edit ▸ Remove Arcs: replaces arcs, circles and splines by polylines of straight lines within a chord tolerance. |
-|[Voronoi](GeoffRoy.Voronoi) |Geoffrey G Roy|Plugins▸ Voronoi Pattern: Creates a Voronoi pattern inside a shape |
-|[DSMExport](GeoffRoy.DSMExport) | Geoffrey G Roy| Plugins▸ DSMEXport: Exports 2D geometry for import into Designspark Mechanical|
+| [Voronoi Pattern](GeoffRoy.Voronoi) | Geoffrey G Roy | Plugins ▸ Voronoi Pattern...: fills a closed shape with a Voronoi pattern from a grid or a point list, as cells or as pockets with walls of a border thickness between them. |
+| [DSMExport](GeoffRoy.DSMExport) | Geoffrey G Roy | Plugins ▸ DSMExport...: exports the selected 2D shapes as a text file for import into DesignSpark Mechanical, as straight lines or splines. |
 
 ## Adding or changing a plugin
 

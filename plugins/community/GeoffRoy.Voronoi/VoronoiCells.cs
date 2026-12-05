@@ -1,6 +1,6 @@
 using BamCam.Core.Geometry;
 
-namespace Author.Voronoi;
+namespace GeoffRoy.Voronoi;
 
 /// <summary>
 /// Voronoi cells of a set of points, each as a convex polygon (counter-clockwise) clipped to a frame rectangle.

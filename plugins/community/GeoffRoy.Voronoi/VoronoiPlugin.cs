@@ -13,7 +13,7 @@ using BamCam.Core.Geometry;
 using BamCam.Core.Model;
 using BamCam.Plugins;
 
-namespace Author.Voronoi;
+namespace GeoffRoy.Voronoi;
 
 public sealed class VoronoiPlugin : IBamCamPlugin
 {

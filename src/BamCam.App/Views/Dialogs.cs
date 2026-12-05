@@ -61,6 +61,44 @@ public static class Dialogs
         return files.Count == 0 ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]);
     }
 
+    /// <summary>A recorded tutorial: chooses the file of a save dialog (title, suggested name) instead of showing it.</summary>
+    public static Func<string, string, Task<string?>>? DemoSaveFile { get; set; }
+
+    /// <summary>
+    /// The save dialog of a plugin (<c>ICommandContext.AskSaveFile</c>): <paramref name="suggestedName"/> offered, the
+    /// file types of <paramref name="patterns"/> and all files, the extension of the first pattern added to a name
+    /// without one; the dialog asks before replacing a file. The full path, or null when cancelled.
+    /// </summary>
+    public static async Task<string?> SaveFile(Window owner, string title, string suggestedName, string filterName, string[] patterns)
+    {
+        if (DemoSaveFile is { } demo) return await demo(title, suggestedName);
+        var types = new List<Avalonia.Platform.Storage.FilePickerFileType>();
+        if (patterns.Length > 0) types.Add(new(filterName) { Patterns = patterns });
+        types.Add(new(T("All files")) { Patterns = ["*"] });
+        var file = await owner.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        {
+            Title = title,
+            SuggestedFileName = suggestedName,
+            DefaultExtension = ExtensionOf(patterns),
+            FileTypeChoices = types,
+            ShowOverwritePrompt = true,
+        });
+        return file == null ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(file);
+    }
+
+    /// <summary>The extension of the first pattern that has one ("*.txt" → "txt"), or null.</summary>
+    public static string? ExtensionOf(IEnumerable<string> patterns)
+    {
+        foreach (var pattern in patterns)
+        {
+            var dot = pattern.LastIndexOf('.');
+            if (dot < 0 || dot == pattern.Length - 1) continue;
+            var extension = pattern[(dot + 1)..];
+            if (extension.IndexOfAny(['*', '?']) < 0) return extension;
+        }
+        return null;
+    }
+
     /// <summary>Asks for a text value; remembers the last value per prompt unless <paramref name="remember"/> is false.</summary>
     public static async Task<string?> Prompt(Window owner, string title, string label, string? defaultValue = null, bool remember = true)
     {

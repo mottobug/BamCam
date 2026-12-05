@@ -1,6 +1,6 @@
 using System.ComponentModel;
 
-namespace Author.Voronoi;
+namespace GeoffRoy.Voronoi;
 
 /// <summary>
 /// Arrangement of the seed points. Every grid is named after the shape of the Voronoi cells it gives (before the

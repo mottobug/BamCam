@@ -102,6 +102,7 @@ public partial class MainWindow
             {
                 Dialogs.DemoPrompt = null;
                 Dialogs.DemoOpenFile = null;
+                Dialogs.DemoSaveFile = null;
                 _closingConfirmed = true;
                 Close();
             }
@@ -131,6 +132,7 @@ public partial class MainWindow
         Content = root;
         Dialogs.DemoPrompt = DemoPromptAsync;
         Dialogs.DemoOpenFile = DemoOpenFileAsync;
+        Dialogs.DemoSaveFile = DemoSaveFileAsync;
         // A window of values (a plugin's AskValues) stays open while the script goes on: "value" fills it, "ok" closes it.
         ValuesDialog.Demo = (dialog, owner) =>
         {
@@ -330,8 +332,8 @@ public partial class MainWindow
                     _demoAnswers.Enqueue(arg);
                     break;
                 case "file":
-                    // The file the next file dialog of a plugin chooses: in the recording's folder (e.g. the G-code written
-                    // by "gcode"), else next to the script.
+                    // The file the next file dialog of a plugin chooses: to open, in the recording's folder (e.g. the G-code
+                    // written by "gcode"), else next to the script; to save, the name in the recording's folder.
                     _demoFiles.Enqueue(arg);
                     break;
                 case "menu":
@@ -633,11 +635,29 @@ public partial class MainWindow
         var name = _demoFiles.Dequeue();
         var path = File.Exists(Path.Combine(_demoOut, name)) ? Path.Combine(_demoOut, name) : Path.GetFullPath(Path.Combine(_demoBaseDir, name));
         if (!File.Exists(path)) throw new FormatException($"No file '{name}' for the file dialog.");
-        if (_demo == null) return Task.FromResult<string?>(path);
+        TypeFileName(title, Path.GetFileName(path));
+        return Task.FromResult<string?>(path);
+    }
+
+    /// <summary>
+    /// The save dialog of a plugin during the tutorial: the name of a <c>file</c> step (else the suggested name), typed,
+    /// in the recording's folder.
+    /// </summary>
+    private Task<string?> DemoSaveFileAsync(string title, string suggestedName)
+    {
+        var name = Path.GetFileName(_demoFiles.Count > 0 ? _demoFiles.Dequeue() : suggestedName);
+        if (string.IsNullOrWhiteSpace(name)) throw new FormatException("A save dialog without a file name: add a 'file' step before it.");
+        TypeFileName(title, name);
+        return Task.FromResult<string?>(Path.Combine(_demoOut, name));
+    }
+
+    /// <summary>A file name typed into the file dialog shown over the window, then Enter.</summary>
+    private void TypeFileName(string title, string shown)
+    {
+        if (_demo == null) return;
         var label = Tr.T("File name:");
         _demo.Prompt = (title, label, "");
         Snap(0.6 * _demoPace);
-        var shown = Path.GetFileName(path);
         for (var i = 1; i <= shown.Length; i++)
         {
             _demo.Prompt = (title, label, shown[..i]);
@@ -648,7 +668,6 @@ public partial class MainWindow
         _demo.Key = null;
         _demo.Prompt = null;
         Snap(0.2);
-        return Task.FromResult<string?>(path);
     }
 
     /// <summary>A value prompt during the tutorial: shown over the window, the answer typed letter by letter.</summary>
