@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BamCam – free CAD/CAM software for CNC milling, plasma and lathe</title>
-<meta name="description" content="BamCam is a free, open source 2.5D and 3D CAD/CAM program for Windows, Linux and macOS. Draw or import DXF, SVG and STL, create toolpaths for milling, V-carving, drilling, thread milling, plasma, drag knife and turning, simulate them in 3D and write G-code. Reads and writes CamBam .cb files.">
-<meta name="keywords" content="CAM software, CAD/CAM, CNC, G-code generator, free CAM, open source CAM, CNC router, plasma cutting, V-carving, lathe, toolpath, DXF to G-code, CamBam compatible, Linux CAM, macOS CAM">
+<meta name="description" content="BamCam is a free, open source 2.5D and 3D CAD/CAM program for Windows, Linux and macOS. Draw or import DXF, SVG, STL, STEP and IGES, create toolpaths for milling, V-carving, drilling, thread milling, plasma, drag knife and turning, simulate them in 3D and write G-code. Reads and writes CamBam .cb files.">
+<meta name="keywords" content="CAM software, CAD/CAM, CNC, G-code generator, free CAM, open source CAM, CNC router, plasma cutting, V-carving, lathe, toolpath, DXF to G-code, STEP to G-code, CamBam compatible, Linux CAM, macOS CAM">
 <link rel="canonical" href="https://mottobug.github.io/BamCam/">
 <link rel="icon" type="image/png" href="bamcam.png">
 <meta property="og:type" content="website">
@@ -187,12 +187,12 @@ footer p { margin: 6px 0; }
     <div class="grid">
       <div class="card"><h3>Drawing and CAD</h3><p>Lines, arcs, polylines, splines, text and point lists with object snaps and typed sizes. Offset, booleans, fillet, trim, arrays, text on a path.</p></div>
       <div class="card"><h3>Parametric sketches</h3><p>Constraints (coincident, parallel, tangent, symmetric …) and driving dimensions whose values can be formulas of variables: change the width and the part follows. Fillets and chamfers, colours show what is fully determined.</p></div>
-      <div class="card"><h3>Import and export</h3><p>DXF (splines stay splines), SVG, STL, images as height maps or traced outlines, G-code back-plot. DXF export R2000 and R12.</p></div>
+      <div class="card"><h3>Import and export</h3><p>DXF (splines stay splines), SVG, STL, STEP and IGES from 3D CAD (with the STEP/IGES import plugin: bodies as meshes, flat faces as outlines for pockets), images as height maps or traced outlines, G-code back-plot. DXF export R2000 and R12.</p></div>
       <div class="card"><h3>Profile and pocket</h3><p>Inside and outside profiles with holding tabs, lead-ins and corner overcut; pockets with islands, offset or hatch fill.</p></div>
       <div class="card"><h3>Trochoidal milling</h3><p>High speed clearing of pockets, slots and 3D models with the matmill plugin: a large depth of cut with a small stepover.</p></div>
       <div class="card"><h3>V-carving and engraving</h3><p>The V-bit follows the centre lines and goes as deep as the shape is wide, with sharp corners and flat bottoms for wide areas.</p></div>
       <div class="card"><h3>Drilling and threads</h3><p>Canned cycles G81, G82, G83, spiral milling, thread milling inside and outside, right- or left-hand, and tapping with G84.</p></div>
-      <div class="card"><h3>3D machining</h3><p>Waterline and scanline roughing and finishing of STL models, rest machining, back face with the part turned over, and moulds.</p></div>
+      <div class="card"><h3>3D machining</h3><p>Waterline and scanline roughing and finishing of STL and STEP models, rest machining, back face with the part turned over, and moulds.</p></div>
       <div class="card"><h3>Plasma, laser, drag knife</h3><p>Kerf compensation, lead-ins through the scrap, pierce height and delay, probing, THC, cut data tables; drag knife offset and swivel.</p></div>
       <div class="card"><h3>Lathe</h3><p>Facing, roughing and finishing, grooves, threads, drilling and boring from a profile drawn on one side of the axis.</p></div>
       <div class="card"><h3>3D simulation</h3><p>The stock is cut with the real tool shape, from above and below, with the rest material in colour and a slider through every move.</p></div>
@@ -305,7 +305,7 @@ footer p { margin: 6px 0; }
     <h2>Get started</h2>
     <p class="sub">Free of charge, no account, no licence key.</p>
     <ol class="steps">
-      <li>Download the package for your system from the <a href="https://github.com/mottobug/BamCam/releases/latest">latest release</a>: the setup or zip for Windows, the <code>.deb</code>, <code>.rpm</code>, <code>.AppImage</code> or the <code>.tar.gz</code> (with <code>install.sh</code>) for Linux, the <code>.zip</code> with <code>BamCam.app</code> for macOS.</li>
+      <li>Download the package for your system from the <a href="https://github.com/mottobug/BamCam/releases/latest">latest release</a>: the setup or zip for Windows, the <code>.deb</code>, <code>.rpm</code>, <code>.AppImage</code> or the <code>.tar.gz</code> (with <code>install.sh</code>) for Linux, the <code>.zip</code> with <code>BamCam.app</code> for macOS. To open STEP and IGES files, also install <code>BamCam.StepImport-…-the <code>.zip</code> with <code>BamCam.app</code> for macOS.</li>lt;your systemthe <code>.zip</code> with <code>BamCam.app</code> for macOS.</li>gt;.zip</code> from the same release (Tools ▸ Plugins ▸ Install from ZIP).</li>
       <li>Open one of the <a href="https://github.com/mottobug/BamCam/tree/main/examples">example drawings</a>: there is one for each kind of operation, from profile and pocket to plasma, lathe and a 3D pebble.</li>
       <li>Press <code>Ctrl+T</code> to generate the toolpaths, <code>Ctrl+Shift+T</code> for the 3D simulation, then write the G-code for your post processor.</li>
       <li>Read the <a href="https://github.com/mottobug/BamCam/blob/main/docs/user-guide.md">user guide</a> for all functions and shortcuts. Questions and ideas are welcome in the <a href="https://github.com/mottobug/BamCam/discussions">discussions</a>, bugs in the <a href="https://github.com/mottobug/BamCam/issues">issues</a>.</li>
