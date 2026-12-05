@@ -1,0 +1,21 @@
+// German texts of the Voronoi Pattern plugin: the fields of its window (the English text is the key).
+// "Grid" (Raster) and "Spacing" (Abstand) are already translated by BamCam itself.
+{
+  "Grid Type": "Rastertyp",
+  "Arrangement of the seed points. User Defined Points uses the selected point list.": "Anordnung der Ausgangspunkte. „Eigene Punkte“ verwendet die ausgewählte Punktliste.",
+  "Distance between neighbouring seed points. Also the unit of the perturbation.": "Abstand benachbarter Ausgangspunkte. Auch die Einheit des Zufallsversatzes.",
+  "Perturbation": "Zufallsversatz",
+  "Random shift of each point in X and Y as a fraction of the spacing, 0 to 1. 0 leaves the points unchanged; 1 shifts them by up to half the spacing each way.": "Zufällige Verschiebung jedes Punkts in X und Y als Anteil des Abstands, 0 bis 1. 0 lässt die Punkte unverändert; 1 verschiebt sie um bis zu einen halben Abstand in jede Richtung.",
+  "Random Seed": "Zufallsstartwert",
+  "0: a new random pattern each time. Any other number always gives the same pattern for the same values.": "0: jedes Mal ein neues Zufallsmuster. Jede andere Zahl ergibt bei gleichen Werten immer dasselbe Muster.",
+  "Voronoi Cells": "Voronoi-Zellen",
+  "Border Thickness": "Stegbreite",
+  "Width of the borders between the cells. 0: the cells themselves, on a new layer Voronoi1, Voronoi2, ... More than 0: each cell inset by half the thickness (but not at the outline of the shape), on a new layer VoronoiThick1, VoronoiThick2, ...": "Breite der Stege zwischen den Zellen. 0: die Zellen selbst, auf einer neuen Ebene Voronoi1, Voronoi2, ... Größer als 0: jede Zelle um die halbe Stegbreite nach innen versetzt (nicht aber an der Kontur der Form), auf einer neuen Ebene VoronoiThick1, VoronoiThick2, ...",
+  "Minimum Size": "Mindestgröße",
+  "Only with a border thickness: cells whose smallest width is less than this are left out. 0 keeps all.": "Nur mit Stegbreite: Zellen, deren kleinste Breite darunter liegt, werden weggelassen. 0 behält alle.",
+  "Square Grid": "Quadratraster",
+  "Triangular Grid": "Dreiecksraster",
+  "Hexagonal Grid": "Sechseckraster",
+  "Diamond Grid": "Rautenraster",
+  "User Defined Points": "Eigene Punkte",
+}
