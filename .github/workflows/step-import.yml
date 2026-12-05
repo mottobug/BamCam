@@ -1,0 +1,147 @@
+name: step-import
+
+# The STEP/IGES import plugin: its helper program bamcam-occt against Open CASCADE from conda-forge, for each platform,
+# with the libraries it needs, tested and packed as one plugin ZIP per platform.
+on:
+  push:
+    branches: [step-import]
+    paths:
+      - "plugins/BamCam.StepImport/**"
+      - ".github/workflows/step-import.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  OCCT_VERSION: "8.0.2"
+
+jobs:
+  plugin:
+    name: plugin (${{ matrix.rid }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, os: windows-latest }
+          - { rid: linux-x64, os: ubuntu-latest }
+          - { rid: linux-arm64, os: ubuntu-24.04-arm }
+          - { rid: osx-x64, os: macos-15-intel }
+          - { rid: osx-arm64, os: macos-latest }
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      # Open CASCADE without the visualisation (novtk), CMake and Ninja; on Linux and macOS the compilers of conda-forge,
+      # so that the program fits the libraries (on Windows Visual Studio of the runner).
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: occt
+          init-shell: bash powershell
+          create-args: >-
+            -c conda-forge
+            occt=${{ env.OCCT_VERSION }}=novtk*
+            cmake
+            ninja
+            ${{ runner.os != 'Windows' && 'cxx-compiler' || '' }}
+            ${{ runner.os == 'Linux' && 'patchelf' || '' }}
+
+      - name: Build bamcam-occt (Linux, macOS)
+        if: runner.os != 'Windows'
+        run: |
+          cmake -S plugins/BamCam.StepImport/native -B build-occt -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCONDA_ENV="$CONDA_PREFIX" -DCMAKE_PREFIX_PATH="$CONDA_PREFIX"
+          cmake --build build-occt
+          cmake --install build-occt --prefix out/occt
+          # Real files instead of links (a ZIP keeps no links), each library finds the others next to it.
+          for f in out/occt/*; do
+            if [ -L "$f" ]; then target=$(readlink -f "$f"); rm "$f"; cp "$target" "$f"; fi
+          done
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            for f in out/occt/*.so*; do patchelf --set-rpath '$ORIGIN' "$f"; done
+          else
+            # Changed libraries lose their signature; Apple Silicon runs nothing unsigned.
+            for f in out/occt/*; do codesign --force --sign - "$f"; done
+          fi
+          ls -la out/occt
+
+      - name: Build bamcam-occt (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $envDir = $env:CONDA_PREFIX.Replace('\', '/')
+          cmake -S plugins/BamCam.StepImport/native -B build-occt -A x64 "-DCONDA_ENV=$envDir" "-DCMAKE_PREFIX_PATH=$envDir/Library"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build-occt --config Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --install build-occt --config Release --prefix out/occt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem out/occt | Format-Table Name, Length
+
+      # Run outside the conda environment: everything it needs must be in out/occt.
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $exe = Join-Path out/occt ($IsWindows ? "bamcam-occt.exe" : "bamcam-occt")
+          $env:PATH = (Join-Path $PWD "out/occt") + [IO.Path]::PathSeparator + "/usr/bin" + [IO.Path]::PathSeparator + "/bin" + ($IsWindows ? ";C:\Windows\System32" : "")
+          & $exe version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $exe sample sample.step
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $out = & $exe read sample.step
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $out | Select-String "^(BAMCAM-OCCT|MESH|LOOP|WARN|END)" | ForEach-Object { $_.Line }
+
+      # The checksums of the helper's files go into the plugin, which runs the helper only when they match.
+      - name: Checksums
+        shell: pwsh
+        run: |
+          $root = (Resolve-Path out/occt).Path
+          $lines = Get-ChildItem $root -File -Recurse | Sort-Object FullName | ForEach-Object {
+            $rel = [IO.Path]::GetRelativePath($root, $_.FullName).Replace('\', '/')
+            "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash, $rel
+          }
+          [IO.File]::WriteAllLines("plugins/BamCam.StepImport/occt-files.sha256", $lines)
+          "{0} files" -f $lines.Count
+
+      - name: Plugin
+        shell: pwsh
+        run: |
+          dotnet build plugins/BamCam.StepImport -c Release -o out/plugin -nologo
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # BamCam's own assemblies come with BamCam.
+          Get-ChildItem out/plugin -Filter "BamCam.*" | Where-Object { $_.Name -notlike "BamCam.StepImport*" } | Remove-Item
+          Copy-Item -Recurse out/occt out/plugin/occt
+
+      - name: Tests with the helper
+        shell: pwsh
+        run: |
+          $env:BAMCAM_OCCT = (Resolve-Path (Join-Path out/occt ($IsWindows ? "bamcam-occt.exe" : "bamcam-occt"))).Path
+          dotnet test tests/BamCam.Tests -c Release --filter "FullyQualifiedName~StepImport" -nologo
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: ZIP
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' plugins/BamCam.StepImport/BamCam.StepImport.csproj | head -n 1)
+          name="BamCam.StepImport-$version-${{ matrix.rid }}.zip"
+          mkdir -p artifacts
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            pwsh -c "Compress-Archive -Path out/plugin/* -DestinationPath artifacts/$name"
+          else
+            (cd out/plugin && zip -qr "../../artifacts/$name" .)
+          fi
+          ls -la artifacts
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: step-import-${{ matrix.rid }}
+          path: artifacts/*.zip
+          if-no-files-found: error

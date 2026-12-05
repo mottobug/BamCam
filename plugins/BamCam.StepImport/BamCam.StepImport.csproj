@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- File > Open / Insert File for STEP and IGES: the files are read by the helper program bamcam-occt (Open CASCADE,
+       in the folder occt next to this DLL, built by .github/workflows/step-import.yml for each platform). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <Product>STEP/IGES Import</Product>
+    <Company>BamCam project</Company>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- BamCam provides these at run time: reference them without copying them to the output. -->
+    <ProjectReference Include="..\..\src\BamCam.PluginApi\BamCam.PluginApi.csproj" Private="false" ExcludeAssets="runtime" />
+    <ProjectReference Include="..\..\src\BamCam.Core\BamCam.Core.csproj" Private="false" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="lang\de.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="README.md" CopyToOutputDirectory="PreserveNewest" />
+    <!-- SHA-256 of every file of the helper (written by the build after the helper was made): the plugin runs it only
+         when they match, as BamCam runs only the approved plugin DLL. Empty in a build without the helper. -->
+    <EmbeddedResource Include="occt-files.sha256" Condition="Exists('occt-files.sha256')" LogicalName="occt-files.sha256" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="BamCam.Tests" />
+  </ItemGroup>
+</Project>

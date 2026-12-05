@@ -31,6 +31,8 @@ public class PluginInstallerTests
     [InlineData("community-GeoffRoy.WrapGCode-2.0.1-beta.3.zip", "GeoffRoy.WrapGCode")]
     [InlineData("MyPlugin.zip", "MyPlugin")]
     [InlineData("Some Plugin 2-1.0.zip", "Some Plugin 2")]
+    [InlineData("BamCam.StepImport-1.0.0-win-x64.zip", "BamCam.StepImport")]
+    [InlineData("BamCam.StepImport-1.2.0-beta.1-osx-arm64.zip", "BamCam.StepImport")]
     public void The_folder_is_named_after_the_plugin_without_version(string zip, string folder) =>
         Assert.Equal(folder, PluginInstaller.FolderName(zip));
 

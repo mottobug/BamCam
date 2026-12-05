@@ -21,6 +21,8 @@ public static partial class PluginInstaller
     {
         var name = Path.GetFileNameWithoutExtension(zipPath);
         if (name.StartsWith("community-", StringComparison.OrdinalIgnoreCase)) name = name["community-".Length..];
+        // A plugin with programs of its own comes as one ZIP per platform: "BamCam.StepImport-1.0.0-win-x64.zip".
+        name = PlatformSuffix().Replace(name, "");
         name = VersionSuffix().Replace(name, "");
         foreach (var c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
         return name.Trim().Length > 0 ? name.Trim() : "plugin";
@@ -28,6 +30,9 @@ public static partial class PluginInstaller
 
     [GeneratedRegex(@"-\d+(\.\d+)*(-[0-9A-Za-z.]+)?$")]
     private static partial Regex VersionSuffix();
+
+    [GeneratedRegex(@"-(win|linux|osx)-(x64|x86|arm64)$", RegexOptions.IgnoreCase)]
+    private static partial Regex PlatformSuffix();
 
     /// <summary>
     /// Unpacks <paramref name="zipPath"/> into <paramref name="pluginFolder"/>/<see cref="FolderName"/>. An existing folder

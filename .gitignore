@@ -486,3 +486,4 @@ $RECYCLE.BIN/
 
 # Local reference files derived from CamBam's samples (not redistributed)
 examples_to_test/lathe-test*
+plugins/BamCam.StepImport/occt-files.sha256
