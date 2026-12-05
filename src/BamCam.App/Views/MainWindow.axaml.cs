@@ -668,15 +668,22 @@ public partial class MainWindow : Window
         {
             Title = T("Insert File"),
             AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType(T("Drawings, STL and G-code")) { Patterns = ["*.cb", "*.dxf", "*.svg", "*.stl", .. NcType.Patterns!] },
-                CbType, DxfType, SvgType, new FilePickerFileType(T("STL mesh")) { Patterns = ["*.stl"] }, NcType, AllType],
+            FileTypeFilter = [new FilePickerFileType(T("Drawings, STL and G-code")) { Patterns = ["*.cb", "*.dxf", "*.svg", "*.stl", .. _plugins.Importers.SelectMany(i => i.Patterns), .. NcType.Patterns!] },
+                CbType, DxfType, SvgType, new FilePickerFileType(T("STL mesh")) { Patterns = ["*.stl"] },
+                .. _plugins.Importers.Select(i => new FilePickerFileType(i.Format.Name) { Patterns = i.Patterns }), NcType, AllType],
         });
         if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
         CadDocument source;
         try
         {
-            switch (Path.GetExtension(path).ToLowerInvariant())
+            var ext = Path.GetExtension(path).ToLowerInvariant();
+            // A format of a plugin (STEP, ...): its drawing is inserted like a .cb drawing, scaled when its units differ.
+            var importer = ext is ".stl" or ".cb" or ".dxf" or ".svg" ? null : _plugins.Importers.FirstOrDefault(i => i.Handles(path));
+            switch (importer != null ? "plugin" : ext)
             {
+                case "plugin":
+                    source = importer!.Read!(path);
+                    break;
                 case ".stl":
                     InsertSurface(path);
                     return;

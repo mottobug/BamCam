@@ -1,15 +1,17 @@
 name: step-import
 
 # The STEP/IGES import plugin: its helper program bamcam-occt against Open CASCADE from conda-forge, for each platform,
-# with the libraries it needs, tested and packed as one plugin ZIP per platform.
+# with the libraries it needs, tested and packed as one plugin ZIP per platform. On its own when the plugin changes; for
+# a release from build.yml, whose release job attaches the ZIPs.
 on:
   push:
-    branches: [step-import]
+    branches: [main, step-import]
     paths:
       - "plugins/BamCam.StepImport/**"
       - "tests/BamCam.Tests/StepImportTests.cs"
       - ".github/workflows/step-import.yml"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

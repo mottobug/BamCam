@@ -35,6 +35,7 @@ internal static class OcctImport
             AngularDeflection.ToString(System.Globalization.CultureInfo.InvariantCulture)], german);
         using var reader = new StringReader(result);
         var doc = OcctOutput.Parse(reader, german ? "Körper" : "Bodies", german ? "Umrisse" : "Outlines");
+        doc.Name = Path.GetFileNameWithoutExtension(path);
         if (!doc.AllEntities().Any())
             throw new InvalidOperationException(german ? "Die Datei enthält keine Körper oder Flächen, die BamCam lesen kann."
                 : "The file holds no bodies or faces BamCam can read.");

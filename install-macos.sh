@@ -49,7 +49,8 @@ else
     api="https://api.github.com/repos/$repo/releases/latest"
 fi
 json=$(curl -fsSL "$api") || { echo "Could not ask GitHub for the releases ($api)." >&2; exit 1; }
-url=$(printf '%s\n' "$json" | grep -o "\"browser_download_url\": *\"[^\"]*-$rid\.zip\"" | head -n 1 | sed 's/.*"\(https:[^"]*\)"$/\1/' || true)
+# BamCam's own package (BamCam-<version>-<rid>.zip), not a plugin ZIP of the same platform.
+url=$(printf '%s\n' "$json" | grep -o "\"browser_download_url\": *\"[^\"]*/BamCam-[0-9][^\"/]*-$rid\.zip\"" | head -n 1 | sed 's/.*"\(https:[^"]*\)"$/\1/' || true)
 if [ -z "$url" ]; then
     echo "No BamCam package for $rid found ($api)." >&2
     exit 1

@@ -667,6 +667,21 @@ arcs to 0.005 mm. Hidden objects and layers are left out. Text and embedded imag
 convert text to paths first (Inkscape: Path ▸ Object to Path), import images with File ▸ Import Image. Strokes and
 fills do not matter: the outline of each path is imported, not the width of its line.
 
+**STEP and IGES** (`.step`, `.stp`, `.iges`, `.igs`, from Fusion, SolidWorks, FreeCAD, Onshape and other 3D CAD
+programs) are read by the plugin *STEP/IGES Import*, which comes as a ZIP of its own for each system
+(`BamCam.StepImport-<version>-<platform>.zip` in the release; install it with Tools ▸ Plugins ▸ Install from ZIP). Then
+File ▸ Open, File ▸ Insert File or drag and drop read them:
+
+- each solid as a mesh on the layer *Bodies*, at most 0.02 mm off the exact surfaces, for 3D profiles and the
+  simulation (faces that belong to no solid come as one more mesh);
+- the planar faces that look straight up, the top of the part and the floors of pockets, as closed polylines at their
+  height on the layer *Outlines*, for pockets and profiles; arcs of circles stay arcs;
+- in millimetres (a drawing in inches gets them converted when inserted), the parts of an assembly at their place.
+
+The plugin reads the files with [Open CASCADE](https://dev.opencascade.org) in a helper program of its own, so a file it
+cannot read does not take BamCam down; it checks the helper's files against the checksums of its build before it runs
+it. The ZIP is 20 to 60 MB, depending on the system, because of the Open CASCADE libraries.
+
 **Operations only BamCam has:** Plasma, V-Engrave, Drag Knife and the lathe operations Facing,
 Grooving, Threading and Lathe Drilling are saved in the `.cb` file, but CamBam does not know them. It opens such a
 drawing without them and without a message, and if you save it in CamBam they are gone. When you save such a drawing,
@@ -711,6 +726,8 @@ File ▸ Insert File adds a file to the open drawing; undo removes the whole ins
   the open drawing applies. A `.cb` drawing in other units is scaled, without its operations. The numbers of a `.dxf`
   file are taken in the units of the open drawing; an `.svg` file is converted to them.
 - **`.stl`:** becomes a surface on the active layer.
+- **Formats of plugins** (STEP and IGES with the plugin *STEP/IGES Import*, ...): inserted like a `.cb` drawing, on
+  their own layers, converted when the units differ.
 - **G-code** (`.nc`, `.tap`, `.gcode`, `.ngc`, `.cnc` and any other file): becomes an NC File operation of the active
   part and is shown as a toolpath.
 
@@ -723,7 +740,8 @@ surface of them first (Draw ▸ Surface).
 These CamBam functions are not in BamCam yet. If one of them matters to you, say so in
 [issue 12](https://github.com/mottobug/BamCam/issues/12) or open a new issue; that decides what comes next.
 
-- **Import of STEP, 3DS and Gerber files.** STL, DXF, G-code and images can be imported.
+- **Import of 3DS and Gerber files.** STL, DXF, SVG, G-code, images and (with the plugin STEP/IGES Import) STEP and
+  IGES can be imported.
 - **Rotary axis** (wrapping toolpaths around a cylinder for a 4th axis).
 - **Corner Overcut of the trochoidal profile (matmill).** The profile is cut without it, with a warning.
 - **Drawing on other planes than XY.** Shapes are drawn at Z = 0; they can be moved and rotated in 3D afterwards.

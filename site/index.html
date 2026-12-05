@@ -159,7 +159,8 @@ footer p { margin: 6px 0; }
     if (!response.ok) return;
     assets = (await response.json()).assets || [];
   } catch { return; }
-  const zip = rid => assets.find(a => a.name.endsWith(`-${rid}.zip`));
+  // BamCam's own package (BamCam-<version>-<rid>.zip), not a plugin ZIP of the same platform.
+  const zip = rid => assets.find(a => /^BamCam-\d/.test(a.name) && a.name.endsWith(`-${rid}.zip`));
   const main = zip(arm ? "osx-arm64" : "osx-x64");
   const other = zip(arm ? "osx-x64" : "osx-arm64");
   if (!main) return;
