@@ -734,9 +734,15 @@ public partial class MainWindow : Window
         _session.Execute(T("Insert drawing"), () => inserted = DrawingMerge.Insert(doc, source, withOperations));
         foreach (var op in inserted.Operations) LibraryFiles.ApplyStyle(doc, op);
         _session.Select(inserted.Entities);
-        View.ZoomToFit();
+        // The inserted objects fill the view: a small part beside a large drawing would otherwise be a dot.
+        var box = inserted.Entities.Aggregate(Core.Geometry.BoundingBox.Empty, (b, e) => b.Union(e.Bounds()));
+        if (box.IsEmpty) View.ZoomToFit();
+        else View.ZoomTo(box);
         Log(F("Inserted {0}: {1} objects, {2} new layers, {3} new parts, {4} machining operations.",
             path, inserted.Entities.Count, inserted.NewLayers.Count, inserted.NewParts.Count, inserted.Operations.Count));
+        if (!box.IsEmpty)
+            Log(F("Size of the inserted objects: {0} × {1} × {2} {3}.", box.Width.ToString("0.###", Inv),
+                box.Height.ToString("0.###", Inv), box.Depth.ToString("0.###", Inv), doc.Units == DrawingUnits.Inches ? "in" : "mm"));
         if (inserted.Scale != 1)
             Log(F("The drawing has other units: the geometry was scaled by {0}, machining operations were not inserted.", inserted.Scale));
         foreach (var op in inserted.Operations.OfType<Core.Cam.UnsupportedOp>())

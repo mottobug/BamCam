@@ -178,6 +178,14 @@ public sealed partial class DrawingView : Control, IToolHost
         InvalidateVisual();
     }
 
+    /// <summary>Fits <paramref name="box"/> (e.g. objects just inserted) into the view; nothing for an empty box.</summary>
+    public void ZoomTo(BoundingBox box)
+    {
+        if (box.IsEmpty) return;
+        FitBelowInset(box, Bounds.Size);
+        InvalidateVisual();
+    }
+
     /// <summary>Fits the box into the view below <see cref="TopInset"/>.</summary>
     private void FitBelowInset(BoundingBox box, Size size)
     {

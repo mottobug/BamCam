@@ -1374,6 +1374,7 @@
   "Insert drawing": "Zeichnung einfügen",
   "Also insert the {0} machining operations of this drawing?": "Auch die {0} Bearbeitungen dieser Zeichnung einfügen?",
   "Inserted {0}: {1} objects, {2} new layers, {3} new parts, {4} machining operations.": "{0} eingefügt: {1} Objekte, {2} neue Layer, {3} neue Teile, {4} Bearbeitungen.",
+  "Size of the inserted objects: {0} × {1} × {2} {3}.": "Größe der eingefügten Objekte: {0} × {1} × {2} {3}.",
   "The drawing has other units: the geometry was scaled by {0}, machining operations were not inserted.": "Die Zeichnung hat andere Einheiten: Die Geometrie wurde um den Faktor {0} skaliert, Bearbeitungen wurden nicht eingefügt.",
   "_Trace Outlines...": "_Konturen nachzeichnen...",
   "{0}: {1} outlines traced.": "{0}: {1} Konturen nachgezeichnet.",
