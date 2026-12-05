@@ -41,6 +41,8 @@
 #include <STEPControl_Writer.hxx>
 #include <Standard_Failure.hxx>
 #include <Standard_Version.hxx>
+#include <TCollection_AsciiString.hxx>
+#include <TCollection_ExtendedString.hxx>
 #include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Edge.hxx>
@@ -59,10 +61,6 @@
 #include <exception>
 #include <string>
 #include <vector>
-
-#ifdef _WIN32
-#include <windows.h>
-#endif
 
 namespace
 {
@@ -321,13 +319,8 @@ namespace
 int wmain(int argc, wchar_t** argv)
 {
     std::vector<std::string> args;
-    for (int i = 1; i < argc; i++)
-    {
-        const int size = WideCharToMultiByte(CP_UTF8, 0, argv[i], -1, nullptr, 0, nullptr, nullptr);
-        std::string text(size > 0 ? size - 1 : 0, '\0');
-        if (size > 1) WideCharToMultiByte(CP_UTF8, 0, argv[i], -1, text.data(), size, nullptr, nullptr);
-        args.push_back(text);
-    }
+    // Open CASCADE's own conversion (the Windows one is switched off by its headers).
+    for (int i = 1; i < argc; i++) args.emplace_back(TCollection_AsciiString(TCollection_ExtendedString(argv[i])).ToCString());
     return Run(args);
 }
 #else

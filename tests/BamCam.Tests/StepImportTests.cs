@@ -58,6 +58,7 @@ public class StepImportTests
     [Theory]
     [InlineData("sample.step")]
     [InlineData("sample.iges")]
+    [InlineData("Prüfteil Größe.stp")]
     public void A_part_made_by_Open_CASCADE_reads_as_a_body_with_its_outlines(string name)
     {
         if (Helper() is not { } helper) return;
