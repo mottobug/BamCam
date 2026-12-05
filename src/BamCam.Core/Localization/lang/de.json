@@ -1897,6 +1897,7 @@
   "Left Middle": "Mitte halten + links",
   "Left Right": "Rechts halten + links",
   "Middle Drag": "Mitte ziehen",
+  "To draw, switch to a view onto the XY plane, e.g. the top view (XY).": "Zum Zeichnen in eine Ansicht auf die XY-Ebene wechseln, z. B. die Draufsicht (XY).",
   "Right Drag": "Rechts ziehen",
   "Mouse buttons that rotate the view: Alt + left drag; Left Middle: hold the middle button and drag with the left one; Left Right: hold the right button and drag with the left one (for mice without a middle button); Middle Drag: drag with the middle button (Ctrl or Shift + middle button pans); Right Drag: drag with the right button (a right click without moving opens the context menu). Alt + left drag works in every mode.": "Maustasten zum Drehen der Ansicht: Alt + links ziehen; Mitte halten + links: mittlere Taste halten und mit der linken ziehen; Rechts halten + links: rechte Taste halten und mit der linken ziehen (für Mäuse ohne mittlere Taste); Mitte ziehen: mit der mittleren Taste ziehen (Strg oder Umschalt + mittlere Taste verschiebt); Rechts ziehen: mit der rechten Taste ziehen (ein Rechtsklick ohne Bewegen öffnet das Kontextmenü). Alt + links ziehen geht in jedem Modus.",
   "User _Guide": "_Benutzerhandbuch",

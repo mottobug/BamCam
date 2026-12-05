@@ -27,11 +27,11 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
 
     /// <summary>
     /// True when the spiral entry of <paramref name="loop"/> at level <paramref name="z"/> can run straight into
-    /// the next level: spiral angle 0 (one helix lap per depth increment, as in CamBam), a closed loop, and no
-    /// holding tabs at this level.
+    /// the next level: spiral angle 0 (one helix lap per depth increment, as in CamBam) and a closed loop. Holding
+    /// tabs do not stop it: the ramp lifts over them (<see cref="RampOverTabs"/>), the flat lap at the final depth too.
     /// </summary>
     public bool ContinuesAsHelix(Loop loop, double z) =>
-        LeadIn.LeadMoveType == LeadMoveType.Spiral && LeadIn.SpiralAngle <= 0.01 && loop.Closed && z >= TabTop - 1e-9;
+        LeadIn.LeadMoveType == LeadMoveType.Spiral && LeadIn.SpiralAngle <= 0.01 && loop.Closed;
 
     /// <summary>
     /// Cuts <paramref name="loop"/> at <paramref name="z"/>. <paramref name="prevZ"/> is the previous cut level
@@ -58,8 +58,12 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
         }
         else if (LeadIn.LeadMoveType == LeadMoveType.Spiral && loop.Closed && z < prevZ - 1e-9)
         {
-            mb.MoveToAndPlunge(loop.Start.ToPoint3(prevZ), ctx.PlungeFeed, prevZ);
-            if (tabs.Count > 0 && z < TabTop - 1e-9) RampOverTabs(loop, prevZ, z, tabs);
+            var overTabs = tabs.Count > 0 && z < TabTop - 1e-9;
+            // A loop that starts on a tab is entered no lower than the top of the tab.
+            var startOnTab = overTabs && tabs.Any(t => t.Start < 1e-9 || t.End > loop.Length - 1e-9);
+            var entry = startOnTab ? Math.Max(prevZ, TabTop) : prevZ;
+            mb.MoveToAndPlunge(loop.Start.ToPoint3(entry), ctx.PlungeFeed, entry);
+            if (overTabs) RampOverTabs(loop, prevZ, z, tabs);
             else Ramp(loop, prevZ, z);
             if (helixContinues) return;
         }
@@ -180,7 +184,7 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
         }
         // Whole laps until the ramp has reached the depth, so that it ends at the start of the loop.
         var laps = Math.Max(1, (int)Math.Ceiling(rampLen / len - 1e-9));
-        var z = fromZ;
+        var z = mb.Position?.Z ?? fromZ;
         double walked = 0;
         for (var lap = 0; lap < laps; lap++)
         {

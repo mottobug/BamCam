@@ -24,7 +24,40 @@ public static class TextOnPath
             _points = _points.Where((p, i) => i == 0 || !p.AlmostEquals(_points[i - 1], 1e-12)).ToList();
             _lengths = [0];
             for (var i = 1; i < _points.Count; i++) _lengths.Add(_lengths[^1] + Point2.Distance(_points[i - 1], _points[i]));
+            _vertexTangents = VertexTangents();
         }
+
+        /// <summary>Most a guide may turn at a point and still count as a curve (smoothed), not as a corner.</summary>
+        private const double SmoothTurnDegrees = 20;
+
+        /// <summary>
+        /// The tangent at each point of the flattened guide: on a curve the mean of the two pieces meeting there, so that
+        /// the direction turns smoothly along the guide instead of jumping at each point (the text, carried out along
+        /// the normal, would get waves); at a corner (or the ends of an open guide) the piece's own direction.
+        /// </summary>
+        private (Point2 In, Point2 Out)[] VertexTangents()
+        {
+            var n = _points.Count;
+            var result = new (Point2 In, Point2 Out)[n];
+            if (n < 2) return result;
+            Point2 Piece(int i) => (_points[i + 1] - _points[i]).Normalized();
+            var cos = Math.Cos(SmoothTurnDegrees * Math.PI / 180);
+            for (var i = 0; i < n; i++)
+            {
+                // The pieces before and after point i (a closed guide wraps round; its last point repeats the first).
+                Point2? before = i > 0 ? Piece(i - 1) : Closed && n > 2 ? Piece(n - 2) : null;
+                Point2? after = i < n - 1 ? Piece(i) : Closed && n > 2 ? Piece(0) : null;
+                if (before is { } b && after is { } a && Point2.Dot(b, a) >= cos)
+                {
+                    var mean = (b + a).Normalized();
+                    result[i] = (mean, mean);
+                }
+                else result[i] = (before ?? after!.Value, after ?? before!.Value);
+            }
+            return result;
+        }
+
+        private readonly (Point2 In, Point2 Out)[] _vertexTangents;
 
         public bool Closed { get; }
         public double Length => _lengths[^1];
@@ -40,7 +73,12 @@ public static class TextOnPath
             var a = _points[i];
             var b = _points[i + 1];
             var t = (b - a).Normalized();
-            return (a + t * (s - _lengths[i]), t);
+            var along = s - _lengths[i];
+            // The direction turns from the tangent at the start of the piece to the one at its end; beyond the ends of
+            // an open guide it stays straight.
+            var f = Math.Clamp(along / Math.Max(_lengths[i + 1] - _lengths[i], 1e-12), 0, 1);
+            var tangent = _vertexTangents[i].Out * (1 - f) + _vertexTangents[i + 1].In * f;
+            return (a + t * along, tangent.Length > 1e-12 ? tangent.Normalized() : t);
         }
 
         /// <summary>Arc length of the path point nearest to <paramref name="p"/>.</summary>

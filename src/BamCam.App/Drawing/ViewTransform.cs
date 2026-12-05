@@ -20,6 +20,12 @@ public sealed class ViewTransform
 
     private double _r00 = 1, _r01, _r02, _r10, _r11 = 1, _r12, _r20, _r21, _r22 = 1;
 
+    /// <summary>
+    /// The XY plane, in which the drawing tools draw, is seen (nearly) edge-on (XZ, YZ and views tilted more than about
+    /// 84°): a point on the screen gives no usable point in it, every point falls onto one line.
+    /// </summary>
+    public bool SeesXYEdgeOn => Math.Abs(_r22) < 0.1;
+
     public bool IsTopView => Math.Abs(Yaw) < 1e-12 && Math.Abs(Pitch) < 1e-12;
 
     public void SetRotation(double yaw, double pitch)

@@ -99,19 +99,55 @@ public sealed partial class DrawingView : Control, IToolHost
     {
         _tool.OnDetached();
         _tool = tool ?? new SelectTool();
+        _toolPrompt = null;
         _tool.Attach(this);
+        // The hint about the side view follows the new tool (shown for a drawing tool, gone for selecting).
+        EdgeOnBlocksTool();
         // Typed values and keys of the tool must reach it, also when it was started from the tree or a menu.
         if (tool != null) Focus();
         // Cursor and point square follow the new tool at once, not only at the next mouse move.
         UpdateHoverCursor(_cursorScreen);
-        _pointCursor = _tool.PicksPoints && IsPointerOver ? Snap(_view.ToWorld(_cursorScreen), _cursorScreen) : null;
+        _pointCursor = PicksPointsHere && IsPointerOver ? Snap(_view.ToWorld(_cursorScreen), _cursorScreen) : null;
         InvalidateVisual();
         ToolChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void EndTool() => SetTool(null);
 
-    public void SetPrompt(string? text) => PromptChanged?.Invoke(this, text);
+    public void SetPrompt(string? text)
+    {
+        _toolPrompt = text;
+        PromptChanged?.Invoke(this, _edgeOnHint ? EdgeOnHint : text);
+    }
+
+    /// <summary>The last prompt of the tool (shown again when the hint about the side view goes).</summary>
+    private string? _toolPrompt;
+
+    /// <summary>The hint that drawing needs a view onto the XY plane is shown instead of the prompt of the tool.</summary>
+    private bool _edgeOnHint;
+
+    private static string EdgeOnHint => BamCam.Core.Localization.Tr.T("To draw, switch to a view onto the XY plane, e.g. the top view (XY).");
+
+    /// <summary>
+    /// The tool takes points here: a drawing tool, and the XY plane it draws in is not seen edge-on (in XZ or YZ every
+    /// point would fall onto one axis).
+    /// </summary>
+    private bool PicksPointsHere => _tool.PicksPoints && !_view.SeesXYEdgeOn;
+
+    /// <summary>
+    /// A drawing tool in a view that sees the XY plane edge-on: the status bar says so (instead of the prompt of the
+    /// tool) and clicks are ignored. True while that is so.
+    /// </summary>
+    private bool EdgeOnBlocksTool()
+    {
+        var blocked = _tool.PicksPoints && _view.SeesXYEdgeOn;
+        if (blocked != _edgeOnHint)
+        {
+            _edgeOnHint = blocked;
+            PromptChanged?.Invoke(this, blocked ? EdgeOnHint : _toolPrompt);
+        }
+        return blocked;
+    }
 
     public void Invalidate() => InvalidateVisual();
 
@@ -234,6 +270,8 @@ public sealed partial class DrawingView : Control, IToolHost
             EntityDoubleClicked?.Invoke(this, hit);
             return;
         }
+        // A drawing tool in a side view (XZ, YZ) takes no points: they would all fall onto one axis.
+        if (props.IsLeftButtonPressed && EdgeOnBlocksTool()) return;
         if (props.IsLeftButtonPressed && e.ClickCount == 2 && _tool is not SelectTool && _tool.DoubleClick(pos, Snap(_view.ToWorld(pos), pos)))
         {
             InvalidateVisual();
@@ -265,7 +303,7 @@ public sealed partial class DrawingView : Control, IToolHost
         var pos = _view.ToScreen(worldPoint);
         _cursorScreen = pos;
         _tool.PointerMoved(pos, Snap(_view.ToWorld(pos), pos), KeyModifiers.None);
-        _pointCursor = _tool.PicksPoints ? Snap(_view.ToWorld(pos), pos) : null;
+        _pointCursor = PicksPointsHere ? Snap(_view.ToWorld(pos), pos) : null;
         InvalidateVisual();
     }
 
@@ -386,6 +424,15 @@ public sealed partial class DrawingView : Control, IToolHost
 
         var world = Snap(_view.ToWorld(pos), pos);
         CursorMoved?.Invoke(this, world);
+        if (EdgeOnBlocksTool())
+        {
+            if (_pointCursor != null)
+            {
+                _pointCursor = null;
+                InvalidateVisual();
+            }
+            return;
+        }
         _tool.PointerMoved(pos, world, e.KeyModifiers);
         _pointCursor = _tool.PicksPoints ? world : null;
         if (_snapMarker != null || Settings.SnapToObjects || _pointCursor != null) InvalidateVisual();
@@ -451,6 +498,7 @@ public sealed partial class DrawingView : Control, IToolHost
             return;
         }
 
+        if (e.InitialPressMouseButton == MouseButton.Left && EdgeOnBlocksTool()) return;
         var world = Snap(_view.ToWorld(pos), pos);
         _tool.PointerReleased(pos, world, e.InitialPressMouseButton, e.KeyModifiers);
     }
