@@ -419,16 +419,42 @@ public class CamParameterTests
         Assert.Equal(y2, cut.To.Y, 6);
     }
 
-    [Fact]
-    public void Open_profile_tangent_lead_goes_to_the_right_of_travel()
+    [Theory]
+    // The path runs 2 beside the line, on the side of Inside/Outside; the lead arcs of radius 2 lie further out on
+    // that side (away from the line), climbing as well as conventional (reported in the cnc-aus-holz.at forum).
+    [InlineData(InsideOutside.Outside, MillingDirection.Conventional, -4)]
+    [InlineData(InsideOutside.Outside, MillingDirection.Climb, -4)]
+    [InlineData(InsideOutside.Inside, MillingDirection.Conventional, 4)]
+    [InlineData(InsideOutside.Inside, MillingDirection.Climb, 4)]
+    public void Open_profile_tangent_leads_go_away_from_the_line(InsideOutside side, MillingDirection direction, double centreY)
     {
         var op = Profile(-1, 1);
+        op.InsideOutside.Set(side);
+        op.MillingDirection.Set(direction);
         op.LeadInMove.Set(new LeadMove(LeadMoveType.Tangent, 0, 2));
+        op.LeadOutMove.Set(new LeadMove(LeadMoveType.Tangent, 0, 2));
         var line = new LineEntity();
         line.Points.AddRange([new Point3(0, 0, 0), new Point3(50, 0, 0)]);
         var (doc, _) = Setup(op, line);
-        var tp = Generate(doc, op);
-        var arc = tp.Moves.First(m => m.IsArc);
-        Assert.Equal(-4, arc.Center.Y, 6); // beside the line at -2, and travelling +X the right side is -Y
+        var arcs = Generate(doc, op).Moves.Where(m => m.IsArc).ToList();
+        Assert.Equal(2, arcs.Count);
+        Assert.All(arcs, a => Assert.Equal(centreY, a.Center.Y, 6));
+    }
+
+    [Fact]
+    public void Open_profile_tangent_lead_on_a_bent_line_stays_on_the_tool_side()
+    {
+        // An L: along X, then up. Climbing outside, the path runs backwards; both leads lie outside the L.
+        var op = Profile(-1, 1);
+        op.MillingDirection.Set(MillingDirection.Climb);
+        op.LeadInMove.Set(new LeadMove(LeadMoveType.Tangent, 0, 2));
+        op.LeadOutMove.Set(new LeadMove(LeadMoveType.Tangent, 0, 2));
+        var (doc, _) = Setup(op, new PolylineEntity(Path2.FromPoints([new(0, 0), new(40, 0), new(40, 30)], closed: false)));
+        // The rounded outside corner of the path is an arc round (40, 0): not a lead.
+        var arcs = Generate(doc, op).Moves.Where(m => m.IsArc && !m.Center.AlmostEquals(new Point2(40, 0), 1e-6)).ToList();
+        Assert.Equal(2, arcs.Count);
+        // Outside is right of the point order: below the X leg, right of the vertical leg.
+        Assert.Contains(arcs, a => Math.Abs(a.Center.Y - -4) < 1e-6);
+        Assert.Contains(arcs, a => Math.Abs(a.Center.X - 44) < 1e-6);
     }
 }

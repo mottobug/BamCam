@@ -102,6 +102,22 @@ public class MatmillPluginTests
     }
 
     [Fact]
+    public void The_spiral_lead_in_stays_inside_a_narrow_pocket()
+    {
+        // 8 wide for a 6 mm tool: the tool centre has 1 mm each way. The helix down to the level used to be 1.35 in
+        // radius and cut 1.65 mm into the wall (reported in the cnc-aus-holz.at forum).
+        var outline = Rect(0, 0, 50, 8);
+        var (doc, op) = Operation<TrochoPocketOp>(outline);
+        op.LeadInMove.Set(new LeadMove { LeadMoveType = LeadMoveType.Spiral, SpiralAngle = 3 });
+
+        var tp = Generate(doc, op);
+        var f = Simulate(doc, op, tp, -5, -5, 55, 13);
+
+        var outside = Cells(f).Where(c => !outline.Contains(c.Centre) && outline.DistanceTo(c.Centre) > 0.15).ToList();
+        Assert.All(outside, c => Assert.Equal(0, c.Z, 3));
+    }
+
+    [Fact]
     public void An_island_stays()
     {
         var outline = Rect(0, 0, 60, 40);

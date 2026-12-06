@@ -588,6 +588,22 @@ public static class SketchCommands
             s.Constraints = backup.Clone().Constraints;
         }
 
+        // A new constraint that adds something but repeats part of older ones (collinear for two horizontal lines:
+        // being parallel is given already) is taken; the older constraints it then makes needless go instead.
+        if (bad.All(id => !r.Conflicting.Contains(id)) && Needless(backup, added) is { Count: > 0 } needless)
+        {
+            Restore(s, backup);
+            var names = needless.Select(id => T(s.Constraint(id)!.Kind.ToString())).Distinct().ToList();
+            s.Constraints.RemoveAll(c => needless.Contains(c.Id));
+            var taken = SketchSolver.Solve(s);
+            if (!added.Any(id => taken.Conflicting.Contains(id) || taken.Redundant.Contains(id)))
+            {
+                error = F("Now given by the new constraint, removed: {0}", string.Join(", ", names));
+                return taken;
+            }
+            s.Constraints = backup.Clone().Constraints;
+        }
+
         // Back to the positions before, then drop or turn into reference what did not fit.
         Restore(s, backup);
         var dims = bad.Select(s.Constraint).Where(c => c is { IsDimension: true }).Cast<SketchConstraint>().ToList();
@@ -598,6 +614,25 @@ public static class SketchCommands
             ? T("The dimension would over-constrain the sketch: it is shown as a reference dimension.")
             : T("The constraint contradicts the others or is already given by them: it was not added.");
         return SketchSolver.Solve(s);
+    }
+
+    /// <summary>
+    /// The older constraints (not dimensions) that the added ones make needless, when the added ones determine more than
+    /// the sketch without them: solved with the added constraints first, the older ones that then repeat them. Empty
+    /// when the added ones add nothing, contradict, or would make a dimension needless.
+    /// </summary>
+    private static List<int> Needless(Sketch withAdded, IReadOnlyCollection<int> added)
+    {
+        var without = withAdded.Clone();
+        without.Constraints.RemoveAll(c => added.Contains(c.Id));
+        var before = SketchSolver.Solve(without);
+
+        var first = withAdded.Clone();
+        first.Constraints = first.Constraints.Where(c => added.Contains(c.Id)).Concat(first.Constraints.Where(c => !added.Contains(c.Id))).ToList();
+        var after = SketchSolver.Solve(first);
+        if (after.Conflicting.Count > 0 || added.Any(after.Redundant.Contains) || after.DegreesOfFreedom >= before.DegreesOfFreedom) return [];
+        var needless = after.Redundant.Except(before.Redundant).ToList();
+        return needless.Any(id => first.Constraint(id) is not { IsDimension: false }) ? [] : needless;
     }
 
     /// <summary>

@@ -608,10 +608,12 @@ internal static class TrochoGenerator
     private static void LeadIn(Toolpath tp, Sliced_path trajectory, Point2 start, Level level, LeadMove lead, double leadFeed, double plungeFeed, double toolR)
     {
         var top = tp.Moves.Count > 0 ? tp.Moves[^1].To.Z : level.Top;
-        // The root slice is the cleared circle the spiral opens: the helix stays within it.
+        // The root slice is the cleared circle the spiral opens: the helix stays within it. The tool centre may go as far
+        // from the start as the spiral does (the wall is a tool radius further out); the helix through the start reaches
+        // twice its radius from it. Without a spiral there is no room: a plunge.
         var room = trajectory.FirstOrDefault(i => i.Item_type == Sliced_path_item_type.SPIRAL) is { } spiral
-            ? spiral.LastPoint.DistanceTo(spiral.FirstPoint) + toolR
-            : toolR;
+            ? spiral.LastPoint.DistanceTo(spiral.FirstPoint)
+            : 0;
         var radius = Math.Min(0.45 * toolR, room / 2);
         if (lead.LeadMoveType != LeadMoveType.Spiral || radius < 0.05 * toolR || top <= level.Bottom + 1e-9)
         {

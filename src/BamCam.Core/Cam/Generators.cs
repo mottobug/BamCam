@@ -428,8 +428,25 @@ internal static class ProfileGenerator
     {
         // Left normal of travel direction; for a CCW loop that's inward.
         var left = tangent.Perp;
-        // Open paths have no inside: leads go to the right of travel (the side a CW spindle cuts conventionally).
-        if (!loop.Closed) return -left;
+        // Open paths have no inside. Cut beside the line, the lead goes to the side the tool is on, away from the line:
+        // right of travel when cutting conventionally, left when climbing (the path runs the other way). On the line
+        // itself: to the right of travel (the side a CW spindle cuts conventionally).
+        if (!loop.Closed)
+        {
+            // The side of travel the tool is on is the same all along: found at the start.
+            if (loop.Source is { } line && loop.Points.Count > 1)
+            {
+                var at = loop.Points[0];
+                var startLeft = (loop.Points[1] - at).Normalized().Perp;
+                var gap = line.DistanceTo(at);
+                if (gap > 1e-6)
+                {
+                    var step = Math.Min(gap / 2, 0.01);
+                    return line.DistanceTo(at + startLeft * step) > line.DistanceTo(at - startLeft * step) ? left : -left;
+                }
+            }
+            return -left;
+        }
         var ccw = loop.SignedArea() > 0;
         // Away from material: outside profile → outward; inside profile → inward (hole centre).
         var outward = ccw ? -left : left;
