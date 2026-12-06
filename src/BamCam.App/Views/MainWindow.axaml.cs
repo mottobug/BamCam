@@ -279,6 +279,8 @@ public partial class MainWindow : Window
     {
         options ??= new Dictionary<string, string>();
         _screenshotMode = true;
+        // The grid reaches far beyond the drawing and makes a picture restless: off unless --grid on.
+        View.Settings.ShowGrid = options.GetValueOrDefault("--grid") == "on";
         Opened += async (_, _) =>
         {
             await Task.Delay(1200);
