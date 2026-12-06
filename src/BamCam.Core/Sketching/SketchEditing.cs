@@ -305,12 +305,24 @@ public static class SketchEditing
                                      && c.Kind is ConstraintKind.Distance or ConstraintKind.HorizontalDistance or ConstraintKind.VerticalDistance);
 
     /// <summary>
+    /// Points held at the middle or at a share of a line or arc (Midpoint, Segment): cut, it is shorter, and kept they
+    /// would pull what hangs on them along or refuse the trim. Returns how many went.
+    /// </summary>
+    private static int DropShares(Sketch s, SketchGeometry g) =>
+        s.Constraints.RemoveAll(c => c.Kind is ConstraintKind.Midpoint or ConstraintKind.Fraction && c.Refs.Length == 2 && c.Refs[1] == g.Id);
+
+    /// <summary>
     /// Removes the piece of a geometry (see <see cref="PieceAt"/>). The new ends stay on the geometry that cut them
     /// (Point on object); a piece out of the middle leaves two parts, held in line (Collinear) or on one circle
     /// (Concentric, Equal). Returns the new constraints.
     /// </summary>
-    public static List<int> Trim(Sketch s, TrimPiece piece)
+    public static List<int> Trim(Sketch s, TrimPiece piece) => Trim(s, piece, out _);
+
+    /// <inheritdoc cref="Trim(Sketch, TrimPiece)"/>
+    /// <param name="note">What else changed (constraints removed with the cut part), or null.</param>
+    public static List<int> Trim(Sketch s, TrimPiece piece, out string? note)
     {
+        note = null;
         var made = new List<int>();
         if (s.Geo(piece.Geo) is not { } g) return made;
         if (piece.Whole)
@@ -373,6 +385,8 @@ public static class SketchEditing
                 var atStart = piece.From <= 1e-9;
                 var atEnd = piece.To >= end - 1e-9;
                 if (g.Kind == SketchGeometryKind.Line) DropLength(s, g);
+                if (DropShares(s, g) > 0)
+                    note = T("Trim: the midpoint or division points on the trimmed geometry were removed, as its length changed.");
                 if (atStart)
                 {
                     DropConstraintsOf(s, a);

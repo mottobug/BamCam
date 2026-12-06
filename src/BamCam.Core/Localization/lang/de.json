@@ -2271,6 +2271,7 @@
   "The dimension would over-constrain the sketch: it is shown as a reference dimension.": "Das Maß würde die Skizze überbestimmen: Es wird als Referenzmaß angezeigt.",
   "The constraint contradicts the others or is already given by them: it was not added.": "Die Bedingung widerspricht den anderen oder ist durch sie schon gegeben: Sie wurde nicht hinzugefügt.",
   "Now given by the new constraint, removed: {0}": "Jetzt durch die neue Bedingung gegeben, entfernt: {0}",
+  "Trim: the midpoint or division points on the trimmed geometry were removed, as its length changed.": "Stutzen: Mittelpunkt- bzw. Teilungsbeziehungen auf der gestutzten Geometrie wurden entfernt, da sich ihre Länge geändert hat.",
   "The value '{0}' cannot be reached with the other constraints, or the formula has an error: not changed.": "Der Wert '{0}' ist mit den anderen Bedingungen nicht erreichbar, oder die Formel hat einen Fehler: nicht geändert.",
   "Value or formula (variables of the sketch and other dimensions by name: d1 takes its value, d1 / 3 a third):": "Wert oder Formel (Variablen der Skizze und andere Maße über ihren Namen: d1 übernimmt dessen Wert, d1 / 3 ein Drittel):",
   "Value or formula (variables of the sketch and other dimensions by name: d1 takes its value, d1 / 3 a third); empty = reference dimension:": "Wert oder Formel (Variablen der Skizze und andere Maße über ihren Namen: d1 übernimmt dessen Wert, d1 / 3 ein Drittel); leer = Referenzmaß:",

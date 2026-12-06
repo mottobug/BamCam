@@ -110,7 +110,9 @@ public sealed partial class SketchTool
             return;
         }
         Remember();
-        Made(SketchEditing.Trim(_s, piece), selectNew: false);
+        var made = SketchEditing.Trim(_s, piece, out var note);
+        if (note != null) _log(note);
+        Made(made, selectNew: false);
     }
 
     private void ExtendAt(Point screen)
