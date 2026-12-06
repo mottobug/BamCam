@@ -22,6 +22,11 @@ BamCam.
 | [Remove Arcs](GeoffRoy.RemoveArcs) | Geoffrey G Roy | Edit ▸ Remove Arcs: replaces arcs, circles and splines by polylines of straight lines within a chord tolerance. |
 | [Voronoi Pattern](GeoffRoy.Voronoi) | Geoffrey G Roy | Plugins ▸ Voronoi Pattern...: fills a closed shape with a Voronoi pattern from a grid or a point list, as cells or as pockets with walls of a border thickness between them. |
 | [DSMExport](GeoffRoy.DSMExport) | Geoffrey G Roy | Plugins ▸ DSMExport...: exports the selected 2D shapes as a text file for import into DesignSpark Mechanical, as straight lines or splines. |
+|[SurfaceCombine](GeoffRoy.SurfaceCombine) | Geoffrey G Roy | Plugins ▸ SurfaceCombine...: Combines two surfaces in the Z-direction with +, - or * operator |
+|[Hatch](GeoffRoy.Hatch) | Geoffrey G Roy | Draw▸ Hatch...: Creates a hatch entity inside closed shapes |
+|[ShapeProperties](GeoffRoy.ShapeProperties) | Geoffrey G Roy | Plugins▸ ShapePropeties...: Computes the centroid, perimeter, area and second moments of areas of closed shapes |
+|[ShapeSurface](GeoffRoy.ShapeSurface) | Geoffrey G Roy | Plugins▸ ShapeSurface...: Creates 3D surfaces inside closed shapes with depth a function of distance from edge|
+|[Slotter](GeoffRoy.Slotter) | Geoffrey G Roy | Machining▸ Slotter...: Creates a machining operation to cuts slots in the sides vertical profiled edges. |
 
 ## Adding or changing a plugin
 

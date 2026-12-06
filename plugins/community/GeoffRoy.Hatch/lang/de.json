@@ -1,0 +1,24 @@
+// German texts of the Hatch plugin (BamCam translates these English texts of the plugin itself, e.g. the object type
+// in the drawing tree). The fields' labels and help texts also come in German from the plugin's code.
+{
+  "Hatch": "Schraffur",
+  "Pattern": "Muster",
+  "Scale": "Maßstab",
+  "Angle": "Winkel",
+  "Origin": "Nullpunkt",
+  "Origin X": "Nullpunkt X",
+  "Origin Y": "Nullpunkt Y",
+  "Shapes": "Formen",
+  "Islands": "Inseln",
+  "Preview": "Vorschau",
+  "Show": "Anzeigen",
+  "Change Hatch": "Schraffur ändern",
+  "Hatch pattern: ANSI31 to ANSI38, or one of a .pat file in the HatchPatterns folder.": "Schraffurmuster: ANSI31 bis ANSI38 oder eines aus einer .pat-Datei im Ordner HatchPatterns.",
+  "Scale of the pattern: 2 doubles the spacing of the lines, 0.5 halves it.": "Maßstab des Musters: 2 verdoppelt den Linienabstand, 0,5 halbiert ihn.",
+  "Rotation of the pattern in degrees, counter-clockwise. 0 = as defined (ANSI31 runs at 45°).": "Drehung des Musters in Grad, gegen den Uhrzeigersinn. 0 = wie definiert (ANSI31 verläuft unter 45°).",
+  "Point the pattern starts from. Change it to shift the lines.": "Punkt, von dem das Muster ausgeht. Ändern, um die Linien zu verschieben.",
+  "Shapes inside shapes are holes (one hatch)": "Formen in Formen sind Löcher (eine Schraffur)",
+  "Each shape on its own (one hatch per shape)": "Jede Form für sich (eine Schraffur je Form)",
+  "Pattern sample": "Musterbeispiel",
+  "Selected shapes": "Ausgewählte Formen",
+}
