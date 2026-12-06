@@ -354,12 +354,16 @@ public sealed partial class SketchTool
             default:
             {
                 Point2 a, b;
+                // A distance to a line is measured to the line itself, beyond its ends too: the extension line on that
+                // side then starts at the nearer end of the line, not at the foot out on its prolongation.
+                (Point2 A, Point2 B)? measuredLine = null;
                 if (c.Kind == ConstraintKind.Offset)
                     (a, b) = _s.OffsetEnds(c);
                 else if (c.Refs.Length == 2 && _s.Geo(c.Refs[1]) is { Kind: SketchGeometryKind.Line } line)
                 {
                     a = _s.P(_s.PointOf(c.Refs[0]));
                     b = Project(_s, line, a);
+                    measuredLine = (_s.P(line.Points[0]), _s.P(line.Points[1]));
                 }
                 else
                 {
@@ -376,7 +380,7 @@ public sealed partial class SketchTool
                 var a2 = mid + d * Point2.Dot(a - mid, d) + n * offset;
                 var b2 = mid + d * Point2.Dot(b - mid, d) + n * offset;
                 dc.DrawLine(pen, ToScreen(a), ToScreen(a2));
-                dc.DrawLine(pen, ToScreen(b), ToScreen(b2));
+                dc.DrawLine(pen, ToScreen(measuredLine is { } m ? Nearest(m.A, m.B, b2) : b), ToScreen(b2));
                 dc.DrawLine(pen, ToScreen(a2), ToScreen(b2));
                 // A label beyond the ends (a short distance such as an offset): the dimension line goes on to it, so that
                 // it is clear what it belongs to.
@@ -396,6 +400,14 @@ public sealed partial class SketchTool
             }
         }
         _labels.Add((Label(dc, text, ToScreen(labelAt), color), c.Id));
+    }
+
+    /// <summary>The point of the segment from <paramref name="p0"/> to <paramref name="p1"/> nearest to <paramref name="p"/>.</summary>
+    private static Point2 Nearest(Point2 p0, Point2 p1, Point2 p)
+    {
+        var d = p1 - p0;
+        var len2 = Point2.Dot(d, d);
+        return len2 < 1e-24 ? p0 : p0 + d * Math.Clamp(Point2.Dot(p - p0, d) / len2, 0, 1);
     }
 
     private static Point2? Intersection(Point2 a, Point2 b, Point2 c, Point2 d)

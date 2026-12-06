@@ -62,14 +62,44 @@ public static class SketchSolver
                 if (sketch.Point(id) is { Locked: false } p) p.Position = pos;
             var r = Run(sketch, held.Keys.ToHashSet());
             if (r.Solved) return Run(sketch, null, analyseOnly: true, previous: r);
-            // The held points cannot stay where they are: back to the old positions, solved without holding.
-            foreach (var p in sketch.Points) if (backup.TryGetValue(p.Id, out var b)) p.Position = b;
-            foreach (var g in sketch.Geometry) if (radii.TryGetValue(g.Id, out var rr)) g.Radius = rr;
+
+            // The held points cannot be exactly under the cursor (e.g. a dimension keeps their X): keep only their Y,
+            // or only their X, whichever leaves them nearer to it; the rest follows the constraints.
+            void Restore()
+            {
+                foreach (var p in sketch.Points) if (backup.TryGetValue(p.Id, out var b)) p.Position = b;
+                foreach (var g in sketch.Geometry) if (radii.TryGetValue(g.Id, out var rr)) g.Radius = rr;
+            }
+            (double Miss, Dictionary<int, Point2> Points, Dictionary<int, double> Radii)? best = null;
+            foreach (var axis in new[] { 1, 0 })
+            {
+                Restore();
+                // Start from where the point was, moved along the kept axis only: the other axis is already right.
+                foreach (var (id, pos) in held)
+                    if (sketch.Point(id) is { Locked: false } p)
+                        p.Position = axis == 0 ? new Point2(pos.X, p.Position.Y) : new Point2(p.Position.X, pos.Y);
+                var pins = held.Keys.Where(id => sketch.Point(id) is { Locked: false })
+                    .Select(id => (id, axis, axis == 0 ? held[id].X : held[id].Y)).ToList();
+                if (!Run(sketch, null, pins: pins).Solved) continue;
+                var miss = held.Sum(kv => Point2.Distance(sketch.P(kv.Key), kv.Value));
+                if (best == null || miss < best.Value.Miss)
+                    best = (miss, sketch.Points.ToDictionary(p => p.Id, p => p.Position), sketch.Geometry.ToDictionary(g => g.Id, g => g.Radius));
+            }
+            Restore();
+            if (best is { } found)
+            {
+                foreach (var p in sketch.Points) if (found.Points.TryGetValue(p.Id, out var pos)) p.Position = pos;
+                foreach (var g in sketch.Geometry) if (found.Radii.TryGetValue(g.Id, out var rr)) g.Radius = rr;
+                return Run(sketch, null, analyseOnly: true);
+            }
+            // Nothing of them can be kept: back to the old positions, solved without holding.
         }
         return Run(sketch, null);
     }
 
-    private static SketchSolveResult Run(Sketch sketch, HashSet<int>? hold, bool analyseOnly = false, SketchSolveResult? previous = null)
+    /// <param name="pins">Coordinates kept at a value while solving (axis 0 = X, 1 = Y), for dragging.</param>
+    private static SketchSolveResult Run(Sketch sketch, HashSet<int>? hold, bool analyseOnly = false, SketchSolveResult? previous = null,
+        IReadOnlyList<(int Point, int Axis, double Value)>? pins = null)
     {
         // Variables and the names of the dimensions (a formula may use another dimension: d1 / 3).
         var variables = sketch.NamedValues(out var variableErrors);
@@ -115,6 +145,16 @@ public static class SketchSolver
             builder.Add(eqs, c, value);
         }
 
+        // Coordinates kept while dragging (ConstraintId -1: not shown as constraints of the sketch).
+        var pinEqs = new List<Equation>();
+        foreach (var (point, axis, target) in pins ?? [])
+            if (pointVar.TryGetValue(point, out var pv))
+            {
+                var k = pv + axis;
+                pinEqs.Add(new Equation(-1, [k], v => v[k] - target));
+            }
+        eqs.AddRange(pinEqs);
+
         var xs = x.ToArray();
         if (!analyseOnly) Iterate(eqs, xs);
 
@@ -135,7 +175,7 @@ public static class SketchSolver
 
         return new SketchSolveResult
         {
-            Solved = conflicting.Count == 0 && expressionErrors.Count == 0,
+            Solved = conflicting.Count == 0 && expressionErrors.Count == 0 && pinEqs.All(e => Math.Abs(e.F(xs)) <= 1e-6),
             DegreesOfFreedom = xs.Length - rank,
             Conflicting = previous?.Conflicting ?? conflicting,
             Redundant = redundant,

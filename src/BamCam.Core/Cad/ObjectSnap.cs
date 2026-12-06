@@ -157,9 +157,14 @@ public static class ObjectSnap
         var bq = 2 * Point2.Dot(f, dir);
         var cq = Point2.Dot(f, f) - arc.Radius * arc.Radius;
         var disc = bq * bq - 4 * len2 * cq;
-        if (disc < -1e-12) yield break;
+        // disc / (4 len²) is r² minus the squared distance of the line from the centre. A line drawn tangent lies a
+        // rounding error beside the circle (e.g. 6e-12 mm): within a distance of 1e-7·r it touches, in one point.
+        var touch = 1e-7 * Math.Max(1, arc.Radius);
+        var gap = disc / (4 * len2);
+        var band = 2 * arc.Radius * touch + touch * touch;
+        if (gap < -band) yield break;
         var root = Math.Sqrt(Math.Max(0, disc));
-        foreach (var t in disc <= 1e-12 ? [-bq / (2 * len2)] : new[] { (-bq - root) / (2 * len2), (-bq + root) / (2 * len2) })
+        foreach (var t in gap <= band ? [-bq / (2 * len2)] : new[] { (-bq - root) / (2 * len2), (-bq + root) / (2 * len2) })
         {
             if (t < -eps || t > 1 + eps) continue;
             var p = start + dir * t;
@@ -172,14 +177,15 @@ public static class ObjectSnap
     private static IEnumerable<Point2> CircleCircle(Point2 c1, double r1, Point2 c2, double r2)
     {
         var d = Point2.Distance(c1, c2);
-        if (d < 1e-12 || d > r1 + r2 + 1e-9 || d < Math.Abs(r1 - r2) - 1e-9) yield break;
+        var touch = 1e-7 * Math.Max(1, Math.Max(r1, r2));
+        if (d < 1e-12 || d > r1 + r2 + touch || d < Math.Abs(r1 - r2) - touch) yield break;
         var a = (r1 * r1 - r2 * r2 + d * d) / (2 * d);
         var h = Math.Sqrt(Math.Max(0, r1 * r1 - a * a));
         var u = (c2 - c1) / d;
         var m = c1 + u * a;
         var n = new Point2(-u.Y, u.X);
         yield return m + n * h;
-        if (h > 1e-9) yield return m - n * h;
+        if (h > touch) yield return m - n * h;
     }
 
     private static BoundingBox SegmentBounds(Segment s) =>

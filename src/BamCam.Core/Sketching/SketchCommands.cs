@@ -274,9 +274,12 @@ public static class SketchCommands
             var cross = d1.X * d2.Y - d1.Y * d2.X;
             if (Math.Abs(cross) < 1e-9 * d1.Length * d2.Length)
             {
-                // Parallel: the distance of the second line's start from the first line.
-                var side = Sketch.SignedDistance(s.P(l2.Points[0]), s.P(l1.Points[0]), s.P(l1.Points[1]));
-                c = s.AddConstraint(ConstraintKind.Distance, [l2.Points[0], l1.Id], [side < 0 ? -1 : 1]);
+                // Parallel: the distance of an end of one line from the other line. The end whose foot lies on the
+                // other line (where the lines overlap), else the end nearest to the other line, so that the dimension
+                // sits between the lines and not out on their prolongation.
+                var (point, other) = ParallelEnd(s, l1, l2);
+                var side = Sketch.SignedDistance(s.P(point), s.P(other.Points[0]), s.P(other.Points[1]));
+                c = s.AddConstraint(ConstraintKind.Distance, [point, other.Id], [side < 0 ? -1 : 1]);
             }
             else
                 c = s.AddConstraint(ConstraintKind.Angle, [l1.Id, l2.Id], [cross < 0 ? -1 : 1]);
@@ -288,6 +291,28 @@ public static class SketchCommands
         }
         c.Expression = Format(s.Measure(c));
         return c;
+    }
+
+    /// <summary>
+    /// For the distance of two parallel lines: an end of one of them and the other line. First the second line's ends,
+    /// then the first line's, the first whose foot falls on the other line; when the lines do not overlap, the end
+    /// nearest to the other line.
+    /// </summary>
+    private static (int Point, SketchGeometry Line) ParallelEnd(Sketch s, SketchGeometry l1, SketchGeometry l2)
+    {
+        (int, SketchGeometry, double Along, double Gap) Candidate(int p, SketchGeometry line)
+        {
+            var a = s.P(line.Points[0]);
+            var d = s.P(line.Points[1]) - a;
+            var len2 = Math.Max(Point2.Dot(d, d), 1e-24);
+            var t = Point2.Dot(s.P(p) - a, d) / len2;
+            var outside = t < 0 ? -t : t > 1 ? t - 1 : 0;
+            return (p, line, t, outside * Math.Sqrt(len2));
+        }
+        var candidates = l2.Points.Select(p => Candidate(p, l1)).Concat(l1.Points.Select(p => Candidate(p, l2))).ToList();
+        var best = candidates.FirstOrDefault(c => c.Gap <= 1e-9);
+        if (best.Item2 == null) best = candidates.MinBy(c => c.Gap);
+        return (best.Item1, best.Item2);
     }
 
     /// <summary>A corner where two lines meet: the lines and their end points there.</summary>

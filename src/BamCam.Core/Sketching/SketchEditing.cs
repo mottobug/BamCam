@@ -72,6 +72,21 @@ public static class SketchEditing
         _ => 2 * Math.PI,
     };
 
+    /// <summary>A line and a circle or arc that touch (the line is tangent to it); null for any other pair.</summary>
+    private static (SketchGeometry Line, SketchGeometry Round)? TangentPair(Sketch s, SketchGeometry g, SketchGeometry h)
+    {
+        bool round(SketchGeometry x) => x.Kind is SketchGeometryKind.Circle or SketchGeometryKind.Arc;
+        var (line, circle) = g.Kind == SketchGeometryKind.Line && round(h) ? (g, h)
+            : round(g) && h.Kind == SketchGeometryKind.Line ? (h, g) : (null, null);
+        if (line == null || circle == null) return null;
+        var a = s.P(line.Points[0]);
+        var d = s.P(line.Points[1]) - a;
+        if (d.Length < 1e-12) return null;
+        var (c, r) = s.CircleOf(circle);
+        var dist = Math.Abs(Cross(c - a, d)) / d.Length;
+        return Math.Abs(dist - r) <= TouchTolerance(r) ? (line, circle) : null;
+    }
+
     /// <summary>A size of the sketch for tolerances.</summary>
     private static double Scale(Sketch s) =>
         Math.Max(1, s.Points.Count == 0 ? 1 : s.Points.Max(p => Math.Max(Math.Abs(p.X), Math.Abs(p.Y))));
@@ -106,6 +121,12 @@ public static class SketchEditing
         return result;
     }
 
+    /// <summary>
+    /// How far a line may miss a circle (or two circles each other) and still touch it: a line drawn tangent to a circle
+    /// lies a rounding error beside it (e.g. 6e-12 mm), and the touching point must count as a cut.
+    /// </summary>
+    private static double TouchTolerance(double r) => 1e-7 * Math.Max(1, r);
+
     private static IEnumerable<Point2> LineCircle(Point2 a, Point2 b, Point2 c, double r)
     {
         var d = b - a;
@@ -113,24 +134,43 @@ public static class SketchEditing
         if (len < 1e-12) yield break;
         var u = d / len;
         var foot = a + u * Point2.Dot(c - a, u);
-        var h2 = r * r - (foot - c).Length * (foot - c).Length;
-        if (h2 < -1e-12 * Math.Max(1, r * r)) yield break;
-        var h = Math.Sqrt(Math.Max(0, h2));
+        var dist = Point2.Distance(foot, c);
+        var tol = TouchTolerance(r);
+        if (dist > r + tol) yield break;
+        // Touching (tangent): one point, the foot of the centre on the line.
+        if (dist >= r - tol)
+        {
+            yield return foot;
+            yield break;
+        }
+        var h = Math.Sqrt(r * r - dist * dist);
         yield return foot - u * h;
-        if (h > 1e-12) yield return foot + u * h;
+        yield return foot + u * h;
     }
 
     private static IEnumerable<Point2> CircleCircle(Point2 c1, double r1, Point2 c2, double r2)
     {
         var d = c2 - c1;
         var dist = d.Length;
-        if (dist < 1e-12 || dist > r1 + r2 + 1e-12 || dist < Math.Abs(r1 - r2) - 1e-12) yield break;
+        var tol = TouchTolerance(Math.Max(r1, r2));
+        if (dist < 1e-12 || dist > r1 + r2 + tol || dist < Math.Abs(r1 - r2) - tol) yield break;
+        var u = d / dist;
+        // Touching from outside or inside: one point on the line of the centres.
+        if (dist >= r1 + r2 - tol)
+        {
+            yield return c1 + u * r1;
+            yield break;
+        }
+        if (dist <= Math.Abs(r1 - r2) + tol)
+        {
+            yield return c1 + u * (r1 >= r2 ? r1 : -r1);
+            yield break;
+        }
         var a = (r1 * r1 - r2 * r2 + dist * dist) / (2 * dist);
         var h = Math.Sqrt(Math.Max(0, r1 * r1 - a * a));
-        var u = d / dist;
         var m = c1 + u * a;
         yield return m - Perp(u) * h;
-        if (h > 1e-12) yield return m + Perp(u) * h;
+        yield return m + Perp(u) * h;
     }
 
     /// <summary>Whether a point of the carrier lies on the geometry itself (within its ends).</summary>
@@ -257,7 +297,32 @@ public static class SketchEditing
         }
         void Hold(int point, int? cutter)
         {
-            if (cutter is { } c && s.Geo(c) != null) made.Add(s.AddConstraint(ConstraintKind.PointOnObject, [point, c]).Id);
+            if (cutter is not { } c || s.Geo(c) is not { } h) return;
+            if (TangentPair(s, g, h) is var (line, round))
+            {
+                HoldAtTouch(point, line, round);
+                return;
+            }
+            made.Add(s.AddConstraint(ConstraintKind.PointOnObject, [point, c]).Id);
+        }
+        // Where a line touches a circle, "point on the circle" cannot be solved well (the line and the circle meet in
+        // a double point): the end is held at the foot of the centre on the line instead.
+        void HoldAtTouch(int point, SketchGeometry line, SketchGeometry round)
+        {
+            var centre = round.Points[0];
+            var dir = s.P(line.Points[1]) - s.P(line.Points[0]);
+            if (Math.Abs(dir.X) <= 1e-9 * dir.Length)
+                made.Add(s.AddConstraint(ConstraintKind.Horizontal, [point, centre]).Id); // a vertical line: level with the centre
+            else if (Math.Abs(dir.Y) <= 1e-9 * dir.Length)
+                made.Add(s.AddConstraint(ConstraintKind.Vertical, [point, centre]).Id); // a horizontal line: above or below it
+            else
+            {
+                // Otherwise a construction line from the centre to the end, square to the line.
+                var radius = s.AddLine(s.P(centre), s.P(point), construction: true);
+                made.Add(s.AddConstraint(ConstraintKind.Coincident, [radius.Points[0], centre]).Id);
+                made.Add(s.AddConstraint(ConstraintKind.Coincident, [radius.Points[1], point]).Id);
+                made.Add(s.AddConstraint(ConstraintKind.Perpendicular, [radius.Id, line.Id]).Id);
+            }
         }
         var end = EndParam(s, g);
         var from = PointAt(s, g, piece.From);
