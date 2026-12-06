@@ -107,10 +107,11 @@ jobs:
         continue-on-error: true
         run: |
           dotnet build src/BamCam.App -c Release -o "$RUNNER_TEMP/bamcam" -nologo -v q
-          # The plugins that tutorials show (the boxes plugin that comes with BamCam, the community plugins): next to the
-          # program, each in its own folder, approved in the settings.
+          # The plugins that tutorials show (the boxes, gear and pulley plugins that come with BamCam, the community
+          # plugins): next to the program, each in its own folder, approved in the settings.
           echo '{"Plugins": []}' > "$RUNNER_TEMP/settings.json"
-          for project in plugins/BamCam.BoxesPlugin plugins/community/GeoffRoy.RemoveArcs plugins/community/GeoffRoy.RevolveXY \
+          for project in plugins/BamCam.BoxesPlugin plugins/BamCam.GearPlugin plugins/BamCam.PulleyPlugin \
+                         plugins/community/GeoffRoy.RemoveArcs plugins/community/GeoffRoy.RevolveXY \
                          plugins/community/GeoffRoy.WrapGCode plugins/community/GeoffRoy.Voronoi plugins/community/GeoffRoy.DSMExport; do
             name=$(basename "$project")
             build="$RUNNER_TEMP/plugin-build/$name"

@@ -1,0 +1,60 @@
+# BamCam tutorial: the plugin Timing Pulley – a toothed belt pulley for a common belt profile, its groove values, then
+# milled with a tool that reaches the groove bottom.
+# Steps: see docs/tutorials/README.md. The plugin comes with BamCam (in a recording it is loaded from the plugins
+# folder next to the program).
+
+title de: Zahnriemenscheibe | en: Timing pulley
+order 17
+size 1280 720
+fps 25
+pace 1.4
+
+caption de: Das mitgelieferte Plugin Zahnriemenscheibe zeichnet Riemenscheiben für die gängigen Zahnriemen | en: The Timing Pulley plugin that comes with BamCam draws pulleys for the common toothed belts
+wait 0.5
+caption de: Zeichnen, Zahnriemenscheibe | en: Draw, Timing Pulley
+menu de: Zeichnen > Zahnriemenscheibe | en: Draw > Timing Pulley
+zoom
+caption de: Zuerst eine Scheibe für GT2-Riemen mit 2 mm Teilung, 20 Zähnen und 5 mm Bohrung, wie am 3D-Drucker | en: First a pulley for GT2 belts of 2 mm pitch, 20 teeth and a 5 mm bore, as on a 3D printer
+wait 1
+
+highlight properties
+caption de: Das Profil wählt den Riemen: MXL, XL, L, T, AT, HTD, GT2 oder STD; hier S3M | en: The profile chooses the belt: MXL, XL, L, T, AT, HTD, GT2 or STD; here S3M
+property Profile S3M
+caption de: Und 30 Zähne | en: And 30 teeth
+property Teeth 30
+zoom
+caption de: Der Außendurchmesser ist Zähnezahl mal Teilung durch Pi, weniger der Teilungslinienabstand: hier knapp 27,9 mm | en: The outside diameter is teeth times pitch divided by pi, less the pitch line differential: here just under 27.9 mm
+property OutsideDiameter
+wait 1.5
+
+caption de: Das Profil füllt die Rillenmaße ein: Tiefe, Bodenbreite, Flankenwinkel und die Rundungen | en: The profile fills in the groove: depth, bottom width, flank angle and the roundings
+property TipRadius
+wait 1
+caption de: Groove Data sagt, woher sie stammen: genau sind nur MXL, XL und L, die anderen sind Näherungen | en: Groove Data says where they come from: only MXL, XL and L are exact, the others are approximations
+property Source
+wait 1.5
+caption de: Passt der Riemen nicht, lassen sich alle Werte ändern, etwa die Tiefe; Groove Data zeigt das dann an | en: If the belt does not fit, every value can be changed, for example the depth; Groove Data then says so
+property Depth 1.3
+property Source
+wait 1.5
+caption de: Der größte Fräser, der den Rillenboden erreicht, hat hier 1,2 mm | en: The largest tool that reaches the groove bottom is 1.2 mm here
+property LargestToolDiameter
+wait 1.5
+highlight none
+
+caption de: Gefräst wird mit einem Profil außen und einem 1-mm-Fräser, 3 mm tief | en: It is milled with an outside profile and a 1 mm tool, 3 mm deep
+menu Machining > Profile
+property ToolDiameter 1
+property TargetDepth -3
+property DepthIncrement 1
+button Generate toolpaths (Ctrl+T)
+wait 1.5
+caption de: Die Bohrung gehört zur Scheibe: das Profil fräst sie innen | en: The bore belongs to the pulley: the profile cuts it inside
+wait 1
+
+caption de: Die Simulation zeigt die fertige Scheibe | en: The simulation shows the finished pulley
+button 3D simulation (Ctrl+Shift+T)
+wait 10
+close
+caption de: Am besten mit einem Stück Riemen prüfen und die Rille bei Bedarf anpassen | en: Best check it with a piece of belt and adjust the groove if needed
+wait 1.5

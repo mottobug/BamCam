@@ -457,4 +457,15 @@ public class CamParameterTests
         Assert.Contains(arcs, a => Math.Abs(a.Center.Y - -4) < 1e-6);
         Assert.Contains(arcs, a => Math.Abs(a.Center.X - 44) < 1e-6);
     }
+
+    [Fact]
+    public void An_outside_profile_of_a_gear_cuts_its_bore_inside()
+    {
+        // The bore of 20 is a hole of the gear: the 4 mm tool runs inside it on a radius of 10 - 2.
+        var op = Profile(-1, 1);
+        var (doc, _) = Setup(op, new InvoluteGear.GearEntity { Teeth = 20, Module = 3, BoreDiameter = 20 });
+        var radii = Cuts(Generate(doc, op)).Select(m => Math.Round(m.To.XY.Length, 6)).ToHashSet();
+        Assert.Contains(8.0, radii);
+        Assert.DoesNotContain(12.0, radii);
+    }
 }

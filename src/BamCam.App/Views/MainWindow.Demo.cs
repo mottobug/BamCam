@@ -215,8 +215,9 @@ public partial class MainWindow
                 }
                 case "property":
                 {
+                    // property Name value: sets it; property Name: only scrolls to its row (also a value that is only shown).
                     var space2 = arg.IndexOf(' ');
-                    await DemoProperty(arg[..space2], arg[(space2 + 1)..].Trim());
+                    await (space2 < 0 ? DemoProperty(arg.Trim(), null) : DemoProperty(arg[..space2], arg[(space2 + 1)..].Trim()));
                     break;
                 }
                 case "gcode":
@@ -478,7 +479,7 @@ public partial class MainWindow
     /// Sets a property of what the properties show (e.g. <c>ToolDiameter</c> of a machining operation): moves to its
     /// row, types the value into its field and enters it.
     /// </summary>
-    private async Task DemoProperty(string key, string value)
+    private async Task DemoProperty(string key, string? value)
     {
         var label = Properties.DisplayNameFor(key) ?? throw new FormatException($"No property '{key}' shown.");
         var row = Properties.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.IsEffectivelyVisible && t.Text == label)
@@ -489,6 +490,13 @@ public partial class MainWindow
         UpdateLayout();
         Snap(0.3 * _demoPace);
         if (row.TranslatePoint(new Point(0, 0), Properties) is not { } rowAt) throw new FormatException($"Row '{label}' not placed.");
+        if (value == null)
+        {
+            // Only pointed at: the pointer on the row.
+            MovePointer(Properties, new Point(Properties.Bounds.Width * 0.5 + 30, rowAt.Y + row.Bounds.Height / 2));
+            Snap(0.5 * _demoPace);
+            return;
+        }
         // The value column: the right half of the properties, on the height of the label.
         var field = new Rect(Properties.Bounds.Width * 0.5, rowAt.Y + row.Bounds.Height / 2 - 11, Properties.Bounds.Width * 0.5 - 8, 22);
         MovePointer(Properties, new Point(field.X + 30, field.Center.Y));

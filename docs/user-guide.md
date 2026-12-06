@@ -381,7 +381,7 @@ operations machine, and drawings also store them as plain polylines, so CamBam s
   so, because it now machines the whole sketch. The objects must lie at one height (Z); at most 1500 segments at once.
 - **Profiles on a sketch:** outlines inside other outlines of the same sketch are holes. An outside profile cuts the
   plate outside and its holes inside, an inside profile the other way round, so one profile is enough for a part with
-  holes.
+  holes. The same holds for the objects of plugins and scripts, such as a gear or a pulley with its bore.
 
 **Scripts menu:** your own C# scripts as `.csx` files, run with a click. They can read and change the whole drawing.
 New, edit, check and run them in the script editor, or copy files into the script folder. Before a file runs for the

@@ -23,13 +23,14 @@ internal static class ProfileGenerator
 
         var sources = ctx.SourcePaths().ToList();
 
-        // A sketch's outlines are one part: a closed outline inside an odd number of others of the same sketch is a hole,
-        // cut on the other side (an outside profile cuts the plate outside and its holes inside, as a pocket sees them).
+        // The outlines of a sketch or of another parametric object (a gear with its bore, a plugin's or a script's object)
+        // are one part: a closed outline inside an odd number of others of the same object is a hole, cut on the other
+        // side (an outside profile cuts the plate outside and its holes inside, as a pocket sees them).
         var hole = new bool[sources.Count];
         for (var i = 0; i < sources.Count; i++)
         {
             var (entity, path) = sources[i];
-            if (entity is not SketchEntity || !path.Closed || path.Count == 0) continue;
+            if (entity is not ParametricEntity || !path.Closed || path.Count == 0) continue;
             var at = path.Vertices[0].XY;
             var around = 0;
             for (var j = 0; j < sources.Count; j++)

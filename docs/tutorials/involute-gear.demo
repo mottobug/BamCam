@@ -1,0 +1,57 @@
+# BamCam tutorial: the plugin Involute Gear – a spur gear from its values, with undercut and profile shift, then milled
+# with a tool that reaches the root.
+# Steps: see docs/tutorials/README.md. The plugin comes with BamCam (in a recording it is loaded from the plugins
+# folder next to the program).
+
+title de: Evolventen-Zahnrad | en: Involute gear
+order 16
+size 1280 720
+fps 25
+pace 1.4
+
+caption de: Das mitgelieferte Plugin Evolventen-Zahnrad zeichnet Stirnräder, deren Werte man in den Eigenschaften ändert | en: The Involute Gear plugin that comes with BamCam draws spur gears whose values you change in the properties
+wait 0.5
+caption de: Zeichnen, Evolventen-Zahnrad | en: Draw, Involute Gear
+menu de: Zeichnen > Evolventen-Zahnrad | en: Draw > Involute Gear
+zoom
+caption de: Ein Zahnrad mit 20 Zähnen, Modul 2 und einer Bohrung von 8 mm, um den Nullpunkt | en: A gear with 20 teeth, module 2 and a bore of 8 mm, round the origin
+wait 1
+
+highlight properties
+caption de: Der Modul bestimmt die Zahngröße: Teilkreis gleich Modul mal Zähnezahl | en: The module sets the size of the teeth: pitch diameter equals module times teeth
+property Module 3
+zoom
+caption de: Mit Modul 3 hat der Teilkreis 60 mm | en: With module 3 the pitch circle is 60 mm
+wait 1
+caption de: Weniger Zähne: 12 | en: Fewer teeth: 12
+property Teeth 12
+zoom
+property Note
+caption de: Bei wenigen Zähnen schneidet der Fuß in die Flanke, ein Unterschnitt; der Hinweis ganz unten nennt die Profilverschiebung, die ihn vermeidet | en: With few teeth the root cuts into the flank, an undercut; the note at the bottom gives the profile shift that avoids it
+wait 1.5
+caption de: Eine Profilverschiebung von 0,3 Modul macht die Zähne kräftiger, der Unterschnitt ist weg | en: A profile shift of 0.3 modules makes the teeth stronger, the undercut is gone
+property ProfileShift 0.3
+wait 1.5
+caption de: Zwei Räder laufen zusammen, wenn Modul und Eingriffswinkel gleich sind und sich ihre Profilverschiebungen zu 0 ergänzen | en: Two gears run together when module and pressure angle are the same and their profile shifts add up to 0
+wait 1
+property LargestToolDiameter
+caption de: Unter Dimensions stehen die Durchmesser und der größte Fräser, der den Zahnfuß noch erreicht: hier knapp 2,6 mm | en: Under Dimensions are the diameters and the largest tool that still reaches the root: here just under 2.6 mm
+wait 2
+highlight none
+
+caption de: Gefräst wird es mit einem Profil außen und einem 2,5-mm-Fräser, 5 mm tief | en: It is milled with an outside profile and a 2.5 mm tool, 5 mm deep
+menu Machining > Profile
+property ToolDiameter 2.5
+property TargetDepth -5
+property DepthIncrement 2.5
+button Generate toolpaths (Ctrl+T)
+wait 1.5
+caption de: Die Bohrung gehört zum Zahnrad: das Profil fräst sie innen | en: The bore belongs to the gear: the profile cuts it inside
+wait 1
+
+caption de: Die Simulation zeigt das fertige Rad | en: The simulation shows the finished gear
+button 3D simulation (Ctrl+Shift+T)
+wait 10
+close
+caption de: Ein gefrästes Zahnrad ist nur so genau wie die Maschine: vor dem Einsatz prüfen | en: A milled gear is only as accurate as the machine: check it before relying on it
+wait 1.5
