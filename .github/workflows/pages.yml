@@ -2,8 +2,11 @@ name: pages
 
 # Publishes the project website (site/ plus the screenshots and the icon) to GitHub Pages, with the video tutorials:
 # BamCam plays each script of docs/tutorials in German and English on a virtual screen and records it (demo mode,
-# src/BamCam.App/Views/MainWindow.Demo.cs), spoken with Piper, encoded with ffmpeg. The videos are made here and are
-# not kept in the repository, so they always show the current program.
+# src/BamCam.App/Views/MainWindow.Demo.cs), spoken with Piper, encoded with ffmpeg. The videos are not kept in the
+# repository: they are recorded for a full release (a tag without "-", not a beta) and attached to it as
+# tutorial-videos.tar. Every other run (betas, changes of the site) takes them from the newest full release; one that
+# has none yet records them and attaches them to that release. Run by hand with "record" to record them again (after a new tutorial script): they
+# then replace those of the newest full release.
 on:
   push:
     branches: [main]
@@ -13,9 +16,15 @@ on:
     workflows: [build]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      record:
+        description: "Record the video tutorials again (they replace those of the newest full release)"
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  # write: to attach the recorded videos to the release.
+  contents: write
   pages: write
   id-token: write
   # deploy-pages looks up the uploaded site among the artifacts of the run.
@@ -38,12 +47,41 @@ jobs:
           cp src/BamCam.App/Assets/bamcam.png _site/
 
       # ---- video tutorials -------------------------------------------------------------------------------------
+      # Record (full release, run by hand with "record", or no videos to take) or take the videos of the newest
+      # full release. "keep" is the release the recorded videos are attached to.
+      - name: Videos of the newest full release
+        id: videos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.event.workflow_run.head_branch }}
+          RECORD: ${{ github.event.inputs.record }}
+        run: |
+          latest=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1 \
+            --json tagName -q '.[0].tagName' || true)
+          if [ "$EVENT" = workflow_run ] && [[ "$TAG" != *-* ]]; then
+            echo "Full release $TAG: recording"
+            echo "record=true" >> "$GITHUB_OUTPUT"; echo "keep=$TAG" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT" = workflow_dispatch ] && [ "$RECORD" = true ]; then
+            echo "Recording by hand, for $latest"
+            echo "record=true" >> "$GITHUB_OUTPUT"; echo "keep=$latest" >> "$GITHUB_OUTPUT"
+          elif [ -n "$latest" ] && gh release download "$latest" --repo "$GITHUB_REPOSITORY" -p tutorial-videos.tar -D "$RUNNER_TEMP"; then
+            echo "Videos of $latest"
+            tar -xf "$RUNNER_TEMP/tutorial-videos.tar" -C _site
+            ls -la _site/tutorials
+            echo "record=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "No videos in ${latest:-any full release}: recording"
+            echo "record=true" >> "$GITHUB_OUTPUT"; echo "keep=$latest" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-dotnet@v5
+        if: steps.videos.outputs.record == 'true'
         with:
           dotnet-version: "10.0.x"
       # Piper (offline speech synthesis, MIT) and its voices at fixed versions and checksums, as the AppImage tools
       # of the build: a changed file stops here. For other versions, update the URLs and the checksums together.
       - name: Tutorial tools
+        if: steps.videos.outputs.record == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb libice6 libsm6 libfontconfig1 ffmpeg
@@ -65,6 +103,7 @@ jobs:
           tar -xzf piper.tar.gz
       # A failed recording leaves the website without (new) videos but does not stop it.
       - name: Record tutorials
+        if: steps.videos.outputs.record == 'true'
         continue-on-error: true
         run: |
           dotnet build src/BamCam.App -c Release -o "$RUNNER_TEMP/bamcam" -nologo -v q
@@ -110,6 +149,24 @@ jobs:
             done | jq -s 'sort_by(.order // 999, .name)' > _site/tutorials/index.json
             ls -la _site/tutorials
           fi
+
+      # Only a complete recording replaces the videos kept with the release: one failed video would otherwise be
+      # missing until the next full release.
+      - name: Keep the videos with the release
+        if: steps.videos.outputs.record == 'true' && steps.videos.outputs.keep != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ${{ steps.videos.outputs.keep }}
+        run: |
+          expected=$(( $(ls docs/tutorials/*.demo | wc -l) * 2 ))
+          recorded=$(ls _site/tutorials/*.mp4 2>/dev/null | wc -l)
+          if [ "$recorded" -ne "$expected" ]; then
+            echo "::warning::$recorded of $expected videos recorded: not attached to $KEEP"
+            exit 0
+          fi
+          tar -cf "$RUNNER_TEMP/tutorial-videos.tar" -C _site tutorials
+          gh release upload "$KEEP" "$RUNNER_TEMP/tutorial-videos.tar" --repo "$GITHUB_REPOSITORY" --clobber
 
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
