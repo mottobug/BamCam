@@ -226,6 +226,18 @@ larger end mill leaves material in the gaps or at the root, and profiles and poc
 Keep in mind that a milled gear is only as accurate as the machine, and check it before relying on it. Also a plugin that
 comes with BamCam.
 
+**Timing Pulley** (Draw ▸ Timing Pulley): a toothed belt pulley whose values you change in the properties: the belt
+*Profile* (MXL, XL, L, T2.5, T5, T10, AT5, HTD 3M/5M/8M, GT2 2/3/5 mm, STD S3M/S5M/S8M), the number of teeth, the bore
+and a *Diameter Adjust* for a pulley that comes out too large or too small. The outside diameter is teeth x pitch / π
+minus twice the pitch line differential. Choosing a profile fills in its groove under *Groove*: depth, bottom width (0
+for a round bottom), flank angle and the roundings at the bottom and at the outside circle; all of them can be changed.
+*Groove Data* says where the values come from. Only the MXL, XL and L grooves follow published rack forms; the grooves
+of the other profiles are only published in paid standards or by licensed manufacturers, so they are approximations
+built from the belt tooth and the published groove depths. Check the fit with a piece of belt and adjust the groove if
+needed. With few teeth the rounding at the outside circle is made smaller where it would leave no material between the
+grooves, which a note mentions. *Dimensions* shows the diameters and the *Largest Tool Diameter* for the groove bottom.
+Also a plugin that comes with BamCam.
+
 **Box with Finger Joints** (Draw ▸ Box with Finger Joints…, also a toolbar button): a box of flat panels joined by finger
 joints, laid out flat for cutting from a sheet, inside face up. A window with a preview asks for:
 - the shape: 4 sides (a rectangle of *Width* x *Depth*) or a regular polygon of 3 to 20 sides (*Radius* from the centre to

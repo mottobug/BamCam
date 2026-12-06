@@ -13,6 +13,7 @@
     <Project Path="plugins/BamCam.MatmillPlugin/BamCam.MatmillPlugin.csproj" />
     <Project Path="plugins/BamCam.BoxesPlugin/BamCam.BoxesPlugin.csproj" />
     <Project Path="plugins/BamCam.ThreadsPlugin/BamCam.ThreadsPlugin.csproj" />
+    <Project Path="plugins/BamCam.PulleyPlugin/BamCam.PulleyPlugin.csproj" />
     <Project Path="plugins/BamCam.StepImport/BamCam.StepImport.csproj" />
   </Folder>
   <Folder Name="/plugins/community/">

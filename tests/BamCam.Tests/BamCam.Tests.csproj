@@ -30,6 +30,7 @@
     <ProjectReference Include="..\..\plugins\BamCam.GearPlugin\BamCam.GearPlugin.csproj" />
     <ProjectReference Include="..\..\plugins\BamCam.BoxesPlugin\BamCam.BoxesPlugin.csproj" />
     <ProjectReference Include="..\..\plugins\BamCam.ThreadsPlugin\BamCam.ThreadsPlugin.csproj" />
+    <ProjectReference Include="..\..\plugins\BamCam.PulleyPlugin\BamCam.PulleyPlugin.csproj" />
     <ProjectReference Include="..\..\plugins\BamCam.MatmillPlugin\BamCam.MatmillPlugin.csproj" />
     <ProjectReference Include="..\..\plugins\BamCam.StepImport\BamCam.StepImport.csproj" />
   </ItemGroup>

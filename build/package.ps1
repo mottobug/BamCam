@@ -55,7 +55,8 @@ $bundledPlugins = @(
     @{ Folder = "Matmill"; Name = "BamCam.MatmillPlugin" },
     @{ Folder = "GCodeViewer"; Name = "BamCam.GCodeViewerPlugin" },
     @{ Folder = "Boxes"; Name = "BamCam.BoxesPlugin" },
-    @{ Folder = "Threads"; Name = "BamCam.ThreadsPlugin" }
+    @{ Folder = "Threads"; Name = "BamCam.ThreadsPlugin" },
+    @{ Folder = "TimingPulley"; Name = "BamCam.PulleyPlugin" }
 )
 $pluginHashes = @()
 foreach ($plugin in $bundledPlugins) {
