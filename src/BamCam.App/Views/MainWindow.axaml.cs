@@ -876,7 +876,8 @@ public partial class MainWindow : Window
     {
         try
         {
-            CbWriter.Save(_session.Document, path, backups: _settings.FileBackups);
+            using (View.Tool is Sketching.SketchTool sketch ? sketch.ShownForSaving() : null)
+                CbWriter.Save(_session.Document, path, backups: _settings.FileBackups);
             AddRecentFile(path);
             Log(F("Saved {0}", path));
             var onlyHere = _session.Document.Parts.SelectMany(p => p.Operations).Where(o => o.OnlyInBamCam).Select(o => T(o.DisplayType)).Distinct().ToList();

@@ -200,12 +200,35 @@ public static class SketchEditing
             if (h.Id == g.Id || h.Kind == SketchGeometryKind.Point) continue;
             foreach (var p in CarrierIntersections(s, g, h))
             {
-                if (!OnExtent(s, h, p, tol)) continue;
+                if (!OnExtent(s, h, p, tol) && !EndAt(h, p)) continue;
                 if (!beyondEnds && !OnExtent(s, g, p, tol)) continue;
                 cuts.Add(new Cut(ParamOf(s, g, p), h.Id, p));
             }
         }
         return cuts;
+
+        // An end of the other geometry that lies on this one, beside the crossing: where a line touches a circle, its
+        // end held on the circle sits a little along the tangent from the touching point (e.g. 3e-5 mm), because along
+        // the tangent the distance from the circle hardly changes. It ends there all the same.
+        bool EndAt(SketchGeometry h, Point2 p)
+        {
+            if (h.Kind is not (SketchGeometryKind.Line or SketchGeometryKind.Arc)) return false;
+            var ends = h.Kind == SketchGeometryKind.Line ? new[] { h.Points[0], h.Points[1] } : [h.Points[1], h.Points[2]];
+            return ends.Any(e => Point2.Distance(s.P(e), p) <= 1e-3 * Scale(s) && DistanceTo(s, g, s.P(e)) <= 10 * tol);
+        }
+    }
+
+    /// <summary>Distance of a point from the line or circle that carries a geometry.</summary>
+    private static double DistanceTo(Sketch s, SketchGeometry g, Point2 p)
+    {
+        if (g.Kind == SketchGeometryKind.Line)
+        {
+            var a = s.P(g.Points[0]);
+            var d = s.P(g.Points[1]) - a;
+            return d.Length < 1e-15 ? Point2.Distance(p, a) : Math.Abs(Point2.Cross(d, p - a)) / d.Length;
+        }
+        var (c, r) = s.CircleOf(g);
+        return Math.Abs(Point2.Distance(p, c) - r);
     }
 
     /// <summary>A circular arc as a path: centre, radius, start angle and counter-clockwise sweep.</summary>

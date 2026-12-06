@@ -59,6 +59,25 @@ public class SketchTrimTangentTests
     }
 
     [Fact]
+    public void An_arc_is_cut_where_a_tangent_line_ends_a_little_beside_the_touching_point()
+    {
+        // An arc of radius 1.5 round (14, 19) from its left (12.5, 19) counter-clockwise round to the top, and a
+        // vertical line touching it on the right whose end, held on the arc, sits 3e-5 above the touching point (as
+        // the solver leaves it).
+        var s = Sketch.CreateNew();
+        var arc = s.AddArc(new Point2(14, 19), new Point2(12.5, 19), new Point2(14, 20.5));
+        s.AddLine(new Point2(15.5 - 1.5e-11, 19 + 2.85e-5), new Point2(15.5 - 1.5e-11, 33));
+
+        // Clicked on the upper right quarter: it goes, the arc ends at the touching point.
+        var piece = SketchEditing.PieceAt(s, arc.Id, new Point2(15.06, 20.06))!;
+        Assert.False(piece.Whole);
+        SketchEditing.Trim(s, piece);
+        Assert.True(s.P(arc.Points[2]).AlmostEquals(new Point2(15.5, 19), 1e-4));
+        Assert.True(s.P(arc.Points[1]).AlmostEquals(new Point2(12.5, 19), 1e-9));
+        Assert.NotEqual(SketchStatus.OverConstrained, SketchSolver.Solve(s).Status);
+    }
+
+    [Fact]
     public void Two_circles_touching_cut_each_other_once()
     {
         var s = Sketch.CreateNew();

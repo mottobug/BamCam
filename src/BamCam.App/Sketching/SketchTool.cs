@@ -206,6 +206,22 @@ public sealed partial class SketchTool : ViewTool
 
     private bool _wasHidden;
 
+    /// <summary>
+    /// While the drawing is saved during the sketch mode: the object shown as it was before (the mode hides it only to
+    /// draw the sketch itself). Otherwise the file stores it hidden, and opened again the drawing looks empty.
+    /// </summary>
+    public IDisposable ShownForSaving()
+    {
+        var hidden = _entity.Hidden;
+        _entity.Hidden = _wasHidden;
+        return new Restore(() => _entity.Hidden = hidden);
+    }
+
+    private sealed class Restore(Action undo) : IDisposable
+    {
+        public void Dispose() => undo();
+    }
+
     protected override void OnAttached()
     {
         // The sketch mode draws the sketch itself (coloured by how far it is determined): the object is hidden meanwhile.

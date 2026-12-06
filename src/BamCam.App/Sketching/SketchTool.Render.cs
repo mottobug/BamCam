@@ -83,11 +83,22 @@ public sealed partial class SketchTool
         var cornerPoints = _s.Geometry.Where(g => g is { Kind: SketchGeometryKind.Point, Construction: true }).Select(g => g.Points[0]).ToHashSet();
         var takenOver = _s.Geometry.Where(g => g.Source != null).SelectMany(g => g.Points.Append(g.Id)).ToHashSet();
         // Pattern copies are held without a symbol per point (they would cover the drawing).
-        foreach (var c in _s.Constraints.Where(c => !c.IsDimension && c.Kind is not (ConstraintKind.Coincident or ConstraintKind.LinearCopy or ConstraintKind.CircularCopy or ConstraintKind.Fraction)))
-        {
-            if (c.Kind == ConstraintKind.PointOnObject && c.Refs.Length > 0 && cornerPoints.Contains(_s.PointOf(c.Refs[0]))) continue;
+        var symbols = _s.Constraints.Where(c => !c.IsDimension && c.Kind is not (ConstraintKind.Coincident or ConstraintKind.LinearCopy or ConstraintKind.CircularCopy or ConstraintKind.Fraction))
+            .Where(c => !(c.Kind == ConstraintKind.PointOnObject && c.Refs.Length > 0 && cornerPoints.Contains(_s.PointOf(c.Refs[0]))))
             // Geometry taken over from the drawing: one mark for it (below), not a Fix per point.
-            if (c.Kind == ConstraintKind.Fix && c.Refs.Length == 1 && takenOver.Contains(c.Refs[0])) continue;
+            .Where(c => !(c.Kind == ConstraintKind.Fix && c.Refs.Length == 1 && takenOver.Contains(c.Refs[0])))
+            .ToList();
+
+        // Zoomed out, symbols and dimensions would cover the sketch and each other: when they would take more than a
+        // fifth of the room the sketch has on the screen, only those that are selected, hovered or in error are drawn.
+        var room = ScreenRoom();
+        var dimensions = _s.Constraints.Where(c => c.IsDimension).ToList();
+        var fewSymbols = symbols.Count * 16 * 14 <= 0.2 * room;
+        var fewDimensions = dimensions.Count * 56 * 16 <= 0.2 * room;
+        bool Shown(SketchConstraint c, bool few) => few || bad.Contains(c.Id) || _selection.Contains(c.Id) || _hover.Id == c.Id;
+
+        foreach (var c in symbols.Where(c => Shown(c, fewSymbols)))
+        {
             var color = bad.Contains(c.Id) ? ErrorColor : _selection.Contains(c.Id) ? SelectedColor : _hover.Id == c.Id ? HoverColor : Color.FromRgb(230, 230, 230);
             var anchors = new List<int> { c.Refs.Length > 0 ? (c.Kind is ConstraintKind.PointOnObject or ConstraintKind.Midpoint ? _s.PointOf(c.Refs[0]) : c.Refs[0]) : 0 };
             // Touching at an end of an arc (a fillet): one symbol at that point.
@@ -107,21 +118,15 @@ public sealed partial class SketchTool
             }
         }
 
-        foreach (var g in _s.Geometry.Where(g => g.Source != null))
-        {
-            var (at, normal) = Anchor(g.Id);
-            placed.Add(Label(dc, "21E9", Free(ToScreen(at) + new Point(normal.X, -normal.Y) * 14), Color.FromRgb(230, 230, 230), small: true));
-        }
-
         // Geometry taken over from the drawing: an arrow onto it (as On Edge in SolidWorks).
-        foreach (var g in _s.Geometry.Where(g => g.Source != null))
+        foreach (var g in _s.Geometry.Where(g => g.Source != null && fewSymbols))
         {
             var (at, normal) = Anchor(g.Id);
             placed.Add(Label(dc, "⇩", Free(ToScreen(at) + new Point(normal.X, -normal.Y) * 14), Color.FromRgb(230, 230, 230), small: true));
         }
 
         // Dimensions.
-        foreach (var c in _s.Constraints.Where(c => c.IsDimension)) DrawDimension(dc, c, bad.Contains(c.Id));
+        foreach (var c in dimensions.Where(c => Shown(c, fewDimensions))) DrawDimension(dc, c, bad.Contains(c.Id));
 
         // What Check Sketch found: red rings.
         var issuePen = new Pen(new SolidColorBrush(ErrorColor), 2.5);
@@ -403,6 +408,30 @@ public sealed partial class SketchTool
     }
 
     /// <summary>The point of the segment from <paramref name="p0"/> to <paramref name="p1"/> nearest to <paramref name="p"/>.</summary>
+    /// <summary>The area (square pixels) of the box round the sketch on the screen, at least 40 pixels each way.</summary>
+    private double ScreenRoom()
+    {
+        double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
+        void Add(Point2 p)
+        {
+            var s = ToScreen(p);
+            minX = Math.Min(minX, s.X); maxX = Math.Max(maxX, s.X);
+            minY = Math.Min(minY, s.Y); maxY = Math.Max(maxY, s.Y);
+        }
+        foreach (var g in _s.Geometry.Where(g => g.Kind != SketchGeometryKind.Point))
+        {
+            foreach (var id in g.Points) Add(_s.P(id));
+            if (g.Kind is SketchGeometryKind.Circle or SketchGeometryKind.Arc)
+            {
+                var (c, r) = _s.CircleOf(g);
+                Add(c + new Point2(r, r));
+                Add(c - new Point2(r, r));
+            }
+        }
+        if (minX > maxX) return double.MaxValue;
+        return Math.Max(maxX - minX, 40) * Math.Max(maxY - minY, 40);
+    }
+
     private static Point2 Nearest(Point2 p0, Point2 p1, Point2 p)
     {
         var d = p1 - p0;
