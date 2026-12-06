@@ -53,8 +53,6 @@ No toolpath is made, and the message window says why, when
 - the cutter would cut deeper than the slot width somewhere, e.g. going in at an inside corner of a closed shape (set a Start Point on a straight side);
 - the cutter does not fit inside a closed shape at all.
 
-
-
 ## Limits
 
 - The edge is followed with straight moves (arcs and splines are flattened to 0.005 drawing units).
@@ -62,6 +60,7 @@ No toolpath is made, and the message window says why, when
 - Check the toolpath in the simulation before cutting: the arbor is not checked against the stock above the slot.  The clearance plane must be set sufficiently high.
 - A slot cutter cannot be specified, so the Tool Profile should be left as unspecified.
 - The cut Simulator in BamCam will not display this MOP correctly.
+- For an open edge, the cutter will cut the slot to the full depth to the very end of the edge.  This is considered to be required normal result. If there is stock past the end of the edge the cutter may cut into this part of the stock.  If this is not required, or desirable, then the length of the edge may need to be adjusted to limit any overcuts, but at the expense of not achieving the full width of cut.
 
 ## Changes
 
