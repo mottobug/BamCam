@@ -1,0 +1,27 @@
+// German texts of the Slotter plugin, in the format of BamCam's own language files (src/BamCam.Core/Localization/lang):
+// the English text is the key. BamCam reads this file through the plugin's lang folder; the plugin's own messages
+// (menu command, log, errors) are in SlotterPlugin.cs.
+{
+  // ---------------------------------------------------------------- Bearbeitung
+  "Slotter": "Seitennut",
+  "Slot": "Nut",
+
+  // ---------------------------------------------------------------- Parameter
+  "Cutter Thickness": "Fräserdicke",
+  "Top Of Slot": "Oberkante Nut",
+  "Bottom Of Slot": "Unterkante Nut",
+  "Width Of Slot": "Nuttiefe",
+  "Cutter Clearance": "Fräserabstand",
+  "Cut Width Increment": "Zustellung Nuttiefe",
+  "Cut Depth Increment": "Zustellung in Z",
+
+  // ---------------------------------------------------------------- Beschreibungen
+  "Side of the shapes on which the cutter runs; the slot is cut into the material on the other side. For open shapes Outside is to the right of the drawing direction.": "Seite der Formen, auf der der Fräser läuft; die Nut wird in das Material auf der anderen Seite gefräst. Bei offenen Formen liegt Außen rechts der Zeichenrichtung.",
+  "Thickness (height) of the slot cutter's disc. Its diameter is the Tool Diameter.": "Dicke (Höhe) der Scheibe des Scheibennutfräsers. Ihr Durchmesser ist der Werkzeugdurchmesser.",
+  "Z of the top of the slot. The first pass has the top of the cutter here.": "Z der Oberkante der Nut. Beim ersten Durchgang liegt die Oberseite des Fräsers hier.",
+  "Z of the bottom of the slot. The last pass has the underside of the cutter here.": "Z der Unterkante der Nut. Beim letzten Durchgang liegt die Unterseite des Fräsers hier.",
+  "Depth of the slot into the material, measured from the edge. Must be less than the cutter radius, so that the arbor stays clear of the stock.": "Tiefe der Nut ins Material, von der Kante aus gemessen. Muss kleiner als der Fräserradius sein, damit der Fräserdorn das Material nicht berührt.",
+  "Gap between the cutter and the edge while the cutter goes down and up beside the stock.": "Abstand zwischen Fräser und Kante, während der Fräser neben dem Material ab- und auffährt.",
+  "Width added into the material by each round of passes. 0 = the full Width Of Slot at once.": "Tiefe, um die jede Runde von Durchgängen weiter ins Material geht. 0 = die ganze Nuttiefe auf einmal.",
+  "Step down between passes at each cut width: more than 0 and at most the Cutter Thickness.": "Zustellung nach unten zwischen den Durchgängen bei jeder Nuttiefe: größer als 0 und höchstens die Fräserdicke.",
+}
