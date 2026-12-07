@@ -29,7 +29,7 @@ A Plugin to create a new Surface from two defined surfaces.  The plugin provides
 
 ## Limits
 
-The aacuracy of the new surface will depend on the nominated grid size.  The default value of 0.1 mostly provides a reasonable first try, but finer grids may be required.  There is a limit on the on the grid size.  A maximum number of grid point is limited to 25,000, 000 points.
+The accuracy of the new surface will depend on the nominated grid size.  The default value of 0.1 mostly provides a reasonable first try, but finer grids may be required.  There is a limit on the on the grid size.  A maximum number of grid point is limited to 25,000, 000 points.
 
 ## Changes
 
