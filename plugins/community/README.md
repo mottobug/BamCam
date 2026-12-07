@@ -22,10 +22,10 @@ BamCam.
 | [Remove Arcs](GeoffRoy.RemoveArcs) | Geoffrey G Roy | Edit ▸ Remove Arcs: replaces arcs, circles and splines by polylines of straight lines within a chord tolerance. |
 | [Voronoi Pattern](GeoffRoy.Voronoi) | Geoffrey G Roy | Plugins ▸ Voronoi Pattern...: fills a closed shape with a Voronoi pattern from a grid or a point list, as cells or as pockets with walls of a border thickness between them. |
 | [DSMExport](GeoffRoy.DSMExport) | Geoffrey G Roy | Plugins ▸ DSMExport...: exports the selected 2D shapes as a text file for import into DesignSpark Mechanical, as straight lines or splines. |
-|[SurfaceCombine](GeoffRoy.SurfaceCombine) | Geoffrey G Roy | Plugins ▸ SurfaceCombine...: Combines two surfaces in the Z-direction with +, - or * operator |
-|[Hatch](GeoffRoy.Hatch) | Geoffrey G Roy | Draw▸ Hatch...: Creates a hatch entity inside closed shapes |
-|[ShapeSurface](GeoffRoy.ShapeSurface) | Geoffrey G Roy | Plugins▸ ShapeSurface...: Creates 3D surfaces inside closed shapes with depth a function of distance from edge|
-|[Slotter](GeoffRoy.Slotter) | Geoffrey G Roy | Machining▸ Slotter...: Creates a machining operation to cuts slots in the sides vertical profiled edges. |
+| [Combine Surfaces](GeoffRoy.SurfaceCombine) | Geoffrey G Roy | Plugins ▸ Combine Surfaces...: makes a new surface from two selected surfaces on a square grid, with Z = primary + , − or × secondary. |
+| [Hatch](GeoffRoy.Hatch) | Geoffrey G Roy | Draw ▸ Hatch...: fills closed shapes with a hatch pattern (ANSI31 to ANSI38 and AutoCAD-style `.pat` files) as a hatch object that can be changed later. |
+| [Shape Surface](GeoffRoy.ShapeSurface) | Geoffrey G Roy | Plugins ▸ Shape Surface...: makes a 3D surface inside closed shapes whose depth depends on the distance from the edge. |
+| [Slotter](GeoffRoy.Slotter) | Geoffrey G Roy | Machining ▸ Slotter: a machining operation that cuts a horizontal slot into a vertical edge of the stock with a slot cutter. |
 
 ## Adding or changing a plugin
 

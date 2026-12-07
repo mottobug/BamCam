@@ -7,7 +7,7 @@
 
 using BamCam.Core.Geometry;
 
-namespace Community.Hatch;
+namespace GeoffRoy.Hatch;
 
 /// <summary>Placement of a pattern: scale and angle as the user sees them, plus the conversion to drawing units.</summary>
 public readonly record struct HatchPlacement(double Scale, double AngleDegrees, Point2 Origin, double DrawingUnitMm)

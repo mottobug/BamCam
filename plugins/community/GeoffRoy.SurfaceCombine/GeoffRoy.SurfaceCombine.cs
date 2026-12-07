@@ -15,7 +15,7 @@ using BamCam.Core.Geometry;   // Point2, Point3, Path2
 using BamCam.Core.Model;      // Entity, SurfaceEntity
 using BamCam.Plugins;         // IBamCamPlugin, IPluginHost, PluginCommand, ICommandContext
 
-namespace SurfaceCombine;
+namespace GeoffRoy.SurfaceCombine;
 
 // ----------------------------------------------------------------------------
 // Values shown in the dialog (ctx.AskValues builds the window from these).
@@ -105,8 +105,8 @@ internal static class CombineCommand
 {
     private const string Title = "Combine Surfaces";
 
-    /// <summary>Above this number of grid points the command refuses (memory and time).</summary>
-    private const long MaxGridPoints = 25_000_000;
+    /// <summary>Above this number of grid points the command refuses (memory and time: about 200 bytes a point).</summary>
+    private const long MaxGridPoints = 4_000_000;
 
     /// <summary>Keeps the values between uses in this session.</summary>
     private static readonly CombineValues Last = new();
@@ -172,8 +172,42 @@ internal static class CombineCommand
             return;
         }
 
-        // (4) Z of both surfaces at every grid point (NaN = the surface has no point there).
+        // (4) Z of both surfaces at every grid point (NaN = the surface has no point there), and (5) the mesh: in the
+        // background, so that BamCam stays responsive with a fine grid.
         bool highest = Last.ZPick == ZPick.Highest;
+        var op = Last.Operator;
+        var outsideMode = Last.Outside;
+        var (z, made, outsideSecondary, verts, faces) = await Task.Run(() => Combine(grid, pMesh, sMesh, highest, op, outsideMode));
+        if (faces.Count == 0)
+        {
+            ctx.Log(german ? $"{Title}: Es wurde keine Fläche erstellt: Weniger als drei benachbarte Gitterpunkte haben einen Wert " +
+                "(eine kleinere Rasterweite versuchen oder prüfen, ob sich die Flächen in X und Y überschneiden)." : $"{Title}: no surface was made: fewer than three neighbouring grid points have a value " +
+                    "(try a smaller grid size, or check that the surfaces overlap in X,Y).");
+            return;
+        }
+
+        var surface = new SurfaceEntity
+        {
+            Tag = $"Combine: surface {pId} {Symbol(op)} surface {sId}, grid {Last.GridSize}",
+        };
+        surface.ShareMesh(verts, faces);
+        ctx.AddEntities(Title, [surface]);
+
+        ctx.Log(german ? $"{Title}: Raster {grid.Nx} x {grid.Ny} im Abstand {Last.GridSize}; {made:N0} Punkte, " +
+                $"{faces.Count / 3:N0} Dreiecke. Z = Fläche {pId} {Symbol(op)} Fläche {sId}." :
+                $"{Title}: grid {grid.Nx} x {grid.Ny} at spacing {Last.GridSize}; {made:N0} points, " +
+                $"{faces.Count / 3:N0} triangles. Z = surface {pId} {Symbol(op)} surface {sId}.");
+        if (outsideSecondary > 0)
+            ctx.Log(german ? $"{Title}: {outsideSecondary:N0} Rasterpunkte innerhalb der Primärfläche liegen außerhalb der Sekundärfläche " +
+                (outsideMode == MissingSecondary.SkipPoint ? "und wurden ausgelassen." : "und haben dort Z = 0 verwendet.") :
+                $"{Title}: {outsideSecondary:N0} grid points inside the primary surface are outside the secondary " +
+                    (outsideMode == MissingSecondary.SkipPoint ? "and were left out." : "and used Z = 0 for it."));
+    }
+
+    /// <summary>Z of the new surface at every grid point (NaN: none) and its mesh.</summary>
+    private static (double[] Z, int Made, int OutsideSecondary, List<Point3> Verts, List<int> Faces) Combine(
+        Grid grid, TriMesh pMesh, TriMesh sMesh, bool highest, CombineOperator op, MissingSecondary outsideMode)
+    {
         var zp = pMesh.SampleOnGrid(grid, highest);
         var zs = sMesh.SampleOnGrid(grid, highest);
 
@@ -187,10 +221,10 @@ internal static class CombineCommand
             if (double.IsNaN(b))
             {
                 outsideSecondary++;
-                if (Last.Outside == MissingSecondary.SkipPoint) continue;
+                if (outsideMode == MissingSecondary.SkipPoint) continue;
                 b = 0;
             }
-            z[k] = Last.Operator switch
+            z[k] = op switch
             {
                 CombineOperator.Add => zp[k] + b,
                 CombineOperator.Subtract => zp[k] - b,
@@ -200,32 +234,9 @@ internal static class CombineCommand
             made++;
         }
 
-        // (5) Mesh the new points and add the surface (one undo step, on the active layer).
+        // (5) Mesh the new points; the caller adds the surface (one undo step, on the active layer).
         var (verts, faces) = GridMesher.Build(grid, z);
-        if (faces.Count == 0)
-        {
-            ctx.Log(german ? $"{Title}: Es wurde keine Fläche erstellt: Weniger als drei benachbarte Gitterpunkte weisen einen Wert auf " +
-"(versuchen Sie eine kleinere Gittergröße oder überprüfen Sie, ob sich die Flächen in X- und Y-Richtung überschneiden)." : $"{Title}: no surface was made: fewer than three neighbouring grid points have a value " +
-                    "(try a smaller grid size, or check that the surfaces overlap in X,Y).");
-            return;
-        }
-
-        var surface = new SurfaceEntity
-        {
-            Tag = $"Combine: surface {pId} {Symbol(Last.Operator)} surface {sId}, grid {Last.GridSize}",
-        };
-        surface.ShareMesh(verts, faces);
-        ctx.AddEntities(Title, [surface]);
-
-        ctx.Log(german ? $"{Title}: Gitter {grid.Nx} x {grid.Ny} im Abstand {Last.GridSize}; {made:N0} Punkte, " +
-                $"{faces.Count / 3:N0} Dreiecke. Z = Oberfläche {pId} {Symbol(Last.Operator)} Oberfläche {sId}." : 
-                $"{Title}: grid {grid.Nx} x {grid.Ny} at spacing {Last.GridSize}; {made:N0} points, "+ 
-                $"{faces.Count / 3:N0} triangles. Z = surface {pId} {Symbol(Last.Operator)} surface {sId}.");
-        if (outsideSecondary > 0)
-            ctx.Log(german ? $"{Title}: {outsideSecondary:N0} Gitterpunkte innerhalb der Primärfläche befinden sich außerhalb der Sekundärfläche " +    // \" +\r\n " +
-                (Last.Outside == MissingSecondary.SkipPoint ? $"und wurden ausgelassen." : $"und benutzt Z = 0 dafür.") :
-                $"{Title}: {outsideSecondary:N0} grid points inside the primary surface are outside the secondary " +
-                    (Last.Outside == MissingSecondary.SkipPoint ? "and were left out." : "and used Z = 0 for it."));
+        return (z, made, outsideSecondary, verts, faces);
     }
 
     private static double NiceStep(double raw)

@@ -47,4 +47,10 @@
           Condition="!Exists('..\..\..\src\BamCam.PluginApi\BamCam.PluginApi.csproj') and !Exists('$(BamCamDir)BamCam.PluginApi.dll')">
     <Error Text="BamCam was not found. Build with -p:BamCamDir=&quot;folder of BamCam.exe\&quot; or set BamCamDir in this .csproj." />
   </Target>
+
+  <!-- The German texts (BamCam reads lang/*.json next to the plugin's DLL): copied to the output, so that the release
+       ZIP has them. -->
+  <ItemGroup>
+    <None Update="lang\de.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

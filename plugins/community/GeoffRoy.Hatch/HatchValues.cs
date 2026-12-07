@@ -2,7 +2,7 @@
 
 using BamCam.Core.Geometry;
 
-namespace Community.Hatch;
+namespace GeoffRoy.Hatch;
 
 /// <summary>How several selected shapes are hatched.</summary>
 public enum IslandMode

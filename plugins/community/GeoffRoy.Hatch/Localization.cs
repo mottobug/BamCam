@@ -7,7 +7,7 @@
 
 using System.ComponentModel;
 
-namespace Community.Hatch;
+namespace GeoffRoy.Hatch;
 
 /// <summary>The user interface language of the plugin.</summary>
 internal static class L

@@ -5,12 +5,12 @@ A machining operation that cuts a horizontal slot into a vertical edge of the st
 - **Author:** Geoffrey Roy
 - **Version:** 1.0.0
 - **Licence:** MIT
-- **Needs BamCam:** 0.9.2 or later
+- **Needs BamCam:** 0.9.6 or later
 
 ## How to use it
 
 1. Select the shapes that describe the edge(s) of the stock.
-2. Choose **Machining ▸ Slotter**, or click the **Slotter** button in the toolbar (a slot cutter going into the edge of a block). Both add a Slotter operation for the selected shapes to the active part.
+2. Choose **Machining ▸ Slotter**, or click the **Slotter** button in the toolbar beside the other operations (a slot cutter going into the edge of a block). Both add a Slotter operation for the selected shapes to the active part.
 3. Set the **Tool Diameter** (the cutter diameter) and the values under **Slot**, then generate toolpaths.
 
 ### Parameters
@@ -22,7 +22,8 @@ The parameters as for a profile (tool, feed rates, spindle, clearance plane, sto
 | Cutter Thickness    | Thickness (height) of the cutter's disc.                                                                                                                               |
 | Top Of Slot         | Z of the top of the slot.                                                                                                                                              |
 | Bottom Of Slot      | Z of the bottom of the slot.                                                                                                                                           |
-| Width Of Slot       | How far the slot goes into the material, from the edge. Must be less than the cutter radius - cutter stem diameter.                                                    |
+| Width Of Slot       | How far the slot goes into the material, from the edge. Must be less than the cutter radius minus half the Arbor Diameter.                                             |
+| Arbor Diameter      | Diameter of the arbor (shank) that holds the disc; 0 = not checked.                                                                                                    |
 | Cutter Clearance    | Gap between the cutter and the edge while it goes down and up beside the stock.                                                                                        |
 | Cut Width Increment | Width added by each round of passes; 0 = the full width at once.                                                                                                       |
 | Cut Depth Increment | Step down between passes: more than 0, at most the Cutter Thickness.                                                                                                   |

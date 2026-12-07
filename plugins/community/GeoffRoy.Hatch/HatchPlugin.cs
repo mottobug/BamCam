@@ -6,7 +6,7 @@ using BamCam.Core.Geometry;
 using BamCam.Core.Model;
 using BamCam.Plugins;
 
-namespace Community.Hatch;
+namespace GeoffRoy.Hatch;
 
 public sealed class HatchPlugin : IBamCamPlugin
 {

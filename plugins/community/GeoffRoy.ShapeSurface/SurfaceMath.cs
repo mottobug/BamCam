@@ -8,7 +8,7 @@
 // ============================================================================
 using BamCam.Core.Geometry;   // Point3
 
-namespace ShapeSurfacePlugin
+namespace GeoffRoy.ShapeSurface
 {
     public enum SurfaceProfile { Linear, Circular, Exponential }
 
@@ -304,7 +304,9 @@ namespace ShapeSurfacePlugin
                 int va = VertexIndex(ci[a], cj[a]), vb = VertexIndex(ci[b], cj[b]), vc = VertexIndex(ci[c], cj[c]);
                 Point3 pa = verts[va], pb = verts[vb], pc = verts[vc];
                 double area = (pb.X - pa.X) * (pc.Y - pa.Y) - (pb.Y - pa.Y) * (pc.X - pa.X);
-                if (Math.Abs(area) <= minArea) return;      // collapsed onto the border
+                // Collapsed onto the border, or turned over (clockwise) where outside nodes moved onto the border past
+                // the inside ones in a narrow or concave place: a folded triangle would hang over the others.
+                if (area <= minArea) return;
                 faces.Add(va); faces.Add(vb); faces.Add(vc);
             }
         }

@@ -19,7 +19,7 @@ using BamCam.Core.Localization;
 using BamCam.Core.Model;
 using BamCam.Plugins;
 
-namespace Slotter;
+namespace GeoffRoy.Slotter;
 
 /// <summary>Registers the Slotter operation (Machining menu) and its toolbar button.</summary>
 public sealed class Plugin : IBamCamPlugin
@@ -43,21 +43,9 @@ public sealed class Plugin : IBamCamPlugin
         // as the key): they are in lang/de.json beside the plugin, in the format of BamCam's own language files.
         AddTranslations();
 
-        // Machining ▸ Slotter: added by BamCam for every registered operation type.
-        host.AddOperation<SlotterOp>(SlotterGenerator.Generate);
-
-        // The toolbar button (a plugin operation has no button of its own): the same as Machining ▸ Slotter.
-        host.AddCommand(new PluginCommand
-        {
-            Header = german ? "_Seitennut" : "_Slotter",
-           // Menu = "Machining",
-            Description = german
-                ? "Seitennut: fräst mit einem Scheibennutfräser eine waagrechte Nut in eine senkrechte Kante des Materials. Zuerst die Kanten auswählen."
-                : "Slotter: cut a horizontal slot into a vertical edge of the stock with a slot cutter. Select the edge shapes first.",
-            RequiresSelection = true,
-            Icon = Icon,
-            Execute = InsertOperation,
-        });
+        // Machining ▸ Slotter, and a toolbar button beside BamCam's own operations that does the same (the selected
+        // shapes go into a new Slotter operation of the active part).
+        host.AddOperation<SlotterOp>(SlotterGenerator.Generate, Icon);
     }
 
     /// <summary>
@@ -72,42 +60,6 @@ public sealed class Plugin : IBamCamPlugin
         if (!Directory.Exists(lang) || Tr.SearchFolders.Contains(lang)) return;
         Tr.SearchFolders.Insert(0, lang);
         if (File.Exists(Path.Combine(lang, Tr.Language + ".json"))) Tr.Reload();
-    }
-
-    /// <summary>Adds a Slotter operation for the selected drawing objects to the active part, as one undo step.</summary>
-    private static Task InsertOperation(ICommandContext ctx)
-    {
-        var shapes = ctx.Selection.Where(e => e is not PointListEntity && e is not SurfaceEntity).ToList();
-        if (shapes.Count == 0)
-        {
-            ctx.Log(Texts.S("Slotter: select the edge shapes (line, polyline, arc, circle or spline) first.",
-                "Seitennut: zuerst die Kanten auswählen (Linie, Polylinie, Bogen, Kreis oder Spline)."));
-            return Task.CompletedTask;
-        }
-
-        var doc = ctx.Document;
-        var op = new SlotterOp { Name = UniqueName(doc, "Slotter") };
-        op.PrimitiveIds.AddRange(shapes.Select(e => e.Id));
-        Part? part = null;
-
-        //ctx.Change(Texts.S("Insert Slotter", "Seitennut einfügen"), () =>
-        ctx.Change(Texts.S("Slotter", "Seitennut"), () =>
-        {
-            part = doc.ActivePart;
-            if (doc.Units == DrawingUnits.Inches) op.UseInchDefaults();
-            part.Operations.Add(op);
-        });
-        ctx.Log(Texts.S(
-            $"{op.Name} added to {part?.Name} ({shapes.Count} object(s)). Set the tool diameter and the slot values, then generate toolpaths.",
-            $"{op.Name} zu {part?.Name} hinzugefügt ({shapes.Count} Zeichnungsobjekt(e)). Werkzeugdurchmesser und Nutwerte einstellen, dann Werkzeugwege erzeugen."));
-        return Task.CompletedTask;
-    }
-
-    private static string UniqueName(CadDocument doc, string stem)
-    {
-        var names = doc.Parts.SelectMany(p => p.Operations).Select(o => o.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        for (var i = 1; ; i++)
-            if (!names.Contains(stem + i)) return stem + i;
     }
 }
 
@@ -126,7 +78,8 @@ internal static class Texts
 /// </summary>
 public sealed class SlotterOp : AreaOp, IInchDefaults
 {
-    public override string XmlName => "MOPSlotter";
+    // Unique among all operations: it is the type of the operation in drawing files.
+    public override string XmlName => "MOPGeoffRoySlotter";
     public override string DisplayType => "Slotter";
 
     [Param(54, "Cutting"),
@@ -146,8 +99,12 @@ public sealed class SlotterOp : AreaOp, IInchDefaults
     public CamParam<double> BottomOfSlot { get; set; } = new(-8);
 
     [Param(83, "Slot"), DisplayName("Width Of Slot"),
-     Description("Depth of the slot into the material, measured from the edge. Must be less than the cutter radius, so that the arbor stays clear of the stock.")]
+     Description("Depth of the slot into the material, measured from the edge. Must be less than the cutter radius minus half the Arbor Diameter, so that the arbor stays clear of the stock.")]
     public CamParam<double> WidthOfSlot { get; set; } = new(6);
+
+    [Param(87, "Slot"), DisplayName("Arbor Diameter"),
+     Description("Diameter of the arbor (shank) that holds the cutter disc. The slot can be at most the cutter radius minus half of it deep. 0 = not checked.")]
+    public CamParam<double> ArborDiameter { get; set; } = new(0);
 
     [Param(84, "Slot"), DisplayName("Cutter Clearance"),
      Description("Gap between the cutter and the edge while the cutter goes down and up beside the stock.")]
@@ -232,7 +189,12 @@ internal static class SlotterGenerator
         if (depthInc <= 0 || depthInc > thickness + eps) throw new Problem(Texts.S("Cut Depth Increment must be more than 0 and at most the Cutter Thickness.", "die Zustellung in Z muss größer als 0 und höchstens so groß wie die Fräserdicke sein."));
         if (top - thickness < bottom - eps) throw new Problem(Texts.S("the slot (Top Of Slot - Bottom Of Slot) is thinner than the Cutter Thickness.", "die Nut (Oberkante Nut - Unterkante Nut) ist schmaler als die Fräserdicke."));
         if (width <= 0) throw new Problem(Texts.S("Width Of Slot must be more than 0.", "die Nuttiefe muss größer als 0 sein."));
-        if (width >= r - eps) throw new Problem(Texts.S("Width Of Slot must be less than the cutter radius (Tool Diameter / 2), so that the arbor stays clear of the stock.", "die Nuttiefe muss kleiner als der Fräserradius (Werkzeugdurchmesser / 2) sein, damit der Fräserdorn das Material nicht berührt."));
+        var arbor = op.ArborDiameter.Value;
+        if (arbor < 0) throw new Problem(Texts.S("Arbor Diameter must not be negative.", "der Dorndurchmesser darf nicht negativ sein."));
+        if (arbor >= ctx.ToolDiameter - eps) throw new Problem(Texts.S("Arbor Diameter must be less than the Tool Diameter (cutter diameter).", "der Dorndurchmesser muss kleiner als der Werkzeugdurchmesser (Fräserdurchmesser) sein."));
+        if (width >= r - arbor / 2 - eps) throw new Problem(Texts.S(
+            $"Width Of Slot must be less than the cutter radius minus half the Arbor Diameter ({r - arbor / 2:0.###}), so that the arbor stays clear of the stock.",
+            $"die Nuttiefe muss kleiner als der Fräserradius minus der halbe Dorndurchmesser ({r - arbor / 2:0.###}) sein, damit der Fräserdorn das Material nicht berührt."));
         if (clearance < 0) throw new Problem(Texts.S("Cutter Clearance must not be negative.", "der Fräserabstand darf nicht negativ sein."));
         if (widthInc < 0) throw new Problem(Texts.S("Cut Width Increment must not be negative.", "die Zustellung der Nuttiefe darf nicht negativ sein."));
         if (ctx.Clearance < top + eps) throw new Problem(Texts.S("the Clearance Plane must be above Top Of Slot.", "die Sicherheitsebene muss über der Oberkante der Nut liegen."));

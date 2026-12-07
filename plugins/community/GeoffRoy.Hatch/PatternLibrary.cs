@@ -1,5 +1,5 @@
-// Hatch patterns: the built-in ANSI31 ... ANSI38 and those of the .pat files in the folder HatchPatterns next to the
-// plugin's DLL. The .pat format is AutoCAD's:
+// Hatch patterns: the built-in ANSI31 ... ANSI38 and those of the .pat files in the folders HatchPatterns: next to the
+// plugin's DLL (those that come with it) and in BamCam's folder of the user (own ones). The .pat format is AutoCAD's:
 //
 //   ; comment
 //   *NAME, description
@@ -15,7 +15,7 @@
 
 using System.Globalization;
 
-namespace Community.Hatch;
+namespace GeoffRoy.Hatch;
 
 /// <summary>One family of parallel lines of a pattern (values as in the .pat file).</summary>
 public sealed record PatLine(double Angle, double OriginX, double OriginY, double DeltaX, double DeltaY, double[] Dashes);
@@ -46,15 +46,15 @@ public sealed class HatchPattern
 /// <summary>The available patterns, by name (case-insensitive).</summary>
 public static class PatternLibrary
 {
-    /// <summary>Name of the folder next to the plugin's DLL that holds additional .pat files.</summary>
+    /// <summary>Name of the folders that hold additional .pat files.</summary>
     public const string FolderName = "HatchPatterns";
 
     private static readonly object Lock = new();
     private static Dictionary<string, HatchPattern> _patterns = new(StringComparer.OrdinalIgnoreCase);
     private static List<HatchPattern> _ordered = [];
 
-    /// <summary>The folder of additional patterns (it may not exist).</summary>
-    public static string Folder
+    /// <summary>The patterns that come with the plugin: next to its DLL (replaced when the plugin is updated).</summary>
+    public static string PluginFolder
     {
         get
         {
@@ -63,6 +63,13 @@ public static class PatternLibrary
             return Path.Combine(dir, FolderName);
         }
     }
+
+    /// <summary>
+    /// The user's own patterns (it may not exist): in BamCam's folder of the user, which is writable and stays when the
+    /// plugin is updated (the plugin's folder may be under Program Files).
+    /// </summary>
+    public static string Folder =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BamCam", FolderName);
 
     /// <summary>All patterns: the built-in ones first, then those of the files by name.</summary>
     public static IReadOnlyList<HatchPattern> All
@@ -92,11 +99,13 @@ public static class PatternLibrary
         var list = new List<HatchPattern>();
         list.AddRange(Parse(BuiltInAnsi, L.T("built-in", "eingebaut"), defaultMmPerUnit: 25.4, builtIn: true, warn: null));
 
+        // Those that come with the plugin first, the user's own after them (so that they can replace one).
         var files = new List<HatchPattern>();
-        var folder = Folder;
-        try
+        foreach (var folder in new[] { PluginFolder, Folder }.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            if (Directory.Exists(folder))
+            try
+            {
+                if (!Directory.Exists(folder)) continue;
                 foreach (var file in Directory.EnumerateFiles(folder, "*.*").Where(f => f.EndsWith(".pat", StringComparison.OrdinalIgnoreCase))
                              .OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
                 {
@@ -109,10 +118,11 @@ public static class PatternLibrary
                         log?.Invoke(L.F("Hatch: cannot read {0}: {1}", "Schraffur: {0} kann nicht gelesen werden: {1}", file, ex.Message));
                     }
                 }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            log?.Invoke(L.F("Hatch: cannot read the folder {0}: {1}", "Schraffur: Der Ordner {0} kann nicht gelesen werden: {1}", folder, ex.Message));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                log?.Invoke(L.F("Hatch: cannot read the folder {0}: {1}", "Schraffur: Der Ordner {0} kann nicht gelesen werden: {1}", folder, ex.Message));
+            }
         }
 
         // A pattern of a file replaces a built-in one (or one of an earlier file) of the same name.

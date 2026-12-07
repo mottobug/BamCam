@@ -20,7 +20,7 @@ using BamCam.Core.Geometry;   // Point2, Point3, Path2, Vertex
 using BamCam.Core.Model;      // Entity, SurfaceEntity
 using BamCam.Plugins;         // IBamCamPlugin, IPluginHost, PluginCommand, ICommandContext
 
-namespace ShapeSurfacePlugin
+namespace GeoffRoy.ShapeSurface
 {
     public sealed class ShapeSurfacePluginEntry : IBamCamPlugin
     {

@@ -8,12 +8,12 @@ using System.Text;
 using BamCam.Core.Geometry;
 using BamCam.Core.Model;
 
-namespace Community.Hatch;
+namespace GeoffRoy.Hatch;
 
 public sealed class HatchEntity : ParametricEntity
 {
     /// <summary>Stored in drawings: never change it.</summary>
-    public const string Type = "community.hatch";
+    public const string Type = "geoffroy.hatch";
 
     public override string ParametricType => Type;
     public override string TypeName => "Hatch";

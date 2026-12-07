@@ -14,13 +14,15 @@
   "Cutter Clearance": "Fräserabstand",
   "Cut Width Increment": "Zustellung Nuttiefe",
   "Cut Depth Increment": "Zustellung in Z",
+  "Arbor Diameter": "Dorndurchmesser",
 
   // ---------------------------------------------------------------- Beschreibungen
   "Side of the shapes on which the cutter runs; the slot is cut into the material on the other side. For open shapes Outside is to the right of the drawing direction.": "Seite der Formen, auf der der Fräser läuft; die Nut wird in das Material auf der anderen Seite gefräst. Bei offenen Formen liegt Außen rechts der Zeichenrichtung.",
   "Thickness (height) of the slot cutter's disc. Its diameter is the Tool Diameter.": "Dicke (Höhe) der Scheibe des Scheibennutfräsers. Ihr Durchmesser ist der Werkzeugdurchmesser.",
   "Z of the top of the slot. The first pass has the top of the cutter here.": "Z der Oberkante der Nut. Beim ersten Durchgang liegt die Oberseite des Fräsers hier.",
   "Z of the bottom of the slot. The last pass has the underside of the cutter here.": "Z der Unterkante der Nut. Beim letzten Durchgang liegt die Unterseite des Fräsers hier.",
-  "Depth of the slot into the material, measured from the edge. Must be less than the cutter radius, so that the arbor stays clear of the stock.": "Tiefe der Nut ins Material, von der Kante aus gemessen. Muss kleiner als der Fräserradius sein, damit der Fräserdorn das Material nicht berührt.",
+  "Depth of the slot into the material, measured from the edge. Must be less than the cutter radius minus half the Arbor Diameter, so that the arbor stays clear of the stock.": "Tiefe der Nut ins Material, von der Kante aus gemessen. Muss kleiner als der Fräserradius minus der halbe Dorndurchmesser sein, damit der Fräserdorn das Material nicht berührt.",
+  "Diameter of the arbor (shank) that holds the cutter disc. The slot can be at most the cutter radius minus half of it deep. 0 = not checked.": "Durchmesser des Dorns (Schafts), der die Fräserscheibe hält. Die Nut kann höchstens Fräserradius minus halber Dorndurchmesser tief sein. 0 = keine Prüfung.",
   "Gap between the cutter and the edge while the cutter goes down and up beside the stock.": "Abstand zwischen Fräser und Kante, während der Fräser neben dem Material ab- und auffährt.",
   "Width added into the material by each round of passes. 0 = the full Width Of Slot at once.": "Tiefe, um die jede Runde von Durchgängen weiter ins Material geht. 0 = die ganze Nuttiefe auf einmal.",
   "Step down between passes at each cut width: more than 0 and at most the Cutter Thickness.": "Zustellung nach unten zwischen den Durchgängen bei jeder Nuttiefe: größer als 0 und höchstens die Fräserdicke.",
