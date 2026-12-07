@@ -2,7 +2,7 @@
 
 A Plugin to create a new Surface from two defined surfaces.  The plugin provides three operators to create a new surface based on the Z-heights of the two surfaces.  The operators at **add, subtract and multiply.**
 
-- **Author:** Geoffrey Roy)
+- **Author:** Geoffrey Roy
 - **Version:** 1.0.0
 - **Licence:** MIT
 - **Needs BamCam:** 0.9.2 or later
