@@ -91,4 +91,60 @@ public class DxfExportTests
         var fine = Nurbs.Flatten(s.Degree, s.ControlPoints, s.Weights, s.Knots, 0.0001).Count;
         Assert.True(fine > coarse, $"fine {fine} coarse {coarse}");
     }
+
+    // ---------------------------------------------------------------- layer colours (reported in the cnc-aus-holz.at forum)
+
+    private static CadDocument TwoLayers(RgbColor first, RgbColor second)
+    {
+        var doc = new CadDocument();
+        var a = new Layer("layer1") { Color = first };
+        var b = new Layer("layer2") { Color = second };
+        doc.Layers.Add(a);
+        doc.Layers.Add(b);
+        doc.AddEntity(new PolylineEntity(Path2.FromPoints([new(0, 0), new(40, 0), new(40, 20)], false)), a);
+        doc.AddEntity(new PolylineEntity(Path2.FromPoints([new(60, 0), new(100, 0), new(100, 20)], false)), b);
+        return doc;
+    }
+
+    [Theory]
+    [InlineData(DxfVersion.R12)]
+    [InlineData(DxfVersion.R2000)]
+    public void Layer_colours_of_the_table_come_back(DxfVersion version)
+    {
+        var back = RoundTrip(TwoLayers(new RgbColor(0, 0, 255), new RgbColor(0, 255, 0)), version);
+        Assert.Equal(new RgbColor(0, 0, 255), back.Layers.Single(l => l.Name == "layer1").Color);
+        Assert.Equal(new RgbColor(0, 255, 0), back.Layers.Single(l => l.Name == "layer2").Color);
+    }
+
+    [Fact]
+    public void Dxf_2000_keeps_any_layer_colour_and_R12_the_nearest_of_the_table()
+    {
+        var colour = new RgbColor(200, 120, 40);
+        Assert.Equal(colour, RoundTrip(TwoLayers(colour, RgbColor.White), DxfVersion.R2000).Layers.Single(l => l.Name == "layer1").Color);
+        var nearest = RoundTrip(TwoLayers(colour, RgbColor.White), DxfVersion.R12).Layers.Single(l => l.Name == "layer1").Color;
+        Assert.True(Math.Abs(nearest.R - 200) + Math.Abs(nearest.G - 120) + Math.Abs(nearest.B - 40) < 80, nearest.ToString());
+    }
+
+    [Fact]
+    public void Every_index_colour_is_read_not_only_the_first_nine()
+    {
+        // A layer table as CamBam writes it (R12): layer 0 white, layer1 index 150 (a blue), layer2 index 94 (a green).
+        string[] dxf =
+        [
+            "0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", "3",
+            "0", "LAYER", "2", "0", "70", "0", "62", "7", "6", "Continuous",
+            "0", "LAYER", "2", "layer1", "70", "0", "62", "150", "6", "Continuous",
+            "0", "LAYER", "2", "layer2", "70", "0", "62", "94", "6", "Continuous",
+            "0", "ENDTAB", "0", "ENDSEC",
+            "0", "SECTION", "2", "ENTITIES",
+            "0", "LINE", "8", "layer1", "10", "0", "20", "0", "11", "10", "21", "0",
+            "0", "LINE", "8", "layer2", "10", "0", "20", "5", "11", "10", "21", "5",
+            "0", "ENDSEC", "0", "EOF",
+        ];
+        var doc = new DxfReader().Read(dxf);
+        var blue = doc.Layers.Single(l => l.Name == "layer1").Color;
+        var green = doc.Layers.Single(l => l.Name == "layer2").Color;
+        Assert.True(blue.B > blue.R && blue.B > blue.G, blue.ToString());
+        Assert.True(green.G > green.R && green.G > green.B, green.ToString());
+    }
 }

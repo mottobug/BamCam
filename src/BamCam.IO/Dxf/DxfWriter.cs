@@ -44,7 +44,9 @@ public static class DxfWriter
         P(0, "TABLE"); P(2, "LAYER"); P(70, doc.Layers.Count.ToString(Inv));
         foreach (var l in doc.Layers)
         {
-            P(0, "LAYER"); P(2, l.Name); P(70, "0"); P(62, l.Visible ? "7" : "-7"); P(6, "CONTINUOUS");
+            // The layer colour as the nearest index colour (this format has no true colour); negative: switched off.
+            var aci = DxfColors.NearestIndex(l.Color);
+            P(0, "LAYER"); P(2, l.Name); P(70, "0"); P(62, (l.Visible ? aci : -aci).ToString(Inv)); P(6, "CONTINUOUS");
         }
         P(0, "ENDTAB");
         P(0, "ENDSEC");
@@ -153,7 +155,11 @@ public static class DxfWriter
             {
                 var layer = doc.Layers.FirstOrDefault(l => l.Name == name);
                 Record("LAYER", Handle(), layerTable, "AcDbLayerTableRecord");
-                P(2, name); P(70, "0"); P(62, layer is { Visible: false } ? "-7" : "7"); P(6, "Continuous"); P(370, "-3");
+                // The layer colour: the nearest index colour and, for programs that read it, the colour itself.
+                var aci = layer == null ? 7 : DxfColors.NearestIndex(layer.Color);
+                P(2, name); P(70, "0"); P(62, (layer is { Visible: false } ? -aci : aci).ToString(Inv));
+                if (layer != null) P(420, DxfColors.ToTrueColor(layer.Color).ToString(Inv));
+                P(6, "Continuous"); P(370, "-3");
             }
         });
         Table("STYLE", styleTable, 1, () =>

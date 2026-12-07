@@ -97,13 +97,16 @@ public sealed class DxfReader
                 _pos++;
                 string? name = null;
                 var color = 7;
+                int? trueColor = null;
                 while (_pos < _pairs.Count && _pairs[_pos].Code != 0)
                 {
                     if (_pairs[_pos].Code == 2) name = _pairs[_pos].Value.Trim();
                     if (_pairs[_pos].Code == 62) int.TryParse(_pairs[_pos].Value.Trim(), out color);
+                    // A true colour (newer files) goes before the index, which is only the nearest of the 255.
+                    if (_pairs[_pos].Code == 420 && int.TryParse(_pairs[_pos].Value.Trim(), out var rgb)) trueColor = rgb;
                     _pos++;
                 }
-                if (name != null) _layerColors[name] = AciColor(Math.Abs(color));
+                if (name != null) _layerColors[name] = trueColor is { } tc ? DxfColors.FromTrueColor(tc) : DxfColors.FromIndex(color);
                 continue;
             }
             _pos++;
@@ -338,16 +341,4 @@ public sealed class DxfReader
         return new PolylineEntity(ArcFitter.Fit(Path2.FromPoints(pts, full), 0.005));
     }
 
-    private static RgbColor AciColor(int aci) => aci switch
-    {
-        1 => new RgbColor(255, 0, 0),
-        2 => new RgbColor(255, 255, 0),
-        3 => new RgbColor(0, 255, 0),
-        4 => new RgbColor(0, 255, 255),
-        5 => new RgbColor(0, 0, 255),
-        6 => new RgbColor(255, 0, 255),
-        8 => new RgbColor(128, 128, 128),
-        9 => new RgbColor(192, 192, 192),
-        _ => RgbColor.White,
-    };
 }
