@@ -475,6 +475,12 @@ public static class CbWriter
                 case "primitive":
                     el.Add(new XElement("primitive", op.PrimitiveIds.Select(id => new XElement("prim", id))));
                     return;
+                case "BamCamContours":
+                    // Chosen outlines of sketches: only BamCam knows them (CamBam ignores the element and machines the whole sketch).
+                    if (op.Contours.Count > 0)
+                        el.Add(new XElement("BamCamContours", op.Contours.Select(c =>
+                            new XElement("contour", new XAttribute("object", c.Entity), new XAttribute("geometry", c.Geometry)))));
+                    return;
                 case "BoundaryShapes":
                     if (op is Profile3DOp p3 && (p3.BoundaryShapes.Count > 0 || op.ElementOrder.Contains("BoundaryShapes")))
                         el.Add(new XElement("BoundaryShapes", p3.BoundaryShapes.Select(id => new XElement("id", id))));
@@ -514,6 +520,7 @@ public static class CbWriter
         if (!written.Contains("Style") && !string.IsNullOrEmpty(op.Style)) WriteName("Style");
         if (!written.Contains("Tag") && !string.IsNullOrEmpty(op.Tag)) WriteName("Tag");
         if (!written.Contains("Tabs") && op is ProfileOp { Tabs.Count: > 0 }) WriteName("Tabs");
+        if (!written.Contains("BamCamContours") && op.Contours.Count > 0) WriteName("BamCamContours");
         foreach (var q in extQueue.Values)
             while (q.Count > 0) el.Add(new XElement(q.Dequeue()));
         return el;

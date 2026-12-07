@@ -85,6 +85,7 @@ public static class DrawingMerge
     {
         int Map(int id) => ids.GetValueOrDefault(id, id);
         for (var i = 0; i < op.PrimitiveIds.Count; i++) op.PrimitiveIds[i] = Map(op.PrimitiveIds[i]);
+        for (var i = 0; i < op.Contours.Count; i++) op.Contours[i] = op.Contours[i] with { Entity = Map(op.Contours[i].Entity) };
         if (op is ProfileOp profile)
             foreach (var tab in profile.Tabs) tab.ParentEntityID = Map(tab.ParentEntityID);
         if (op is Profile3DOp surface)

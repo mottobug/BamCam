@@ -161,6 +161,13 @@ public class SelectTool : ViewTool
             {
                 if (!toggle && !add) Host.Session.ClearSelection();
             }
+            else if (hits[0] is SketchEntity sketch
+                     && sketch.ContourAt(Host.View.ToWorld(screen), Host.View.ToWorldLength(8)) is { } contour)
+            {
+                // A click on a sketch picks the outline under the cursor (for operations on single outlines); the tree,
+                // a box or Select All take the whole sketch.
+                Host.Session.SelectContour(sketch, contour, add, toggle);
+            }
             else
             {
                 Host.Session.Select([hits[0]], add, toggle);

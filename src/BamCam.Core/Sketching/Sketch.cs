@@ -455,8 +455,51 @@ public sealed class Sketch
                 }
             }
         }
-        result.InsertRange(0, JoinPieces(pieces, 1e-6));
+        // Ends up to 1e-4 apart meet: a line held on an arc where it touches it (tangent) ends a little along the tangent
+        // from the arc's end (e.g. 2e-5), because there the distance from the arc hardly changes.
+        result.InsertRange(0, JoinPieces(pieces, 1e-4));
         return result;
+    }
+
+    /// <summary>
+    /// The outlines (as <see cref="Outlines"/>, in the same order) with the ids of the geometry each one is made of: a
+    /// line, arc or circle belongs to the outline that passes through the middle of it.
+    /// </summary>
+    public List<(Path2 Path, HashSet<int> Geometry)> OutlinesWithGeometry()
+    {
+        var result = Outlines().Select(p => (Path: p, Geometry: new HashSet<int>())).ToList();
+        foreach (var g in Geometry.Where(g => !g.Construction && g.Kind != SketchGeometryKind.Point))
+        {
+            var path = PathOf(g);
+            if (path.Count == 0 || path.Length < 1e-9) continue;
+            var middle = MiddleOf(path);
+            var best = -1;
+            // As far as the outlines join ends (1e-4): a piece joined to a neighbour that ends a little beside it is moved
+            // by that much. The nearest outline wins.
+            var bestDistance = 1e-3 * Math.Max(1, path.Length);
+            for (var i = 0; i < result.Count; i++)
+            {
+                var d = result[i].Path.DistanceTo(middle);
+                if (d > bestDistance) continue;
+                best = i;
+                bestDistance = d;
+            }
+            if (best >= 0) result[best].Geometry.Add(g.Id);
+        }
+        return result;
+    }
+
+    /// <summary>The point halfway along a path.</summary>
+    private static Point2 MiddleOf(Path2 path)
+    {
+        var half = path.Length / 2;
+        foreach (var s in path.Segments())
+        {
+            if (half <= s.Length || s.Length <= 0)
+                return s.IsArc ? s.ToArc().PointAt(s.Length <= 0 ? 0 : half / s.Length) : Point2.Lerp(s.Start.XY, s.End.XY, s.Length <= 0 ? 0 : half / s.Length);
+            half -= s.Length;
+        }
+        return path.EndPoint.XY;
     }
 
     /// <summary>The path of one geometry (a point gives an empty path), in sketch coordinates.</summary>

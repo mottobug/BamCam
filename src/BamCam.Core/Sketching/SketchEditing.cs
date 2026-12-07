@@ -333,6 +333,19 @@ public static class SketchEditing
         void Hold(int point, int? cutter)
         {
             if (cutter is not { } c || s.Geo(c) is not { } h) return;
+            // Cut where the cutter ends (a corner): joined to that end, so that the outline closes exactly there.
+            if (h.Kind is SketchGeometryKind.Line or SketchGeometryKind.Arc)
+            {
+                var ends = h.Kind == SketchGeometryKind.Line ? new[] { h.Points[0], h.Points[1] } : [h.Points[1], h.Points[2]];
+                var at = s.P(point);
+                var end = ends.Where(e => Point2.Distance(s.P(e), at) <= 1e-3 * Scale(s)).OrderBy(e => Point2.Distance(s.P(e), at)).Cast<int?>().FirstOrDefault();
+                if (end is { } joined)
+                {
+                    s.Point(point)!.Position = s.P(joined);
+                    made.Add(s.AddConstraint(ConstraintKind.Coincident, [point, joined]).Id);
+                    return;
+                }
+            }
             if (TangentPair(s, g, h) is var (line, round))
             {
                 HoldAtTouch(point, line, round);

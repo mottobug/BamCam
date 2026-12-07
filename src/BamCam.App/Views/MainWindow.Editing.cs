@@ -107,6 +107,14 @@ public partial class MainWindow
         if (missing.Count > 0) Log(F("{0}: objects {1} do not exist and will be removed when applying.", op.Name, string.Join(", ", missing)));
         _pickingOp = op;
         _session.Select(list.Select(doc.FindEntity).OfType<Entity>());
+        // Sketches of which the operation machines single outlines: those are selected.
+        var ofObjects = ReferenceEquals(list, op.PrimitiveIds);
+        if (ofObjects)
+            foreach (var sketch in list.Select(doc.FindEntity).OfType<SketchEntity>())
+            {
+                var wanted = op.Contours.Where(c => c.Entity == sketch.Id).Select(c => c.Geometry).ToHashSet();
+                if (wanted.Count > 0) _session.SetContours(sketch, sketch.Contours().Where(c => c.Geometry.Overlaps(wanted)).Select(c => c.Key));
+            }
         _session.Inspect(op);
         View.SetTool(new PickObjectsTool(op.Name,
             selection =>
@@ -115,10 +123,15 @@ public partial class MainWindow
                 // Keep the order of objects that stay, append new ones by id.
                 var chosen = selection.Select(e => e.Id).ToHashSet();
                 var ids = list.Where(chosen.Contains).Concat(chosen.Except(list).Order()).ToList();
+                var contours = selection.OfType<SketchEntity>()
+                    .SelectMany(s => _session.SelectedContours(s) is { } keys ? ContourRefs(s, keys) : []).ToList();
                 _session.Execute(T("Set MOP objects"), () =>
                 {
                     list.Clear();
                     list.AddRange(ids);
+                    if (!ofObjects) return;
+                    op.Contours.Clear();
+                    op.Contours.AddRange(contours);
                 });
                 _session.ClearSelection();
                 _session.Inspect(op);
@@ -132,6 +145,10 @@ public partial class MainWindow
             }));
         View.Focus();
     }
+
+    /// <summary>The chosen outlines of a sketch (keys of <see cref="SketchEntity.Contours"/>) as an operation keeps them.</summary>
+    private static IEnumerable<ContourRef> ContourRefs(SketchEntity sketch, IEnumerable<int> keys) =>
+        keys.Select(k => new ContourRef(sketch.Id, k));
 
     /// <summary>After editing Primitive IDs as text: report ids that are not in the drawing.</summary>
     private void CheckPrimitiveIds(MachineOp op)

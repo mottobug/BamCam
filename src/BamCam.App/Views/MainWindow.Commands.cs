@@ -410,6 +410,7 @@ public partial class MainWindow
                 var at = op.PrimitiveIds.FindIndex(removed.Contains);
                 if (at < 0) continue;
                 op.PrimitiveIds.RemoveAll(removed.Contains);
+                op.Contours.RemoveAll(c => removed.Contains(c.Entity));
                 op.PrimitiveIds.Insert(Math.Min(at, op.PrimitiveIds.Count), entity.Id);
             }
         });
@@ -722,6 +723,10 @@ public partial class MainWindow
         // "Trochoidal Pocket (matmill)" gives TrochoidalPocket1: a note in brackets is no part of the name.
         op.Name = UniqueOpName(op.DisplayType.Split(" (")[0].Replace(" ", ""));
         op.PrimitiveIds.AddRange(sel.Select(e => e.Id));
+        // Sketches of which single outlines were clicked: only those.
+        foreach (var e in sel)
+            if (_session.SelectedContours(e) is { } keys && e is SketchEntity sketch)
+                op.Contours.AddRange(ContourRefs(sketch, keys));
         var doc = _session.Document;
         var part = doc.ActivePart;
         _session.Execute(F("Insert {0}", T(op.DisplayType)), () =>
@@ -744,6 +749,8 @@ public partial class MainWindow
         _session.Inspect(op);
         ShowInTree(op);
         Log(F("{0} added to {1} ({2} object(s)). Set Target Depth and tool, then generate toolpaths.", op.Name, part.Name, sel.Count));
+        if (op.Contours.Count > 0)
+            Log(F("{0}: only the {1} chosen outline(s) of the sketch. Primitive IDs [...] changes them; a sketch selected in the drawing tree is machined whole.", op.Name, op.Contours.Count));
     }
 
     private void NewPart()

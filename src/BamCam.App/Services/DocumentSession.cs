@@ -31,6 +31,55 @@ public sealed class DocumentSession
     /// <summary>Selected objects in the order they were selected.</summary>
     public IReadOnlyCollection<Entity> Selection => _order;
 
+    /// <summary>
+    /// Selected outlines of selected sketches, by the sketch's id: the keys of <see cref="SketchEntity.Contours"/>. A
+    /// selected sketch without an entry is selected as a whole.
+    /// </summary>
+    private readonly Dictionary<int, HashSet<int>> _contours = [];
+
+    /// <summary>The selected outlines of a selected sketch (keys of <see cref="SketchEntity.Contours"/>), or null for the whole sketch.</summary>
+    public IReadOnlySet<int>? SelectedContours(Entity e) => _contours.GetValueOrDefault(e.Id);
+
+    /// <summary>Sets the selected outlines of a selected sketch (keys of <see cref="SketchEntity.Contours"/>); none: the whole sketch.</summary>
+    public void SetContours(SketchEntity sketch, IEnumerable<int> keys)
+    {
+        if (!_selection.Contains(sketch)) return;
+        var set = keys.ToHashSet();
+        if (set.Count == 0) _contours.Remove(sketch.Id);
+        else _contours[sketch.Id] = set;
+        OnSelectionChanged();
+    }
+
+    /// <summary>
+    /// Selects one outline of a sketch (a click on it): alone, added (<paramref name="add"/>) or switched
+    /// (<paramref name="toggle"/>). The sketch is selected; an operation made now machines only its selected outlines.
+    /// </summary>
+    public void SelectContour(SketchEntity sketch, int key, bool add = false, bool toggle = false)
+    {
+        if (!add && !toggle)
+        {
+            ClearSelectionSilently();
+            AddToSelection(sketch);
+            _contours[sketch.Id] = [key];
+        }
+        else
+        {
+            // A sketch selected as a whole: all its outlines, from which the clicked one is then taken away or added.
+            var keys = !_selection.Contains(sketch) ? []
+                : _contours.TryGetValue(sketch.Id, out var chosen) ? chosen
+                : sketch.Contours().Select(c => c.Key).Where(k => k >= 0).ToHashSet();
+            if (toggle && keys.Contains(key)) keys.Remove(key);
+            else keys.Add(key);
+            if (keys.Count == 0) RemoveFromSelection(sketch);
+            else
+            {
+                AddToSelection(sketch);
+                _contours[sketch.Id] = keys;
+            }
+        }
+        OnSelectionChanged();
+    }
+
     private void AddToSelection(Entity e)
     {
         if (_selection.Add(e)) _order.Add(e);
@@ -38,11 +87,13 @@ public sealed class DocumentSession
 
     private void RemoveFromSelection(Entity e)
     {
+        _contours.Remove(e.Id);
         if (_selection.Remove(e)) _order.Remove(e);
     }
 
     private void ClearSelectionSilently()
     {
+        _contours.Clear();
         _selection.Clear();
         _order.Clear();
     }
@@ -149,11 +200,14 @@ public sealed class DocumentSession
         restored.FilePath = Document.FilePath;
         restored.IsModified = true;
         var selectedIds = _order.Select(e => e.Id).ToList();
+        var contours = new Dictionary<int, HashSet<int>>(_contours);
         Document = restored;
         ClearSelectionSilently();
+        foreach (var (id, keys) in contours) _contours[id] = keys;
         var byId = Document.AllEntities().GroupBy(e => e.Id).ToDictionary(g => g.Key, g => g.First());
         foreach (var id in selectedIds)
             if (byId.TryGetValue(id, out var e)) AddToSelection(e);
+        foreach (var id in _contours.Keys.Where(id => !byId.ContainsKey(id)).ToList()) _contours.Remove(id);
         Toolpaths.Clear();
         Inspected = null;
         DocumentReplaced?.Invoke(this, EventArgs.Empty);
@@ -168,6 +222,7 @@ public sealed class DocumentSession
         if (!add && !toggle) ClearSelectionSilently();
         foreach (var e in entities)
         {
+            _contours.Remove(e.Id); // selected as a whole
             if (toggle && _selection.Contains(e)) RemoveFromSelection(e);
             else AddToSelection(e);
         }

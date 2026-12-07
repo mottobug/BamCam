@@ -41,7 +41,7 @@ public static class HoldingTabTools
         foreach (var id in op.PrimitiveIds)
         {
             if (doc.FindEntity(id) is not { } e) continue;
-            foreach (var p in e.ToPaths())
+            foreach (var p in op.PathsOf(e))
                 if (p.Closed && p.Count >= 2) yield return (id, mt.IsIdentity ? p : p.Transformed(mt));
         }
     }

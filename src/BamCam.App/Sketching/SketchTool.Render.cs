@@ -210,6 +210,14 @@ public sealed partial class SketchTool
                 ctx.LineTo(P(6, 5));
                 ctx.LineTo(P(-6, 5));
             }
+            else if (snap.Quadrant != null)
+            {
+                // A diamond on a quadrant point of a circle, as the drawing's object snap shows it.
+                ctx.BeginFigure(P(0, -7), false);
+                ctx.LineTo(P(7, 0));
+                ctx.LineTo(P(0, 7));
+                ctx.LineTo(P(-7, 0));
+            }
             else
             {
                 ctx.BeginFigure(P(-5, -6), false);
@@ -525,7 +533,7 @@ public sealed partial class SketchTool
             {
                 var end = Straighten(start.Pos, _cursor, out var hv);
                 (ConstraintKind Kind, SketchGeometry Other)? inferred = null;
-                if (hv == null && _cursorSnap.Point == null && !_cursorSnap.Mid) end = Infer(start, end, out inferred);
+                if (hv == null && !_cursorSnap.Exact) end = Infer(start, end, out inferred);
                 dc.DrawLine(pen, ToScreen(start.Pos), ToScreen(end));
                 var mark = hv == ConstraintKind.Horizontal ? "H" : hv == ConstraintKind.Vertical ? "V"
                     : inferred?.Kind == ConstraintKind.Perpendicular ? "⊥" : inferred?.Kind == ConstraintKind.Tangent ? "T" : null;

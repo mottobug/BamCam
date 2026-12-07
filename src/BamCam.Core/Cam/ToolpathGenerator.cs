@@ -269,7 +269,7 @@ internal sealed class GenContext
                 Warnings.Add(Tr.F("{0}: drawing object {1} not found.", Op.Name, id));
                 continue;
             }
-            foreach (var p in e.ToPaths())
+            foreach (var p in Op.PathsOf(e))
                 yield return (e, mt.IsIdentity ? p : p.Transformed(mt));
         }
     }

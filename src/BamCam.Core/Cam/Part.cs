@@ -197,6 +197,9 @@ public sealed class MachiningOptions
     public List<XElement> Extensions { get; } = [];
 }
 
+/// <summary>An outline of a sketch chosen for an operation: the sketch's id and the id of a geometry the outline is made of.</summary>
+public readonly record struct ContourRef(int Entity, int Geometry);
+
 /// <summary>Marks a <see cref="CamParam{T}"/> property with its file/grid order and category.</summary>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class ParamAttribute(int order, string category = "General") : Attribute
@@ -235,6 +238,26 @@ public abstract class MachineOp
     [Category("General"), DisplayName("Primitive IDs"),
      Description("Drawing objects this operation machines, by their ID (shown in brackets in the drawing tree), e.g. 6, 9, 13. Edit the list or click [...] to change the objects in the drawing.")]
     public List<int> PrimitiveIds { get; } = [];
+
+    /// <summary>
+    /// Outlines of sketches this operation machines, when only some of a sketch's outlines are wanted: by the sketch's
+    /// id and the id of a sketch geometry the outline is made of (see <see cref="SketchEntity.Contours"/>). A sketch of
+    /// <see cref="PrimitiveIds"/> without an entry here is machined with all its outlines. Only BamCam knows this:
+    /// CamBam machines the whole sketch.
+    /// </summary>
+    [Browsable(false)]
+    public List<ContourRef> Contours { get; } = [];
+
+    /// <summary>
+    /// The outlines of a drawing object this operation machines, in drawing coordinates: all of them, or of a sketch
+    /// with chosen outlines (<see cref="Contours"/>) only those.
+    /// </summary>
+    public IEnumerable<Path2> PathsOf(Entity entity)
+    {
+        if (entity is not SketchEntity sketch || Contours.All(c => c.Entity != entity.Id)) return entity.ToPaths();
+        var wanted = Contours.Where(c => c.Entity == entity.Id).Select(c => c.Geometry).ToHashSet();
+        return sketch.Contours().Where(c => c.Geometry.Overlaps(wanted)).Select(c => c.Path).ToList();
+    }
 
     [Category("General"), Description("CAM style providing default values.")]
     public string Style { get; set; } = "";
@@ -380,6 +403,7 @@ public abstract class MachineOp
         clone.Style = Style;
         clone.Tag = Tag;
         clone.PrimitiveIds.AddRange(PrimitiveIds);
+        clone.Contours.AddRange(Contours);
         clone.ElementOrder.AddRange(ElementOrder);
         clone.Extensions.AddRange(Extensions.Select(x => new XElement(x)));
         foreach (var prop in GetType().GetProperties())

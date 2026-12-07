@@ -20,7 +20,11 @@ public sealed partial class SketchTool
     /// <paramref name="AlignH"/>: lined up with that point of the sketch, straight above or below it (same X) or beside it
     /// (same Y), as the inference lines of SolidWorks show.
     /// </summary>
-    private readonly record struct Snapped(Point2 Pos, int? Point, int? Geo, bool Mid = false, int? AlignV = null, int? AlignH = null);
+    private readonly record struct Snapped(Point2 Pos, int? Point, int? Geo, bool Mid = false, int? AlignV = null, int? AlignH = null, int? Quadrant = null)
+    {
+        /// <summary>On a point, the middle of a line or a quadrant of a circle: the position is that, not the cursor's.</summary>
+        public bool Exact => Point != null || Mid || Quadrant != null;
+    }
 
     /// <summary>What the cursor snaps to while drawing (shown with a marker).</summary>
     private Snapped _cursorSnap;
@@ -96,6 +100,7 @@ public sealed partial class SketchTool
     {
         var hit = HitAt(screen);
         if (hit.Point is { } p) return new Snapped(_s.P(p), p, null);
+        if (hit.Constraint == null && QuadrantAt(screen) is { } quadrant) return quadrant;
         if (hit.Constraint == null && MidpointAt(screen) is { } mid) return mid;
         if (hit.Geo is { } g && _s.Geo(g) is { } geo)
         {
@@ -128,6 +133,37 @@ public sealed partial class SketchTool
         if (alignV == null && alignH == null) return at;
         var pos = new Point2(alignV is { } v ? _s.P(v).X : at.Pos.X, alignH is { } h ? _s.P(h).Y : at.Pos.Y);
         return at with { Pos = pos, AlignV = alignV, AlignH = alignH };
+    }
+
+    /// <summary>
+    /// The quadrant point (0°, 90°, 180° or 270° round the centre) of a circle or arc nearest to the cursor, within 10
+    /// pixels; of an arc only those it passes.
+    /// </summary>
+    private Snapped? QuadrantAt(Point screen)
+    {
+        Snapped? best = null;
+        var bestDistance = 10.0;
+        foreach (var g in _s.Geometry.Where(g => g.Kind is SketchGeometryKind.Circle or SketchGeometryKind.Arc))
+        {
+            var (c, r) = _s.CircleOf(g);
+            if (r < 1e-9) continue;
+            for (var q = 0; q < 4; q++)
+            {
+                var angle = q * Math.PI / 2;
+                if (g.Kind == SketchGeometryKind.Arc)
+                {
+                    var start = (_s.P(g.Points[1]) - c).Angle;
+                    var sweep = Sketch.ArcSweep(c, _s.P(g.Points[1]), _s.P(g.Points[2]));
+                    if (Angles.Normalize(angle - start) > sweep + 1e-9) continue;
+                }
+                var at = c + Point2.FromAngle(angle, r);
+                var d = Distance(ToScreen(at), screen);
+                if (d >= bestDistance) continue;
+                bestDistance = d;
+                best = new Snapped(at, null, g.Id, Quadrant: q);
+            }
+        }
+        return best;
     }
 
     /// <summary>The middle of the sketch line nearest to the cursor, within 7 pixels.</summary>
@@ -174,6 +210,12 @@ public sealed partial class SketchTool
     {
         if (at.Point is { } p) added.Add(_s.AddConstraint(ConstraintKind.Coincident, [newPoint, p]).Id);
         else if (at.Geo is { } line && at.Mid) added.Add(_s.AddConstraint(ConstraintKind.Midpoint, [newPoint, line]).Id);
+        else if (at.Geo is { } round && at.Quadrant is { } q && _s.Geo(round) is { } circle)
+        {
+            // On the circle, level with its centre (0°, 180°) or above or below it (90°, 270°).
+            added.Add(_s.AddConstraint(ConstraintKind.PointOnObject, [newPoint, round]).Id);
+            added.Add(_s.AddConstraint(q % 2 == 0 ? ConstraintKind.Horizontal : ConstraintKind.Vertical, [circle.Points[0], newPoint]).Id);
+        }
         else if (at.Geo is { } g) added.Add(_s.AddConstraint(ConstraintKind.PointOnObject, [newPoint, g]).Id);
         // Lined up with another point: kept so (vertical or horizontal between the two points).
         if (at.Point == null && at.Geo == null)
@@ -215,9 +257,9 @@ public sealed partial class SketchTool
         ConstraintKind? hv = null;
         var end = straighten ? Straighten(a.Pos, b.Pos, out hv) : b.Pos;
         (ConstraintKind Kind, SketchGeometry Other)? inferred = null;
-        if (hv == null && straighten && b.Point == null && !b.Mid) end = Infer(a, end, out inferred);
+        if (hv == null && straighten && !b.Exact) end = Infer(a, end, out inferred);
         // On an existing point or the middle of a line the end stays there; the solver makes it exact.
-        if (b.Point != null || b.Mid) end = b.Pos;
+        if (b.Exact) end = b.Pos;
         var line = _s.AddLine(a.Pos, end, ConstructionMode);
         Attach(added, line.Points[0], a);
         // Lined up along the direction the line was straightened or turned in: that no longer holds.
@@ -566,7 +608,7 @@ public sealed partial class SketchTool
     private Point2 SlotEnd(Snapped a, Snapped b, out ConstraintKind? hv)
     {
         hv = null;
-        return b.Point != null || b.Mid ? b.Pos : Straighten(a.Pos, b.Pos, out hv);
+        return b.Exact ? b.Pos : Straighten(a.Pos, b.Pos, out hv);
     }
 
     /// <summary>Half the width of a slot: the distance of the cursor from the line between the centres.</summary>

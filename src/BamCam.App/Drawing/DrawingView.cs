@@ -952,6 +952,13 @@ public sealed partial class DrawingView : Control, IToolHost
                 if (ent.Hidden) continue;
                 var selected = session.IsSelected(ent) || (highlightIds?.Contains(ent.Id) ?? false);
                 if (layer.IsClamp) DrawClamp(dc, ent, LayerColour(layer, anySelected), layer.ClampHeight, tol);
+                // A sketch of which only some outlines are selected (or machined by the operation shown): those stand out.
+                if (selected && ent is SketchEntity sketch && ChosenOutlines(sketch) is { } chosen)
+                {
+                    DrawEntity(dc, ent, pen, tol);
+                    DrawPaths(dc, chosen, selectPen, tol);
+                    continue;
+                }
                 DrawEntity(dc, ent, selected ? selectPen : pen, tol);
             }
         }
@@ -981,6 +988,38 @@ public sealed partial class DrawingView : Control, IToolHost
             foreach (var v in path.Vertices)
                 dc.DrawLine(pen, _view.ToScreen(v.Point), _view.ToScreen(v.Point with { Z = height }));
         }
+    }
+
+    /// <summary>
+    /// The outlines of a sketch that stand out: its selected ones, or those the operation in the properties machines.
+    /// Null when the whole sketch is meant.
+    /// </summary>
+    private List<Path2>? ChosenOutlines(SketchEntity sketch)
+    {
+        var session = _session!;
+        if (session.IsSelected(sketch))
+            return session.SelectedContours(sketch) is { } keys
+                ? sketch.Contours().Where(c => keys.Contains(c.Key)).Select(c => c.Path).ToList()
+                : null;
+        if (session.Inspected is MachineOp op && op.Contours.Any(c => c.Entity == sketch.Id))
+            return op.PathsOf(sketch).ToList();
+        return null;
+    }
+
+    private void DrawPaths(DrawingContext dc, IEnumerable<Path2> paths, IPen pen, double tol)
+    {
+        var geo = new StreamGeometry();
+        using (var ctx = geo.Open())
+        {
+            foreach (var path in paths.Where(p => p.Count > 1))
+            {
+                var pts = Flatten3D(path, tol);
+                ctx.BeginFigure(_view.ToScreen(pts[0]), false);
+                for (var i = 1; i < pts.Count; i++) ctx.LineTo(_view.ToScreen(pts[i]));
+                ctx.EndFigure(path.Closed);
+            }
+        }
+        dc.DrawGeometry(null, pen, geo);
     }
 
     private void DrawEntity(DrawingContext dc, Entity ent, IPen pen, double tol)

@@ -452,6 +452,10 @@ public static class CbReader
                 case "primitive":
                     foreach (var prim in c.Elements("prim")) op.PrimitiveIds.Add(CbFormat.ParseInt(prim.Value));
                     break;
+                case "BamCamContours":
+                    foreach (var contour in c.Elements("contour"))
+                        op.Contours.Add(new ContourRef(CbFormat.ParseInt(contour.Attribute("object")?.Value), CbFormat.ParseInt(contour.Attribute("geometry")?.Value)));
+                    break;
                 case "BoundaryShapes" when op is Profile3DOp p3:
                     foreach (var id in c.Elements("id")) p3.BoundaryShapes.Add(CbFormat.ParseInt(id.Value));
                     break;

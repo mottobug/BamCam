@@ -62,4 +62,32 @@ public sealed class SketchEntity : ParametricEntity
     public string Variables => string.Join("; ", (_sketch ??= Sketch.Deserialize(_data)).Variables.Select(v => $"{v.Name} = {v.Expression}"));
 
     protected override IEnumerable<Path2>? Generate() => (_sketch ??= Sketch.Deserialize(_data)).Outlines();
+
+    /// <summary>
+    /// The outlines in drawing coordinates, each with its key: the smallest id of the sketch geometry it is made of. A
+    /// machining operation keeps the outlines it machines by these keys (<see cref="Cam.MachineOp.Contours"/>), which
+    /// stay the same when the sketch is changed.
+    /// </summary>
+    public List<(Path2 Path, int Key, IReadOnlySet<int> Geometry)> Contours()
+    {
+        var result = new List<(Path2, int, IReadOnlySet<int>)>();
+        foreach (var (path, geometry) in (_sketch ??= Sketch.Deserialize(_data)).OutlinesWithGeometry())
+            result.Add((Transform.IsIdentity ? path : path.Transformed(Transform), geometry.Count > 0 ? geometry.Min() : -1, geometry));
+        return result;
+    }
+
+    /// <summary>The key (see <see cref="Contours"/>) of the outline nearest to a point in drawing coordinates, or null.</summary>
+    public int? ContourAt(Point2 at, double within)
+    {
+        int? best = null;
+        var bestDistance = within;
+        foreach (var (path, key, _) in Contours())
+        {
+            var d = path.DistanceTo(at);
+            if (key < 0 || d > bestDistance) continue;
+            best = key;
+            bestDistance = d;
+        }
+        return best;
+    }
 }
