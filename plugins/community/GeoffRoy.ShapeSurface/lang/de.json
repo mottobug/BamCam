@@ -1,0 +1,26 @@
+// German texts of the Shape Surface plugin's values window (labels, help texts, choices).
+// The plugin's menu entry and messages are translated in the code (host.Language).
+{
+  "Surface": "Fläche",
+  "Grid": "Raster",
+
+  "Profile": "Profil",
+  "Linear: constant slope from the border down to Max Depth, then flat. Circular: vertical at the border, then a quarter circle of radius Max Depth. Exponential: depth = M(1 - e^(-(tan S / M) x)).": "Linear: gleichbleibende Neigung vom Rand bis zur maximalen Tiefe, danach eben. Kreisförmig: am Rand senkrecht, dann ein Viertelkreis mit der maximalen Tiefe als Radius. Exponentiell: Tiefe = M(1 - e^(-(tan S / M) x)).",
+  "Linear": "Linear",
+  "Circular": "Kreisförmig",
+  "Exponential": "Exponentiell",
+
+  "Direction": "Richtung",
+  "Negative: the surface lies below Z=0 (a pocket). Positive: above Z=0 (a boss). The same for all surfaces of one run.": "Negativ: Die Fläche liegt unter Z=0 (eine Vertiefung). Positiv: über Z=0 (eine Erhebung). Gilt für alle Flächen eines Durchlaufs.",
+  "Negative (below Z=0)": "Negativ (unter Z=0)",
+  "Positive (above Z=0)": "Positiv (über Z=0)",
+
+  "Initial Slope (degrees)": "Anfangsneigung (Grad)",
+  "Slope of the surface at the border, more than 0 and less than 90 degrees. Used by Linear and Exponential; Circular is always vertical at the border.": "Neigung der Fläche am Rand, größer als 0 und kleiner als 90 Grad. Gilt für Linear und Exponentiell; Kreisförmig ist am Rand immer senkrecht.",
+
+  "Max Depth": "Maximale Tiefe",
+  "Maximum depth (or height) of the surface, more than 0. For Circular it is also the radius of the curve.": "Maximale Tiefe (oder Höhe) der Fläche, größer als 0. Bei Kreisförmig zugleich der Radius der Rundung.",
+
+  "Grid Spacing": "Rasterabstand",
+  "Distance between the points of the square grid the surface is built on, more than 0. Halving it gives four times as many points.": "Abstand der Punkte des quadratischen Rasters, aus dem die Fläche gebildet wird, größer als 0. Halber Abstand ergibt viermal so viele Punkte.",
+}
