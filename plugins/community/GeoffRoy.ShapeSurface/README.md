@@ -20,7 +20,7 @@ Creates surfaces from closed shapes drawn in the X,Y plane at Z = 0. Inside a sh
 | Direction               | **Negative**: below Z = 0. **Positive**: above Z = 0. The same for selected every surface. |
 | Initial Slope (degrees) | Slope S at the border, 0 < S < 90. Not used by Circular.                                   |
 | Max Depth               | Maximum depth or height M, > 0                                                             |
-| Grid Spacing            | Spacing h of the square grid of points, default 0.1                                        |
+| Grid Spacing            | Spacing  of the square grid of points, default 0.1                                         |
 
 The window shows the cross-section of the profile (distance from the border to the right, Z up) while you change the values. The values are kept for the session.
 
