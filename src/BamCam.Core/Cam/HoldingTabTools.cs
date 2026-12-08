@@ -34,15 +34,24 @@ public readonly record struct TabMarker(
 /// </summary>
 public static class HoldingTabTools
 {
-    /// <summary>Closed source outlines of a profile (MOP transform applied), keyed by entity id.</summary>
-    public static IEnumerable<(int Id, Path2 Path)> SourceShapes(CadDocument doc, ProfileOp op)
+    /// <summary>
+    /// Closed source outlines of a profile (MOP transform applied), by entity id and the number of the outline within
+    /// the entity (several for a box of panels or a sketch), as the profile generator numbers them.
+    /// </summary>
+    public static IEnumerable<(int Id, int Outline, Path2 Path)> SourceShapes(CadDocument doc, ProfileOp op)
     {
         var mt = op.MOPTransform.Value;
+        var counted = new Dictionary<int, int>();
         foreach (var id in op.PrimitiveIds)
         {
             if (doc.FindEntity(id) is not { } e) continue;
             foreach (var p in op.PathsOf(e))
-                if (p.Closed && p.Count >= 2) yield return (id, mt.IsIdentity ? p : p.Transformed(mt));
+            {
+                if (!p.Closed || p.Count < 2) continue;
+                var outline = counted.GetValueOrDefault(id);
+                counted[id] = outline + 1;
+                yield return (id, outline, mt.IsIdentity ? p : p.Transformed(mt));
+            }
         }
     }
 
@@ -109,10 +118,13 @@ public static class HoldingTabTools
     }
 
     /// <summary>A tab on <paramref name="path"/> at the point nearest to <paramref name="near"/>.</summary>
-    public static HoldingTab CreateTab(int entityId, Path2 path, Point2 near)
+    public static HoldingTab CreateTab(int entityId, Path2 path, Point2 near) => CreateTab(entityId, 0, path, near);
+
+    /// <summary>A tab on outline <paramref name="outline"/> of an object (see <see cref="HoldingTab.Outline"/>) at the point nearest to <paramref name="near"/>.</summary>
+    public static HoldingTab CreateTab(int entityId, int outline, Path2 path, Point2 near)
     {
         var f = FractionAt(path, near, out _, out _);
-        return new HoldingTab { ParentEntityID = entityId, ParametricPoint = f, Normal = OutwardNormal(path, f) };
+        return new HoldingTab { ParentEntityID = entityId, Outline = outline, ParametricPoint = f, Normal = OutwardNormal(path, f) };
     }
 
     /// <summary>Moves <paramref name="tab"/> to the point of its parent shape nearest to <paramref name="p"/>.</summary>
@@ -123,13 +135,13 @@ public static class HoldingTabTools
     }
 
     /// <summary>The closest closed source shape of <paramref name="op"/> to a point.</summary>
-    public static (int Id, Path2 Path, double Distance)? NearestShape(CadDocument doc, ProfileOp op, Point2 p)
+    public static (int Id, int Outline, Path2 Path, double Distance)? NearestShape(CadDocument doc, ProfileOp op, Point2 p)
     {
-        (int, Path2, double)? best = null;
-        foreach (var (id, path) in SourceShapes(doc, op))
+        (int, int, Path2, double)? best = null;
+        foreach (var (id, outline, path) in SourceShapes(doc, op))
         {
             FractionAt(path, p, out _, out var d);
-            if (best == null || d < best.Value.Item3) best = (id, path, d);
+            if (best == null || d < best.Value.Item4) best = (id, outline, path, d);
         }
         return best;
     }
@@ -168,7 +180,7 @@ public static class HoldingTabTools
         var result = new List<TabMarker>();
         var tabs = EffectiveTabs(op, toolpath);
         if (tabs.Count == 0) return result;
-        var shapes = SourceShapes(doc, op).GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.First().Path);
+        var shapes = SourceShapes(doc, op).ToDictionary(s => (s.Id, s.Outline), s => s.Path);
         var dia = op.EffectiveToolDiameter(doc);
         var s = op.HoldingTabs.Value;
         var offset = dia / 2 + op.RoughingClearance.Value;
@@ -176,11 +188,11 @@ public static class HoldingTabTools
         var manual = s.TabMethod == TabMethod.Manual;
         foreach (var tab in tabs)
         {
-            if (!shapes.TryGetValue(tab.ParentEntityID, out var path)) continue;
+            if (!shapes.TryGetValue((tab.ParentEntityID, tab.Outline), out var path)) continue;
             var (p, tangent) = Evaluate(path, tab.ParametricPoint);
             var n = OutwardNormal(path, tab.ParametricPoint);
             var pending = manual && toolpath != null && !toolpath.TabPlacements.Any(t =>
-                t.ParentEntityID == tab.ParentEntityID && Math.Abs(t.ParametricPoint - tab.ParametricPoint) < 1e-6);
+                t.ParentEntityID == tab.ParentEntityID && t.Outline == tab.Outline && Math.Abs(t.ParametricPoint - tab.ParametricPoint) < 1e-6);
             result.Add(new TabMarker(tab, p, p + n * (offset * side), tangent, s.Width + dia, dia * 1.5, pending));
         }
         return result;

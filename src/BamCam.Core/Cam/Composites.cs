@@ -42,6 +42,13 @@ public sealed class HoldingTab
 {
     public int ParentEntityID { get; set; }
 
+    /// <summary>
+    /// Which closed outline of the parent object (0 the first) when it has several, as a box of panels or a sketch: in
+    /// the order the operation sees them. Only BamCam has it; CamBam knows one outline per object.
+    /// </summary>
+    [System.ComponentModel.Browsable(false)]
+    public int Outline { get; set; }
+
     /// <summary>Position along the source shape, 0..1 of its length.</summary>
     public double ParametricPoint { get; set; }
 

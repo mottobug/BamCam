@@ -465,6 +465,7 @@ public static class CbReader
                         profile.Tabs.Add(new HoldingTab
                         {
                             ParentEntityID = CbFormat.ParseInt(t.Element("ParentEntityID")?.Value),
+                            Outline = CbFormat.ParseInt(t.Element("BamCamOutline")?.Value),
                             ParametricPoint = CbFormat.ParseDouble(t.Element("ParametricPoint")?.Value),
                             NormalInverted = CbFormat.ParseBool(t.Element("NormalInverted")?.Value),
                             Normal = new Point2(

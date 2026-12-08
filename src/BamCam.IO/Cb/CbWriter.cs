@@ -490,6 +490,8 @@ public static class CbWriter
                         el.Add(new XElement("Tabs", p.Tabs.Select(t => new XElement("HoldingTab",
                             t.NormalInverted ? new XElement("NormalInverted", "true") : null,
                             new XElement("ParentEntityID", t.ParentEntityID),
+                            // Which outline of an object with several (only BamCam knows it; CamBam ignores the element).
+                            t.Outline > 0 ? new XElement("BamCamOutline", t.Outline) : null,
                             new XElement("ParametricPoint", CbFormat.Double(t.ParametricPoint)),
                             new XElement("Normal",
                                 new XElement("X", CbFormat.Double(t.Normal.X)),

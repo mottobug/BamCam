@@ -309,6 +309,8 @@ internal sealed class Loop
     public List<Point2> Points { get; init; } = [];
     public bool Closed { get; init; } = true;
     public int SourceId { get; init; }
+    /// <summary>Which closed outline of the source object the loop belongs to (see <see cref="HoldingTab.Outline"/>).</summary>
+    public int SourceOutline { get; init; }
     /// <summary>Source outline the loop was offset from (for tabs and corner overcuts).</summary>
     public Path2? Source { get; init; }
     public bool IsOutside { get; init; }
@@ -341,7 +343,7 @@ internal sealed class Loop
 
     public Loop WithPoints(List<Point2> pts) => new()
     {
-        Points = pts, Closed = Closed, SourceId = SourceId, Source = Source, IsOutside = IsOutside,
+        Points = pts, Closed = Closed, SourceId = SourceId, SourceOutline = SourceOutline, Source = Source, IsOutside = IsOutside,
         SnapSources = SnapSources, SnapOffset = SnapOffset,
     };
 

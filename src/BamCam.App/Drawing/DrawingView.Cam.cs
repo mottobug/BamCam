@@ -45,12 +45,12 @@ public sealed partial class DrawingView
     private bool BeginTabDrag(Point screen)
     {
         if (_tool is not SelectTool || InspectedProfile is not { } op || TabAt(screen) is not { } marker) return false;
-        var key = (marker.Tab.ParentEntityID, marker.Tab.ParametricPoint);
-        var shape = HoldingTabTools.SourceShapes(_session!.Document, op).FirstOrDefault(s => s.Id == key.ParentEntityID).Path;
+        var key = (marker.Tab.ParentEntityID, marker.Tab.Outline, marker.Tab.ParametricPoint);
+        var shape = HoldingTabTools.SourceShapes(_session!.Document, op).FirstOrDefault(s => s.Id == key.ParentEntityID && s.Outline == key.Outline).Path;
         if (shape == null) return false;
         _session.BeginEdit();
         HoldingTabTools.MakeManual(op, ToolpathOf(op));
-        _dragTab = op.Tabs.FirstOrDefault(t => t.ParentEntityID == key.ParentEntityID && Math.Abs(t.ParametricPoint - key.ParametricPoint) < 1e-9);
+        _dragTab = op.Tabs.FirstOrDefault(t => t.ParentEntityID == key.ParentEntityID && t.Outline == key.Outline && Math.Abs(t.ParametricPoint - key.ParametricPoint) < 1e-9);
         if (_dragTab == null) return false;
         _dragTabShape = shape;
         _dragTabOp = op;
@@ -121,7 +121,7 @@ public sealed partial class DrawingView
         _session.Execute(T("Add tab"), () =>
         {
             HoldingTabTools.MakeManual(op, ToolpathOf(op));
-            op.Tabs.Add(HoldingTabTools.CreateTab(shape.Id, shape.Path, w));
+            op.Tabs.Add(HoldingTabTools.CreateTab(shape.Id, shape.Outline, shape.Path, w));
         });
         if (Settings.TabDragToolpathRefresh) RegenerateTabs(op, notify: false);
         InvalidateVisual();

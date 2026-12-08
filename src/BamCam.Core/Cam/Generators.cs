@@ -38,6 +38,16 @@ internal static class ProfileGenerator
                     around++;
             hole[i] = around % 2 == 1;
         }
+        // Which closed outline of its object each source is (for holding tabs on objects with several outlines).
+        var outline = new int[sources.Count];
+        var counted = new Dictionary<Entity, int>(ReferenceEqualityComparer.Instance);
+        for (var i = 0; i < sources.Count; i++)
+        {
+            var (entity, path) = sources[i];
+            if (!path.Closed || path.Count < 2) continue;
+            outline[i] = counted.GetValueOrDefault(entity);
+            counted[entity] = outline[i] + 1;
+        }
         int SignOf(int i) => hole[i] ? -sign : sign;
         bool OutsideOf(int i) => outside ^ hole[i];
         bool CcwOf(int i) => OutsideOf(i) ^ climb;
@@ -95,7 +105,7 @@ internal static class ProfileGenerator
                     if (pts.Count < 3) continue;
                     var loop = LoopTools.StartAt(new Loop
                     {
-                        Points = pts, SourceId = entity.Id, Source = src, IsOutside = OutsideOf(si),
+                        Points = pts, SourceId = entity.Id, SourceOutline = outline[si], Source = src, IsOutside = OutsideOf(si),
                         SnapSources = [src], SnapOffset = baseOffset + extra,
                     }.Oriented(CcwOf(si)), startTarget);
                     passLoops.Add(loop);
@@ -514,7 +524,7 @@ internal static class ProfileGenerator
         if (s.TabMethod == TabMethod.Manual)
         {
             if (loop.Source == null) return result;
-            foreach (var tab in op.Tabs.Where(t => t.ParentEntityID == loop.SourceId))
+            foreach (var tab in op.Tabs.Where(t => t.ParentEntityID == loop.SourceId && t.Outline == loop.SourceOutline))
             {
                 var p = LoopTools.PointAtFraction(loop.Source, tab.ParametricPoint);
                 centres.Add(LoopTools.ProjectDistance(loop.Points, true, p));
@@ -534,7 +544,7 @@ internal static class ProfileGenerator
                     : (i + 0.5) * len / count);
             if (loop.Source != null)
                 foreach (var c in centres)
-                    RecordTab(tp, HoldingTabTools.CreateTab(loop.SourceId, loop.Source, LoopTools.PointAtDistance(loop.Points, c)));
+                    RecordTab(tp, HoldingTabTools.CreateTab(loop.SourceId, loop.SourceOutline, loop.Source, LoopTools.PointAtDistance(loop.Points, c)));
         }
 
         foreach (var c in centres)
@@ -563,7 +573,7 @@ internal static class ProfileGenerator
     /// <summary>Keeps the applied tab positions for display (once per source position, across passes).</summary>
     private static void RecordTab(Toolpath tp, HoldingTab tab)
     {
-        if (tp.TabPlacements.Any(t => t.ParentEntityID == tab.ParentEntityID && Math.Abs(t.ParametricPoint - tab.ParametricPoint) < 1e-6)) return;
+        if (tp.TabPlacements.Any(t => t.ParentEntityID == tab.ParentEntityID && t.Outline == tab.Outline && Math.Abs(t.ParametricPoint - tab.ParametricPoint) < 1e-6)) return;
         tp.TabPlacements.Add(tab);
     }
 }
