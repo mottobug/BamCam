@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using BamCam.App.Controls;
@@ -288,6 +289,9 @@ public partial class MainWindow
                     await Task.Delay(300);
                     Snap(0.6);
                     break;
+                case "quick":
+                    await DemoQuick(arg);
+                    break;
                 case "button":
                     await DemoButton(arg);
                     break;
@@ -320,10 +324,12 @@ public partial class MainWindow
                 case "key":
                 {
                     var key = Enum.Parse<Key>(arg, ignoreCase: true);
-                    _demo.Key = key switch { Key.Escape => "Esc", Key.Enter => "Enter", Key.Delete => "Del", _ => arg.ToUpperInvariant() };
+                    _demo.Key = key switch { Key.Escape => "Esc", Key.Enter => "Enter", Key.Delete => "Del", Key.Space => Tr.T("Space"), _ => arg.ToUpperInvariant() };
                     Snap(0.35 * _demoPace);
                     if (_demoInTree && key == Key.Delete) DeleteTreeItem();
                     else View.ForwardKeyToTool(key, KeyModifiers.None);
+                    // The quick menu of the sketch mode opens a moment after the space bar.
+                    for (var i = 0; key == Key.Space && i < 20 && DemoQuickMenu() == null; i++) await Task.Delay(50);
                     await Task.Delay(50);
                     Snap(0.5 * _demoPace);
                     _demo.Key = null;
@@ -841,7 +847,9 @@ public partial class MainWindow
         bitmap.Render(this);
         // Windows BamCam opened (the simulation) are windows of their own: drawn into the picture where they are.
         var owned = OwnedWindows.Where(w => w.IsVisible && w.Bounds.Width > 0).ToList();
-        if (owned.Count > 0)
+        // The quick menu of the sketch mode is a popup, a window of its own too: drawn where it opened in the view.
+        var quick = DemoQuickMenu();
+        if (owned.Count > 0 || quick != null)
         {
             using var composite = new RenderTargetBitmap(size);
             using (var ctx = composite.CreateDrawingContext())
@@ -861,6 +869,16 @@ public partial class MainWindow
                     ctx.FillRectangle(new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(70, 0, 0, 0)), box.Translate(new Vector(5, 6)));
                     ctx.DrawImage(shot, box);
                 }
+                if (quick is var (root, quickAt))
+                {
+                    root.UpdateLayout();
+                    var quickSize = new PixelSize(Math.Max(1, (int)Math.Ceiling(root.Bounds.Width)), Math.Max(1, (int)Math.Ceiling(root.Bounds.Height)));
+                    using var shot = new RenderTargetBitmap(quickSize);
+                    shot.Render(root);
+                    var box = new Rect(quickAt, root.Bounds.Size);
+                    ctx.FillRectangle(new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(50, 0, 0, 0)), box.Translate(new Vector(3, 4)));
+                    ctx.DrawImage(shot, box);
+                }
                 // The pointer and the captions stay on top.
                 using var overlay = new RenderTargetBitmap(size);
                 overlay.Render(_demo);
@@ -870,6 +888,35 @@ public partial class MainWindow
             return;
         }
         SaveFrame(bitmap, seconds);
+    }
+
+    /// <summary>The open quick menu of the sketch mode: the popup's root and where it is in this window.</summary>
+    private (Layoutable Root, Point At)? DemoQuickMenu()
+    {
+        if (_sketchQuickMenu is not var (_, content, at) || content.GetVisualRoot() is not Layoutable root || root == this) return null;
+        return View.TranslatePoint(at, this) is { } inWindow ? (root, inWindow) : null;
+    }
+
+    /// <summary>Moves to the button of the open quick menu whose tooltip starts with <paramref name="text"/> and clicks it.</summary>
+    private async Task DemoQuick(string text)
+    {
+        // The popup opens and is laid out a moment after the key.
+        for (var i = 0; i < 20 && DemoQuickMenu() == null; i++) await Task.Delay(50);
+        if (DemoQuickMenu() is not var (root, at) || _sketchQuickMenu is not var (_, content, _))
+            throw new FormatException("No quick menu open for 'quick' (press the space bar in the sketch mode first).");
+        var wanted = Tr.T(text);
+        var button = content.GetVisualDescendants().OfType<Button>().FirstOrDefault(b =>
+                         ToolTip.GetTip(b) is string tip && tip.StartsWith(wanted, StringComparison.OrdinalIgnoreCase))
+                     ?? throw new FormatException($"No button '{text}' ({wanted}) in the quick menu.");
+        var centre = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), root) ?? default;
+        MovePointer(this, at + centre);
+        Snap(0.3 * _demoPace);
+        _demo!.ClickPhase = 0;
+        Snap(1.0 / _demoFps);
+        Ring();
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Task.Delay(100);
+        Snap(0.3 * _demoPace);
     }
 
     private void SaveFrame(RenderTargetBitmap bitmap, double seconds)

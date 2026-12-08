@@ -131,6 +131,13 @@ public partial class MainWindow : Window
             if (e.Property == Avalonia.Visual.BoundsProperty) View.TopInset = OverlayBars.Bounds.Height;
         };
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
+        // ? shows the keyboard shortcuts (a character: on every keyboard layout where it is).
+        AddHandler(TextInputEvent, (_, e) =>
+        {
+            if (e.Text != "?" || FocusManager?.GetFocusedElement() is TextBox) return;
+            ToggleShortcuts();
+            e.Handled = true;
+        }, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnWindowKeyUp, RoutingStrategies.Tunnel);
         Deactivated += (_, _) =>
         {
@@ -1000,6 +1007,12 @@ public partial class MainWindow : Window
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
+        if (ShortcutsShown && e.Key == Key.Escape)
+        {
+            HideShortcuts();
+            e.Handled = true;
+            return;
+        }
         // AltGr held: a left drag in the drawing rotates the view as with Alt. Not handled, so AltGr still types characters.
         if (Drawing.DrawingView.IsAltGr(e)) View.AltGrHeld = true;
         var inText = FocusManager?.GetFocusedElement() is TextBox;

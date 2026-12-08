@@ -24,6 +24,7 @@ One step per line; `#` starts a comment. Coordinates are drawing coordinates in 
 | `wait 1.5` | Seconds as it is (in real time: toolpaths and the simulation go on meanwhile) |
 | `sketch` | Starts a new sketch |
 | `button Rectangle` | Moves to the button whose tooltip starts with this text (translated into the language of the video) and clicks it; in the sketch mode the sketch bar first |
+| `quick Line` | In the sketch mode, after `key Space`: moves to the button of the quick menu whose tooltip starts with this text (translated) and clicks it; the menu, a popup of its own, is drawn into the video |
 | `move x,y`, `click x,y` | Moves the pointer to (and clicks) a drawing coordinate; the tool sees the pointer move (rubber bands, dimension previews) |
 | `doubleclick x,y` | Double-clicks at a drawing coordinate: opens the object there (a sketch in the sketch mode), or in a sketch a dimension to change it (its value from an `answer` before) |
 | `key H` | Presses a key (`H`, `Escape`, `Enter`, ...); right after `tree`, `key Delete` deletes that entry of the drawing tree |

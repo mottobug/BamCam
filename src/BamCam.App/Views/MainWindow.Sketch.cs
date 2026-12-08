@@ -327,9 +327,19 @@ public partial class MainWindow
             HorizontalOffset = Math.Clamp(at.X - size.Width / 2, 0, Math.Max(0, View.Bounds.Width - size.Width)),
             VerticalOffset = Math.Clamp(at.Y - 16, 0, Math.Max(0, View.Bounds.Height - size.Height)),
         };
-        flyout.Closed += (_, _) => View.Focus();
+        // Kept while open, so that a recorded tutorial can draw it (a popup is a window of its own) and click in it.
+        var placed = new Point(flyout.HorizontalOffset, flyout.VerticalOffset);
+        flyout.Opened += (_, _) => _sketchQuickMenu = (flyout, rows, placed);
+        flyout.Closed += (_, _) =>
+        {
+            _sketchQuickMenu = null;
+            View.Focus();
+        };
         flyout.ShowAt(View);
     }
+
+    /// <summary>The quick menu while it is open: the flyout, its buttons, and where it is in the drawing view.</summary>
+    private (Flyout Flyout, Control Content, Point At)? _sketchQuickMenu;
 
     private SketchRelationsWindow? _sketchRelations;
 

@@ -1,0 +1,62 @@
+# BamCam tutorial: the quick menu of the sketch mode – the space bar opens the common tools at the pointer, and with a
+# selection the constraints that fit it.
+# Steps: see docs/tutorials/README.md. Coordinates are drawing coordinates in mm.
+
+title de: Schnellmenü in der Skizze | en: Quick menu in the sketch
+order 18
+size 1280 720
+fps 25
+pace 1.4
+
+caption de: Im Skizzenmodus öffnet die Leertaste ein Schnellmenü am Mauszeiger | en: In the sketch mode, the space bar opens a quick menu at the pointer
+sketch
+wheel 37,22 6
+move 20,15
+key Space
+wait 1
+
+caption de: Ein Klick wählt ein Werkzeug, hier das Rechteck | en: A click picks a tool, here the rectangle
+quick Rectangle
+click 0,0
+click 50,30
+wait 0.5
+
+caption de: Das Menü geht dort auf, wo die Maus ist: kein Weg zur Werkzeugleiste | en: The menu opens where the mouse is: no trip to the toolbar
+move 25,15
+key Space
+quick Circle
+click 25,15
+click 31,15
+wait 0.5
+
+caption de: Ein Langloch: die beiden Mittelpunkte, dann die Breite | en: A slot: both centres, then the width
+move 25,38
+key Space
+quick Slot
+click 8,38
+click 42,38
+click 25,41
+wait 0.5
+
+caption de: Eine schräge Linie | en: A slanted line
+move 68,15
+key Space
+quick Line
+click 62,3
+click 75,28
+key Escape
+wait 0.3
+
+caption de: Ist etwas ausgewählt, zeigt das Menü darunter die Bedingungen, die dazu passen | en: With something selected, the menu also offers the constraints that fit it
+key Space
+quick Select
+click 68.5,15.5
+key Space
+wait 1.2
+quick Vertical
+wait 1
+
+caption de: Enter beendet die Skizze | en: Enter finishes the sketch
+key Enter
+zoom
+wait 1.5
