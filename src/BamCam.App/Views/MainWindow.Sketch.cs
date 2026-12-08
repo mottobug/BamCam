@@ -41,6 +41,7 @@ public partial class MainWindow
             return files.Count == 0 ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]);
         };
         tool.AskValues = (title, values) => new ValuesDialog(title, values, null).ShowFor(this);
+        tool.QuickMenu = () => ShowSketchQuickMenu(tool);
         tool.StateChanged += (_, _) => UpdateSketchBar(tool);
         tool.Ended += (_, _) =>
         {
@@ -49,7 +50,7 @@ public partial class MainWindow
         };
         BuildSketchBar(tool);
         View.SetTool(tool);
-        if (isNew) Log(T("Sketch: draw with Line (L), Rectangle (R), Circle (C) or Arc (A); select and add constraints and dimensions (D). Enter finishes."));
+        if (isNew) Log(T("Sketch: draw with Line (L), Rectangle (R), Circle (C) or Arc (A); select and add constraints and dimensions (D). The space bar opens a quick menu at the pointer. Enter finishes."));
     }
 
     private readonly List<(ToggleButton Button, SketchMode Mode)> _sketchModeButtons = [];
@@ -68,19 +69,11 @@ public partial class MainWindow
         _sketchPickButtons.Clear();
         _sketchGroupFollow.Clear();
 
-        // The icons of the 24 x 24 box scaled to 18 px, as in the main toolbar; the name is in the tooltip.
-        Control Icon(string key)
-        {
-            var geo = ((Geometry)this.FindResource(key)!).Clone();
-            geo.Transform = new ScaleTransform(0.75, 0.75);
-            return new Avalonia.Controls.Shapes.Path
-            {
-                Data = geo, Stroke = Brushes.Black, StrokeThickness = 1.4, Width = 18, Height = 18, Stretch = Stretch.None,
-                StrokeJoin = PenLineJoin.Round, StrokeLineCap = PenLineCap.Round,
-            };
-        }
+        _sketchQuickItems.Clear();
+        Control Icon(string key) => SketchIcon(key);
         void Setup(Button b, string? icon, string text, string tip, Action action)
         {
+            if (icon != null) _sketchQuickItems.TryAdd(icon, (text, tip, null, action));
             b.Content = icon != null ? Icon(icon) : text;
             b.Margin = new Thickness(1);
             b.Padding = icon != null ? new Thickness(2) : new Thickness(6, 2);
@@ -103,6 +96,7 @@ public partial class MainWindow
         {
             var b = new ToggleButton();
             Setup(b, icon, text, tip, () => tool.SetMode(mode));
+            _sketchQuickItems[icon] = (text, tip, mode, () => tool.SetMode(mode));
             _sketchModeButtons.Add((b, mode));
         }
         // A constraint or dimension: applied to a fitting selection, or chosen first and then the elements are clicked.
@@ -119,6 +113,7 @@ public partial class MainWindow
         // it lists them all. A drawing mode chosen by its key shows on the button too.
         void Group(string name, params (string Icon, string Text, string Tip, SketchMode? Mode, Action Action)[] items)
         {
+            foreach (var it in items) _sketchQuickItems[it.Icon] = (it.Text, it.Tip, it.Mode, it.Action);
             var current = _sketchGroupChoice.TryGetValue(name, out var chosen) && chosen < items.Length ? chosen : 0;
             var isMode = items.Any(it => it.Mode != null);
             var main = isMode ? new ToggleButton() : new Button();
@@ -245,6 +240,95 @@ public partial class MainWindow
         Cmd("IconSkDelete", T("Delete"), T("Delete the selected geometry and constraints (Del)"), tool.DeleteSelection);
         SketchBar.IsVisible = true;
         UpdateSketchBar(tool);
+    }
+
+    /// <summary>An icon of the 24 x 24 box scaled to 18 px, as in the main toolbar.</summary>
+    private Control SketchIcon(string key)
+    {
+        var geo = ((Geometry)this.FindResource(key)!).Clone();
+        geo.Transform = new ScaleTransform(0.75, 0.75);
+        return new Avalonia.Controls.Shapes.Path
+        {
+            Data = geo, Stroke = Brushes.Black, StrokeThickness = 1.4, Width = 18, Height = 18, Stretch = Stretch.None,
+            StrokeJoin = PenLineJoin.Round, StrokeLineCap = PenLineCap.Round,
+        };
+    }
+
+    /// <summary>The commands of the sketch bar by icon, for the quick menu: name, tooltip, drawing mode, action.</summary>
+    private readonly Dictionary<string, (string Text, string Tip, SketchMode? Mode, Action Action)> _sketchQuickItems = [];
+
+    /// <summary>The tools always in the quick menu, in rows.</summary>
+    private static readonly string[][] SketchQuickTools =
+    [
+        ["IconSkSelect", "IconSkLine", "IconRect", "IconSkCenterRect", "IconSkSlot", "IconCircle", "IconArc", "IconSkTangentArc", "IconSkPoint", "IconSkConstruction"],
+        ["IconSkTrim", "IconSkExtend", "IconSkFillet", "IconSkOffset", "IconSkMirror", "IconSkLinearPattern", "IconSkCircularPattern", "IconSkMove", "IconSkDimension", "IconSkDelete"],
+    ];
+
+    private static readonly (string Icon, ConstraintKind Kind)[] SketchQuickConstraints =
+    [
+        ("IconSkCoincident", ConstraintKind.Coincident), ("IconSkHorizontal", ConstraintKind.Horizontal), ("IconSkVertical", ConstraintKind.Vertical),
+        ("IconSkParallel", ConstraintKind.Parallel), ("IconSkPerpendicular", ConstraintKind.Perpendicular), ("IconSkTangent", ConstraintKind.Tangent),
+        ("IconSkEqual", ConstraintKind.Equal), ("IconSkMidpoint", ConstraintKind.Midpoint), ("IconSkSymmetric", ConstraintKind.Symmetric),
+        ("IconSkConcentric", ConstraintKind.Concentric), ("IconSkCollinear", ConstraintKind.Collinear), ("IconSkFix", ConstraintKind.Fix),
+    ];
+
+    /// <summary>
+    /// The quick menu of the sketch mode (space bar, as the S key of SolidWorks): the common tools as icons at the
+    /// pointer, and below them the constraints that fit the selection. A click runs one and closes the menu.
+    /// </summary>
+    private void ShowSketchQuickMenu(SketchTool tool)
+    {
+        Flyout? flyout = null;
+        Button Item(string icon)
+        {
+            var (text, tip, mode, action) = _sketchQuickItems[icon];
+            var b = mode is { } m ? new ToggleButton { IsChecked = tool.Mode == m } : new Button();
+            b.Content = SketchIcon(icon);
+            b.Padding = new Thickness(3);
+            b.Margin = new Thickness(1);
+            ToolTip.SetTip(b, $"{text}: {tip}");
+            b.Click += (_, _) =>
+            {
+                flyout?.Hide();
+                action();
+                View.Focus();
+            };
+            return b;
+        }
+        var rows = new StackPanel { Spacing = 2 };
+        foreach (var row in SketchQuickTools)
+        {
+            var line = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal };
+            foreach (var icon in row)
+                if (_sketchQuickItems.ContainsKey(icon)) line.Children.Add(Item(icon));
+            rows.Children.Add(line);
+        }
+        var fitting = tool.Mode == SketchMode.Select
+            ? SketchQuickConstraints.Where(c => tool.FitOf(c.Kind, false) == SketchCommands.Fit.Complete).ToList()
+            : [];
+        if (fitting.Count > 0)
+        {
+            rows.Children.Add(new Border { Height = 1, Margin = new Thickness(2, 1), Background = Brushes.Gray });
+            var line = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal };
+            foreach (var (icon, _) in fitting) line.Children.Add(Item(icon));
+            rows.Children.Add(line);
+        }
+
+        // Centred on the pointer, its first row there, as in SolidWorks; kept inside the window.
+        // The size of the buttons (18 px icons, padding, margin and the flyout border), before they are laid out.
+        var size = new Avalonia.Size(rows.Children.OfType<StackPanel>().Max(r => r.Children.Count) * 28 + 16, rows.Children.OfType<StackPanel>().Count() * 30 + 16);
+        var at = View.CursorPosition;
+        flyout = new Flyout
+        {
+            Content = rows,
+            Placement = PlacementMode.AnchorAndGravity,
+            PlacementAnchor = Avalonia.Controls.Primitives.PopupPositioning.PopupAnchor.TopLeft,
+            PlacementGravity = Avalonia.Controls.Primitives.PopupPositioning.PopupGravity.BottomRight,
+            HorizontalOffset = Math.Clamp(at.X - size.Width / 2, 0, Math.Max(0, View.Bounds.Width - size.Width)),
+            VerticalOffset = Math.Clamp(at.Y - 16, 0, Math.Max(0, View.Bounds.Height - size.Height)),
+        };
+        flyout.Closed += (_, _) => View.Focus();
+        flyout.ShowAt(View);
     }
 
     private SketchRelationsWindow? _sketchRelations;

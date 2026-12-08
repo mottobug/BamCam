@@ -457,6 +457,19 @@ public sealed partial class SketchTool
         return a + r * t;
     }
 
+    /// <summary>
+    /// The first side of a slot or a 3-point rectangle while its second point is placed: straightened as the click
+    /// will make it (within 2° of horizontal or vertical), marked H or V, with its length.
+    /// </summary>
+    private void DrawFirstSide(DrawingContext dc, IPen pen, Snapped a)
+    {
+        var end = SlotEnd(a, _cursorSnap with { Pos = _cursor }, out var hv);
+        dc.DrawLine(pen, ToScreen(a.Pos), ToScreen(end));
+        var mark = hv == ConstraintKind.Horizontal ? "H" : hv == ConstraintKind.Vertical ? "V" : null;
+        if (mark != null) Label(dc, mark, ToScreen((a.Pos + end) * 0.5) + new Point(0, -14), HoverColor, small: true);
+        Label(dc, SketchCommands.Format(Point2.Distance(a.Pos, end)), _cursorScreen + new Point(30, 18), HoverColor, small: true);
+    }
+
     private void DrawPreview(DrawingContext dc, ViewTransform view)
     {
         var pen = PreviewPen;
@@ -506,7 +519,7 @@ public sealed partial class SketchTool
             {
                 if (_second is not { } second)
                 {
-                    dc.DrawLine(pen, ToScreen(a.Pos), ToScreen(_cursor));
+                    DrawFirstSide(dc, pen, a);
                     break;
                 }
                 var b = SlotEnd(a, second, out _);
@@ -553,7 +566,7 @@ public sealed partial class SketchTool
             {
                 if (Mode != SketchMode.CenterRectangle && _second == null)
                 {
-                    dc.DrawLine(pen, ToScreen(a.Pos), ToScreen(_cursor));
+                    DrawFirstSide(dc, pen, a);
                     break;
                 }
                 if (RectangleCorners(Mode, a, _second, _cursor) is not var (corners, _)) break;

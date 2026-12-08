@@ -63,6 +63,9 @@ public sealed partial class SketchTool : ViewTool
 
     public SketchEntity Entity => _entity;
 
+    /// <summary>Opens the quick menu of the sketch tools at the pointer (the space bar, as the S key of SolidWorks).</summary>
+    public Action? QuickMenu { get; set; }
+
     // While dragging a point, the snapped point is shown as when drawing.
     public override bool PicksPoints => Mode is not (SketchMode.Select or SketchMode.Trim or SketchMode.Extend or SketchMode.Convert or SketchMode.Split) || _drag is DragKind.Points or DragKind.Radius || _circular != null || _transform != null || _scalingPicture;
 
@@ -697,6 +700,7 @@ public sealed partial class SketchTool : ViewTool
                 else Finish();
                 return true;
             case Key.Delete or Key.Back: DeleteSelection(); return true;
+            case Key.Space when mods == KeyModifiers.None && QuickMenu != null: QuickMenu(); return true;
             case Key.S when mods == KeyModifiers.None && Mode != SketchMode.Select: SetMode(SketchMode.Select); return true;
             case Key.L: SetMode(SketchMode.Line); return true;
             case Key.R: SetMode(SketchMode.Rectangle); return true;

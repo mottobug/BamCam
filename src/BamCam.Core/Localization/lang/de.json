@@ -2197,7 +2197,7 @@
   "Formula error: {0}": "Fehler in einer Formel: {0}",
   "Variable error: {0}": "Fehler in einer Variable: {0}",
   "Variable {0}: {1}": "Variable {0}: {1}",
-  "Sketch: draw with Line (L), Rectangle (R), Circle (C) or Arc (A); select and add constraints and dimensions (D). Enter finishes.": "Skizze: Zeichnen Sie mit Linie (L), Rechteck (R), Kreis (C) oder Bogen (A); wählen Sie aus und setzen Sie Bedingungen und Maße (D). Enter beendet.",
+  "Sketch: draw with Line (L), Rectangle (R), Circle (C) or Arc (A); select and add constraints and dimensions (D). The space bar opens a quick menu at the pointer. Enter finishes.": "Skizze: Zeichnen Sie mit Linie (L), Rechteck (R), Kreis (C) oder Bogen (A); wählen Sie aus und setzen Sie Bedingungen und Maße (D). Die Leertaste öffnet ein Schnellmenü am Mauszeiger. Enter beendet.",
   "Sketch: select and drag geometry; double-click a dimension to change it  [Enter = finish, Del = delete]": "Skizze: Geometrie auswählen und ziehen; Doppelklick auf ein Maß ändert es  [Enter = fertig, Entf = löschen]",
   "Sketch line: click the start point": "Skizzenlinie: Startpunkt anklicken",
   "Sketch line: click the next point  [Enter / Esc = end the chain]": "Skizzenlinie: nächsten Punkt anklicken  [Enter / Esc = Linienzug beenden]",

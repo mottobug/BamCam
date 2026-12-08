@@ -546,6 +546,9 @@ public sealed partial class DrawingView : Control, IToolHost
     /// <summary>Whether the space bar is held for panning.</summary>
     public bool SpaceHeld => _spaceHeld;
 
+    /// <summary>Where the pointer was last over the view, in its own coordinates.</summary>
+    public Point CursorPosition => _cursorScreen;
+
     /// <summary>
     /// The space bar went down (key repeats included): while it is held, a left drag pans the view.
     /// </summary>
