@@ -141,7 +141,7 @@ public static class MillingSimulation
         double x0, y0, x1, y1, top, bottom;
         // Back face toolpaths turned back into drawing coordinates: they cut the underside.
         var cuts = jobs.SelectMany(j => j.Toolpath.DisplaySegments(0.05).Where(s => s.Kind != MoveKind.Rapid)
-            .Select(s => (From: TurnOver(j.Op, s.From), To: TurnOver(j.Op, s.To), Below: IsBackFace(j.Op)))).ToList();
+            .Select(s => (j.Op, From: TurnOver(j.Op, s.From), To: TurnOver(j.Op, s.To), Below: IsBackFace(j.Op)))).ToList();
         var fromAbove = cuts.Where(s => !s.Below).ToList();
         var lowest = fromAbove.Count == 0 ? 0 : fromAbove.Min(s => Math.Min(s.From.Z, s.To.Z));
         if (!stock.IsEmpty)
@@ -168,6 +168,11 @@ public static class MillingSimulation
             var sheet = jobs.Select(j => j.Op).OfType<PlasmaOp>()
                 .Select(p => CamLibraries.FindCutData(doc, p.CutData.Value) is { } data ? data.Thickness * CamLibraries.CutDataScale(doc, data) : 0).DefaultIfEmpty(0).Max();
             bottom = Math.Min(Math.Min(lowest, top) - 1, top - sheet);
+            // A profile reaching the deepest cut cuts the part out: the material ends there, so that no floor of
+            // 1 mm stays under the outline (a pocket alone keeps its floor).
+            var profiles = fromAbove.Where(s => s.Op is ProfileOp || s.Op.GetType().Name.EndsWith("ProfileOp", StringComparison.Ordinal)).ToList();
+            if (lowest < top && profiles.Count > 0 && profiles.Min(s => Math.Min(s.From.Z, s.To.Z)) <= lowest + 1e-6)
+                bottom = Math.Min(lowest, top - sheet);
             // A back face starts at its stock surface, turned over: the underside of the material.
             foreach (var (op, _) in jobs.Where(j => IsBackFace(j.Op)))
                 bottom = Math.Min(bottom, TurnOver(op, new Point3(0, 0, op.StockSurface.Value)).Z);

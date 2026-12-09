@@ -159,7 +159,13 @@ public sealed class SimulationWindow : Window
         buttons.Children.Add(StepButton("▶|", T("To the end (End)"), () => RunTo(Count)));
         buttons.Children.Add(_speed);
 
-        var status = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), MinWidth = 260 };
+        // A fixed width with the text on the right, so that the slider does not change its width with every move.
+        foreach (var text in new[] { _progress, _current })
+        {
+            text.TextAlignment = Avalonia.Media.TextAlignment.Right;
+            text.TextTrimming = TextTrimming.CharacterEllipsis;
+        }
+        var status = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), Width = 380 };
         status.Children.Add(_progress);
         status.Children.Add(_current);
         var bottom = new DockPanel { Margin = new Thickness(10, 4, 10, 10) };
@@ -518,6 +524,7 @@ public sealed class SimulationWindow : Window
             _view.Tool = (m.End, MillingSimulation.ToolOf(_doc, m.Op));
             _view.ToolFromBelow = m.FromBelow;
         }
+        ToolTip.SetTip(_current, _current.Text);
         _view.InvalidateVisual();
     }
 

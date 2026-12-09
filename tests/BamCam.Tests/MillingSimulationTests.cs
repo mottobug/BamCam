@@ -81,6 +81,35 @@ public class MillingSimulationTests
     }
 
     [Fact]
+    public void Without_stock_a_profile_cuts_the_part_out_and_a_pocket_keeps_its_floor()
+    {
+        var doc = new CadDocument();
+        var square = new PolylineEntity(Path2.FromPoints([new(0, 0), new(30, 0), new(30, 20), new(0, 20)], closed: true));
+        doc.AddEntity(square);
+        var profile = new ProfileOp { Name = "profile" };
+        profile.PrimitiveIds.Add(square.Id);
+        profile.ToolDiameter.Set(6);
+        profile.TargetDepth.Set(-4);
+        profile.DepthIncrement.Set(4);
+        doc.ActivePart.Operations.Add(profile);
+        var jobs = new List<(MachineOp, Toolpath)> { (profile, ToolpathGenerator.Generate(doc, profile)) };
+        var f = MillingSimulation.Create(doc, jobs, 0.1);
+        foreach (var m in MillingSimulation.Moves(doc, jobs, 0.05)) MillingSimulation.Cut(f, m);
+        // The material ends at the depth of the profile: the slot goes through, no floor stays under it.
+        Assert.Equal(-4, f.Bottom, 6);
+        Assert.Equal(-4, At(f, -3, 10), 3);
+        Assert.Equal(0, At(f, 15, 10), 3);
+
+        var pocket = new PocketOp { Name = "pocket" };
+        pocket.PrimitiveIds.Add(square.Id);
+        pocket.ToolDiameter.Set(6);
+        pocket.TargetDepth.Set(-2);
+        pocket.DepthIncrement.Set(2);
+        var alone = MillingSimulation.Create(doc, [(pocket, ToolpathGenerator.Generate(doc, pocket))], 0.1);
+        Assert.True(alone.Bottom < -2.5, $"a pocket alone keeps a floor, bottom {alone.Bottom}");
+    }
+
+    [Fact]
     public void Plasma_cuts_through_the_sheet_as_wide_as_the_kerf()
     {
         var doc = new CadDocument();
