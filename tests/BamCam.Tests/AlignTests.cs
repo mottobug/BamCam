@@ -65,4 +65,28 @@ public class AlignTests
         var (doc, small, _) = Drawing();
         Assert.False(Align.Apply(doc, [small], AlignEdge.Left, AlignReference.LastSelected));
     }
+
+    [Fact]
+    public void Aligns_x_and_y_in_one_step_and_leaves_an_axis_with_none()
+    {
+        // Reported in the cnc-aus-holz.at forum: X = 0 and Y = 0 took two steps.
+        var (doc, small, big) = Drawing();
+        Assert.True(Align.Apply(doc, [small, big], AlignX.Left, AlignY.Bottom, AlignZ.None, AlignReference.Origin));
+        Assert.Equal((0.0, 0.0, 4.0, 4.0), Box(small));
+        Assert.Equal((0.0, 0.0, 20.0, 20.0), Box(big));
+
+        Assert.True(Align.Apply(doc, [small, big], AlignX.None, AlignY.Center, AlignZ.None, AlignReference.LastSelected));
+        Assert.Equal((0.0, 8.0, 4.0, 12.0), Box(small));
+        Assert.Equal((0.0, 0.0, 20.0, 20.0), Box(big));
+    }
+
+    [Fact]
+    public void Aligns_z_to_the_stock_top()
+    {
+        var (doc, small, _) = Drawing();
+        doc.Machining.Stock = new Stock { PMin = new Point3(0, 0, -10), PMax = new Point3(50, 50, 2) };
+        Assert.True(Align.Apply(doc, [small], AlignX.None, AlignY.None, AlignZ.Top, AlignReference.Stock));
+        Assert.Equal(2, small.Bounds().Max.Z, 9);
+        Assert.Equal((3.0, 3.0, 7.0, 7.0), Box(small));
+    }
 }

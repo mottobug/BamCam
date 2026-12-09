@@ -357,6 +357,7 @@ public partial class MainWindow
     [
         Item("_Profile", () => CreateOp(new ProfileOp())),
         Item("P_ocket", () => CreateOp(new PocketOp())),
+        Item("_Face Milling", () => CreateOp(new FaceMillingOp())),
         Item("_Drill", () => CreateOp(new DrillOp())),
         Item("_Thread Milling", () => CreateOp(new ThreadMillOp())),
         Item("Tapping (G8_4)", () => CreateOp(new TapOp())),
@@ -546,6 +547,8 @@ public partial class MainWindow
         }
         var items = new List<object>
         {
+            Item("_Align...", () => _ = AlignDialog()),
+            new Separator(),
             Edge("_Left", "IconAlignLeft", Core.Cad.AlignEdge.Left),
             Edge("_Center (Horizontal)", "IconAlignCenterX", Core.Cad.AlignEdge.CenterX),
             Edge("_Right", "IconAlignRight", Core.Cad.AlignEdge.Right),

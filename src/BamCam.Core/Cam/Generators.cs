@@ -9,6 +9,11 @@ internal static class ProfileGenerator
 {
     public static void Generate(GenContext ctx, ProfileOp op, Toolpath tp)
     {
+        if (RestMachining2D.Previous(ctx, op, op.PreviousToolDiameter.Value) is { } previousTool)
+        {
+            RestMachining2D.Profile(ctx, op, previousTool, tp);
+            return;
+        }
         var dia = ctx.ToolDiameter;
         var r = dia / 2;
         var outside = op.InsideOutside.Value == InsideOutside.Outside;
@@ -601,6 +606,11 @@ internal static class PocketGenerator
 
     public static void Generate(GenContext ctx, PocketOp op, Toolpath tp)
     {
+        if (RestMachining2D.Previous(ctx, op, op.PreviousToolDiameter.Value) is { } previousTool)
+        {
+            RestMachining2D.Pocket(ctx, op, previousTool, tp);
+            return;
+        }
         var dia = ctx.ToolDiameter;
         var r = dia / 2;
         var step = Math.Max(op.StepOver.Value, 0.01) * dia;

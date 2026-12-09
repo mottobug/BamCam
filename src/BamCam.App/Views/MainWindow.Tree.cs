@@ -442,6 +442,8 @@ public partial class MainWindow
                     var part = doc.Parts.First(p => p.Operations.Contains(op));
                     var clone = op.CloneOp();
                     clone.Name = UniqueOpName(op.DisplayType.Replace(" ", ""));
+                    // A smaller tool chosen in the copy later makes it rest machining after this one.
+                    _duplicatedTool.AddOrUpdate(clone, new System.Runtime.CompilerServices.StrongBox<double>(op.EffectiveToolDiameter(doc)));
                     _session.Execute(T("Duplicate MOP"), () => part.Operations.Insert(part.Operations.IndexOf(op) + 1, clone));
                 });
                 Add(T("Move Up"), () => MoveOp(op, -1));
@@ -749,4 +751,29 @@ public partial class MainWindow
             Item("Generate Toolpaths", () => GenerateToolpaths(), "Ctrl+T"),
         ]);
         return items.ToArray();
-    }}
+    }
+
+    /// <summary>Operations made with Duplicate and the diameter of the tool of the one they were made from.</summary>
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<MachineOp, System.Runtime.CompilerServices.StrongBox<double>> _duplicatedTool = new();
+
+    /// <summary>
+    /// A smaller tool chosen in a duplicated pocket or profile: rest machining after the operation it was made from
+    /// (its tool becomes Previous Tool Diameter, when that is not set yet).
+    /// </summary>
+    private void RestAfterDuplicate(MachineOp op)
+    {
+        var param = op switch { PocketOp p => p.PreviousToolDiameter, ProfileOp p => p.PreviousToolDiameter, _ => null };
+        if (param == null || !_duplicatedTool.TryGetValue(op, out var from)) return;
+        if (param.Value > 0)
+        {
+            _duplicatedTool.Remove(op);
+            return;
+        }
+        var now = op.EffectiveToolDiameter(_session.Document);
+        if (now <= 0 || now >= from.Value - 1e-9) return;
+        param.Set(from.Value);
+        _duplicatedTool.Remove(op);
+        Log(F("{0}: Previous Tool Diameter set to {1} (the tool of the operation it was duplicated from): only what that tool left is cut. Set it to 0 to cut everything.",
+            op.Name, from.Value.ToString("0.###", System.Globalization.CultureInfo.CurrentCulture)));
+    }
+}

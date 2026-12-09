@@ -224,6 +224,42 @@ public partial class MainWindow
                 : T("Align: select at least two objects to align them to the first or last one."));
     }
 
+    /// <summary>The values of Align... (X, Y and Z in one step); the last ones are kept in the settings.</summary>
+    private sealed class AlignValues
+    {
+        [System.ComponentModel.Category("Align"), System.ComponentModel.Description("Line up the left edges, the centres or the right edges; None leaves X.")]
+        public AlignX X { get; set; }
+        [System.ComponentModel.Category("Align"), System.ComponentModel.Description("Line up the bottom edges, the centres or the top edges; None leaves Y.")]
+        public AlignY Y { get; set; }
+        [System.ComponentModel.Category("Align"), System.ComponentModel.Description("Line up the lowest points, the middles or the highest points; None leaves Z.")]
+        public AlignZ Z { get; set; }
+        [System.ComponentModel.Category("Align"), System.ComponentModel.DisplayName("Align to"), System.ComponentModel.Description("What the objects are aligned to: the last or first one selected stays where it is.")]
+        public AlignReference Reference { get; set; }
+    }
+
+    /// <summary>Edit ▸ Transform ▸ Align ▸ Align...: X, Y and Z in one step (as CamBam's Align dialog).</summary>
+    private async Task AlignDialog()
+    {
+        var selected = Selected;
+        if (selected.Count == 0)
+        {
+            Log(T("Align: select the objects first (in order: the last or first selected one can be the reference)."));
+            return;
+        }
+        var values = new AlignValues { X = _settings.AlignX, Y = _settings.AlignY, Z = _settings.AlignZ, Reference = AlignTo };
+        if (!await new ValuesDialog(T("Align"), values, null).ShowFor(this)) return;
+        _settings.AlignX = values.X;
+        _settings.AlignY = values.Y;
+        _settings.AlignZ = values.Z;
+        AlignTo = values.Reference;
+        if (values is { X: AlignX.None, Y: AlignY.None, Z: AlignZ.None }) return;
+        var ok = false;
+        _session.Execute(T("Align"), () => ok = Align.Apply(_session.Document, selected, values.X, values.Y, values.Z, values.Reference));
+        if (!ok)
+            Log(values.Reference == AlignReference.Stock ? T("Align: there is no stock.")
+                : T("Align: select at least two objects to align them to the first or last one."));
+    }
+
     private static readonly (AlignReference Value, string Text)[] AlignReferences =
     [
         (AlignReference.LastSelected, "To last selected"),

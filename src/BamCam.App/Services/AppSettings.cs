@@ -150,6 +150,9 @@ public sealed class AppSettings
 
     /// <summary>Reference of the align commands.</summary>
     [Browsable(false)] public BamCam.Core.Cad.AlignReference AlignReference { get; set; } = BamCam.Core.Cad.AlignReference.LastSelected;
+    [Browsable(false)] public BamCam.Core.Cad.AlignX AlignX { get; set; } = BamCam.Core.Cad.AlignX.Left;
+    [Browsable(false)] public BamCam.Core.Cad.AlignY AlignY { get; set; } = BamCam.Core.Cad.AlignY.Bottom;
+    [Browsable(false)] public BamCam.Core.Cad.AlignZ AlignZ { get; set; } = BamCam.Core.Cad.AlignZ.None;
 
     /// <summary>Last inputs of Tools ▸ Speeds and Feeds.</summary>
     [Browsable(false)] public SpeedsFeedsSettings SpeedsFeeds { get; set; } = new();

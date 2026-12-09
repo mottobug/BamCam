@@ -87,6 +87,7 @@ public partial class MainWindow : Window
                 // Enabled of an operation or part: the same for the others selected with it in the tree (one undo step).
                 if (key == nameof(Core.Cam.MachineOp.Enabled)) ApplyEnabledToTreeSelection(Properties.SelectedObject);
                 var toolEdit = key is nameof(Core.Cam.MachineOp.ToolNumber) or nameof(Core.Cam.MachineOp.ToolDiameter) && Properties.SelectedObject is Core.Cam.MachineOp;
+                if (toolEdit) RestAfterDuplicate((Core.Cam.MachineOp)Properties.SelectedObject!);
                 OnPropertyEdited(quietTool: toolEdit);
                 // The number of an operation: which tool it is (a diameter typed against it is asked about instead).
                 if (key == nameof(Core.Cam.MachineOp.ToolNumber) && Properties.SelectedObject is Core.Cam.MachineOp withTool

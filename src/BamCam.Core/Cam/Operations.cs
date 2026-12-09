@@ -53,6 +53,8 @@ public abstract class AreaOp : DepthOp
 
 public sealed class ProfileOp : AreaOp
 {
+    internal const string RestMachiningText = "Rest machining: the diameter of the larger tool that cut these outlines before. Only what it could not reach is cut (corners, narrow places). 0: off.";
+
     public override string XmlName => "profile";
     public override string DisplayType => "Profile";
 
@@ -61,6 +63,9 @@ public sealed class ProfileOp : AreaOp
     [Param(57, "Cutting")] public CamParam<bool> CornerOvercut { get; set; } = new(false);
     [Param(60, "Holding Tabs")] public CamParam<HoldingTabSettings> HoldingTabs { get; set; } = new(new HoldingTabSettings());
     [Param(62, "Cutting")] public CamParam<SideProfile> SideProfile { get; set; } = new(new SideProfile());
+
+    [Param(64, "Rest Machining"), DisplayName("Previous Tool Diameter"), Description(RestMachiningText)]
+    public CamParam<double> PreviousToolDiameter { get; set; } = new(0);
 
     /// <summary>Holding tab positions (the "Tabs" list; not a stateful parameter).</summary>
     public List<HoldingTab> Tabs { get; } = [];
@@ -77,6 +82,9 @@ public sealed class PocketOp : AreaOp
     [Param(60, "Cutting")] public CamParam<RegionFillStyle> RegionFillStyle { get; set; } = new(Cam.RegionFillStyle.InsideOutsideOffsets);
     [Param(61, "Cutting")] public CamParam<double> FinishStepover { get; set; } = new(0);
     [Param(62, "Cutting")] public CamParam<bool> FinishStepoverAtTargetDepth { get; set; } = new(false);
+
+    [Param(64, "Rest Machining"), DisplayName("Previous Tool Diameter"), Description(ProfileOp.RestMachiningText)]
+    public CamParam<double> PreviousToolDiameter { get; set; } = new(0);
 }
 
 public sealed class EngraveOp : DepthOp
@@ -251,6 +259,7 @@ public static class MachineOpFactory
         "BamCamHelixProfile" => new HelixProfileOp(),
         "BamCamLollipopEngrave" => new LollipopEngraveOp(),
         "BamCamTap" => new TapOp(),
+        "BamCamFaceMilling" => new FaceMillingOp(),
         _ => null,
     };
 }

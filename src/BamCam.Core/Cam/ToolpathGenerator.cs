@@ -48,6 +48,7 @@ public static class ToolpathGenerator
             {
                 case ProfileOp p: ProfileGenerator.Generate(ctx, p, tp); break;
                 case PocketOp p: PocketGenerator.Generate(ctx, p, tp); break;
+                case FaceMillingOp face: FaceMillingGenerator.Generate(ctx, face, tp); break;
                 case EngraveOp e: EngraveGenerator.Generate(ctx, e, tp); break;
                 case DragKnifeOp knife: DragKnifeGenerator.Generate(ctx, knife, tp); break;
                 case PlasmaOp plasma: PlasmaGenerator.Generate(ctx, plasma, tp); break;

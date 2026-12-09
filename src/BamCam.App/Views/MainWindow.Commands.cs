@@ -715,7 +715,8 @@ public partial class MainWindow
             Log(T("Select surface (mesh) objects before inserting a 3D Profile operation. Import meshes with File > Open (.stl)."));
             return;
         }
-        if (op is DrillOp ? !sel.Any() : !sel.Any(e => e is not PointListEntity))
+        // Face milling without a selection faces the stock.
+        if (op is DrillOp ? !sel.Any() : op is not FaceMillingOp && !sel.Any(e => e is not PointListEntity))
         {
             Log(F("Select drawing objects before inserting a {0} operation.", T(op.DisplayType)));
             return;

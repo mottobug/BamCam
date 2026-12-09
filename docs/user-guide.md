@@ -110,7 +110,9 @@ quadrants (diamond) and intersections (cross).
 - double-click an object (in the drawing or in the Drawing tab) to drag its points; Edit ▸ Polyline ▸ Edit Points for a table;
 - move (`Ctrl+M`; Shift keeps it horizontal, vertical or in 15° steps), rotate (`Ctrl+R`), resize (`Ctrl+E`),
   mirror, array copies, align (toolbar button with the arrow: left / centre / right / top / middle / bottom, to the
-  last or first selected object, the selection, the drawing, the origin or the stock);
+  last or first selected object, the selection, the drawing, the origin or the stock). *Align...* in the same menu
+  (also Edit ▸ Transform ▸ Align) does X, Y and Z in one step, as CamBam's align dialog: for example left and bottom
+  to the origin, or the top of a model onto the top of the stock; it keeps the last choice;
 - **resize** (`Ctrl+E`): per axis X, Y, Z the current size, the new size and the percentage; with *Preserve Aspect
   Ratio* the switched-on axes scale alike. *mm → inch* and *inch → mm* scale by 1 / 25.4 or 25.4 in one click, for
   drawings in the other units. It scales about the centre of the selection or the drawing origin;
@@ -300,13 +302,20 @@ operations machine, and drawings also store them as plain polylines, so CamBam s
   existing point closes it), *Rectangle* (`R`), *Circle* (`C`: centre, then a point on it), *Arc* (`A`: start, end,
   then a point on the arc, as Draw ▸ Arc), *Arc (Centre)* (`Shift+A`: centre, start, end, counter-clockwise) and *Point*
   (`P`). A click on an existing point of the sketch joins the new point to it, a click
-  on a line or circle puts it on that; lines drawn within 2° of horizontal or vertical get that constraint.
+  on a line or circle puts it on that, a click near the 0°, 90°, 180° or 270° point of a circle or arc puts it there
+  (quadrant snap, a diamond marker); lines drawn within 2° of horizontal or vertical get that constraint. The first
+  side of a slot or a 3-point rectangle is straightened the same way, the preview shows it with H or V.
   *Construction* (`X`) makes the selected or the next geometry construction geometry (dashed): it helps with constraints
   but is not part of the outlines. The cross is the sketch origin, fixed at 0, 0.
 - **Select** (`S`): click points, lines, circles, constraint symbols or dimensions (Ctrl or Shift adds), or drag a box.
   Dragging a point or a line moves it and everything that depends on it (with grid and object snap: a dragged point goes
   to the snapped position, a line moves by snapped steps); dragging a circle changes its radius; dragging
   a dimension moves its label. `Del` deletes the selection, `Ctrl+Z` / `Ctrl+Y` undo and redo the steps of the sketch.
+- **Quick menu** (`Space`, as the S key of SolidWorks): a short press of the space bar opens the common tools as icons
+  at the pointer: select, line, rectangles, slot, circle, arcs, point, construction, trim, extend, fillet, offset,
+  mirror, patterns, move, dimension and delete. With something selected, a row below offers the constraints that fit
+  it. A click runs one and closes the menu, Esc or a click beside it closes it; holding Space and dragging still pans.
+- **Keys:** `?` (or Help ▸ Keyboard Shortcuts) shows all keys of the sketch mode over the window.
 - **Constraints** for the selection: *Coincident* (`K`; two points on one place, or points on a line, circle or arc),
   *Horizontal* (`H`), *Vertical* (`V`), *Parallel*, *Perpendicular*, *Tangent* (`T`), *Equal* (`E`, lengths or radii),
   *Midpoint* (`M`), *Symmetric* (two points and the line of symmetry) and *Fix* (`F`). A constraint that contradicts
@@ -372,6 +381,12 @@ operations machine, and drawings also store them as plain polylines, so CamBam s
   together with what they apply to; *Delete* removes them.
 - **Colours:** green = fully determined, blue = can still move, red = constraints that contradict or repeat each other;
   the bar and the property *Constraint Status* say how many degrees of freedom are left.
+- **Operations on single outlines** (as the contour selection of SolidWorks): outside the sketch mode, a click on a
+  sketch in the drawing selects the outline under the cursor (a slot of lines and arcs is one outline), `Ctrl`+click
+  adds or removes one, `Shift`+click adds; the drawing tree, a selection box and Select All take the whole sketch. A
+  new operation then machines only the selected outlines, so the outside and the holes of one sketch can get different
+  operations. An operation shown in the properties highlights its outlines; *Primitive IDs* [...] shows and changes
+  them. The outlines stay chosen when the sketch is changed.
 - **Finish** (Enter, or Esc with nothing selected) keeps the sketch as one undo step; **Cancel** drops the changes of this
   session. Move, rotate and copy a sketch like any other object.
 - **From existing objects:** Edit ▸ Convert To ▸ **Sketch** turns the selected polylines, lines, arcs, circles and
@@ -531,6 +546,20 @@ Special operations:
   the depth in several passes; *Resolution* is the distance between the points along the lines. The engraving can
   only reach as deep beside the neck as the ball is wider than the neck (radius of the ball less radius of the
   neck). The simulation shows the ball only. CamBam opens a drawing without this operation.
+- **Face Milling** (Machining ▸ Face Milling) levels a face: in zigzag lines at an *Angle* (0 along X, 90 along Y)
+  or in rings from the outside inwards (*Pattern* Spiral), a *Step Over* apart. The tool goes beyond the edge of the
+  area by *Overhang* (a part of the tool diameter; from 0.5 on it plunges and turns beside the material), so the edge
+  gets no ridge, which a pocket would leave since it keeps the tool inside its outline. The area is the selected
+  closed shapes (holes in them are faced too); with nothing selected it is the stock, and it follows the stock when
+  that changes. CamBam opens a drawing without this operation.
+- **Rest machining for pockets and profiles** (*Previous Tool Diameter*, Rest Machining): after a pocket or profile
+  with a larger tool, a copy with a smaller tool and the larger one's diameter here cuts only what the larger tool
+  could not reach: the corners it left round, narrow places, the inner corners of an outside profile. Each place is
+  cut to the full depth, one after the other. The larger operation is assumed to have cut the same outlines with the
+  same *Roughing Clearance*; 0 switches it off. Right-click ▸ *Duplicate* an operation and give the copy a smaller
+  tool: the diameter of the original is filled in by itself (the message window says so), so that steps from 6 to 2
+  to 1 mm are quick. Holding tabs, lead moves and the side profile are not used for the rest. CamBam ignores the value
+  and cuts the whole outline.
 - **Drilling with a custom script**: with *Drilling Method* Custom Script the drill operation writes the text of
   *Custom Script* at every hole instead of a canned cycle, as in CamBam, e.g. `G84 X$x Y$y Z$z R$r F$f P$p` for
   a tapping cycle with your own numbers. `|` starts a new line. Macros: `$x` `$y` position of the hole, `$z` target
@@ -648,6 +677,11 @@ display, drawing, files, post processor and update settings.
 | `Ctrl+1` / `2` / `3` / `4` | View XY / XZ / YZ / isometric | `Home` | Reset view (XY, zoom to fit) |
 | `Ctrl+Shift+T` | 3D simulation | `F5` | Run script objects again |
 | `F1` | User guide | `Space` + left drag | Pan the view |
+| `?` | This list over the window (Help ▸ Keyboard Shortcuts) | `Space` (sketch mode) | Quick menu at the pointer |
+
+`?` or Help ▸ Keyboard Shortcuts shows the keys over the window, half transparent: those of the menus (read from them,
+so the entries of plugins are included) and of the drawing view, or in the sketch mode those of the sketch. Esc, `?` or
+a click closes it.
 
 ## 8. Files
 
@@ -695,7 +729,7 @@ The plugin reads the files with [Open CASCADE](https://dev.opencascade.org) in a
 cannot read does not take BamCam down; it checks the helper's files against the checksums of its build before it runs
 it. The ZIP is 20 to 60 MB, depending on the system, because of the Open CASCADE libraries.
 
-**Operations only BamCam has:** Plasma, V-Engrave, Drag Knife and the lathe operations Facing,
+**Operations only BamCam has:** Face Milling, Plasma, V-Engrave, Drag Knife and the lathe operations Facing,
 Grooving, Threading and Lathe Drilling are saved in the `.cb` file, but CamBam does not know them. It opens such a
 drawing without them and without a message, and if you save it in CamBam they are gone. When you save such a drawing,
 BamCam says so in the message window. Keep a copy, or generate the G-code in BamCam.

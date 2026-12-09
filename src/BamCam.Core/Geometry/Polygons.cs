@@ -264,6 +264,59 @@ public static class Polygons
     public static List<Path2> Intersection(IEnumerable<Path2> a, IEnumerable<Path2> b) => Boolean(ClipType.Intersection, a, b);
     public static List<Path2> Xor(IEnumerable<Path2> a, IEnumerable<Path2> b) => Boolean(ClipType.Xor, a, b);
 
+    /// <summary>
+    /// The pieces of open polylines inside closed paths, each running the way its polyline does (in the order along
+    /// it; a polyline that leaves and enters again gives several pieces).
+    /// </summary>
+    public static List<List<Point2>> ClipOpen(IEnumerable<IReadOnlyList<Point2>> lines, IEnumerable<Path2> clip)
+    {
+        var result = new List<List<Point2>>();
+        var clipPaths = ToClipper(clip);
+        foreach (var line in lines)
+        {
+            if (line.Count < 2) continue;
+            var clipper = new ClipperD(Precision);
+            var subject = new PathD(line.Count);
+            foreach (var p in line) subject.Add(new PointD(p.X, p.Y));
+            clipper.AddOpenSubject(subject);
+            clipper.AddClip(clipPaths);
+            var closed = new PathsD();
+            var open = new PathsD();
+            clipper.Execute(ClipType.Intersection, FillRule.NonZero, closed, open);
+            // Where along the polyline a point lies (its length up to there), to restore the direction and order.
+            double Along(Point2 q)
+            {
+                var (best, at, run) = (double.MaxValue, 0.0, 0.0);
+                for (var i = 0; i + 1 < line.Count; i++)
+                {
+                    var (a, b) = (line[i], line[i + 1]);
+                    var d = b - a;
+                    var len = d.Length;
+                    var t = len < 1e-12 ? 0 : Math.Clamp(Point2.Dot(q - a, d) / (len * len), 0, 1);
+                    var dist = Point2.Distance(q, a + d * t);
+                    if (dist < best - 1e-9) (best, at) = (dist, run + t * len);
+                    run += len;
+                }
+                return at;
+            }
+            var pieces = new List<(double Start, List<Point2> Points)>();
+            foreach (var piece in open)
+            {
+                var pts = piece.Select(q => new Point2(q.x, q.y)).ToList();
+                if (pts.Count < 2) continue;
+                var (s, e) = (Along(pts[0]), Along(pts[^1]));
+                if (s > e)
+                {
+                    pts.Reverse();
+                    s = e;
+                }
+                pieces.Add((s, pts));
+            }
+            result.AddRange(pieces.OrderBy(p => p.Start).Select(p => p.Points));
+        }
+        return result;
+    }
+
     private static List<Path2> Boolean(ClipType type, IEnumerable<Path2> a, IEnumerable<Path2> b)
     {
         var res = Clipper.BooleanOp(type, ToClipper(a), ToClipper(b), FillRule.NonZero, Precision);
