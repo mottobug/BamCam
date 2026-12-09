@@ -1,0 +1,61 @@
+# BamCam tutorial: 2D rest machining – a pocket cleared with a large cutter, then a small one cuts only what it left.
+# Steps: see docs/tutorials/README.md. Coordinates are drawing coordinates in mm.
+
+title de: 2D-Restmaterial | en: 2D rest machining
+order 19
+size 1280 720
+fps 25
+pace 1.4
+
+caption de: Eine Tasche mit spitzen Ecken und einem 4 mm schmalen Schlitz | en: A pocket with sharp corners and a slot only 4 mm wide
+wait 0.5
+button Polyline
+click 0,0
+click 60,0
+click 60,23
+click 80,23
+click 80,27
+click 60,27
+click 60,50
+click 0,50
+key C
+key Escape
+zoom
+wait 0.5
+
+caption de: Ein 6-mm-Fräser räumt die Fläche schnell aus | en: A 6 mm cutter clears the area quickly
+button Pocket
+property ToolDiameter 6
+property TargetDepth -3
+property DepthIncrement 3
+button Generate toolpaths (Ctrl+T)
+wait 1
+
+caption de: Aber er kommt nicht in die Ecken und nicht in den Schlitz | en: But it does not reach into the corners or the slot
+button 3D simulation (Ctrl+Shift+T)
+wait 4
+close
+
+caption de: Eine zweite Tasche auf dieselbe Kontur, mit einem 2-mm-Fräser | en: A second pocket on the same outline, with a 2 mm cutter
+click 0,25
+button Pocket
+property ToolDiameter 2
+property TargetDepth -3
+property DepthIncrement 3
+
+caption de: Vorheriger Werkzeugdurchmesser 6: gefräst wird nur, was der 6-mm-Fräser übrig ließ | en: Previous Tool Diameter 6: only what the 6 mm cutter left is cut
+property PreviousToolDiameter 6
+button Generate toolpaths (Ctrl+T)
+wait 1.5
+
+caption de: Nur die Ecken und der Schlitz, statt die ganze Fläche noch einmal | en: Only the corners and the slot, instead of the whole area again
+wait 1.5
+
+caption de: Die Simulation beider Taschen: Ecken und Schlitz sind jetzt frei | en: The simulation of both pockets: the corners and the slot are clear now
+tree Part1
+button 3D simulation (Ctrl+Shift+T)
+wait 5
+close
+
+caption de: Tipp: Operation duplizieren und ein kleineres Werkzeug wählen trägt den alten Durchmesser selbst ein | en: Tip: duplicate the operation and choose a smaller tool, and the old diameter is filled in by itself
+wait 2
