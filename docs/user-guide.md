@@ -705,6 +705,13 @@ origin, layers, a frame or standard operations. *File ▸ New from Template* cho
 folder of the system folder) and opens an untitled copy; the template itself is never changed, and the G-code file
 name of its Machining stays. Tools ▸ Options ▸ Files ▸ *Drawing Template* makes File ▸ New always start from one.
 
+**Backups when saving:** before a drawing is overwritten, its previous version is kept beside it as `name.cb.b1`; the
+older ones move on to `name.cb.b2`, `name.cb.b3` and so on, so `.b1` is always the state before the last save. Tools ▸
+Options ▸ Files ▸ *File Backups* sets how many are kept (3 by default, 0 to 20; 0 keeps none), the oldest is then
+overwritten. The first save of a new drawing makes no backup. To go back to one, copy or rename it to a name ending in
+`.cb` (for example `name-old.cb`) and open that. Lowering the number does not delete backups that exist already.
+The new file is first written as `name.cb.tmp` and then renamed, so a save that fails halfway leaves the drawing as it was.
+
 **Opening `.cb` files by double-click:** the Windows installer offers it as an option (off by default, since CamBam may
 already open them). The Linux package registers the file type when installed (`install.sh`), and on macOS BamCam is
 offered under *Open With* for `.cb` files.
