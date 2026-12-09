@@ -6,27 +6,77 @@ using BamCam.Core.Model;
 
 namespace BamCam.Core.Cam;
 
-/// <summary>Stock block definition (Machining or Part level).</summary>
+/// <summary>
+/// Stock block definition (Machining or Part level). Saved as its two corners <see cref="PMin"/> and <see cref="PMax"/>
+/// (as CamBam does); shown as a corner, a size and the surface height, which are easier to give.
+/// </summary>
 public sealed class Stock
 {
+    [DisplayName("Lower Left Corner"), Description("X and Y of the left front corner of the stock (the smallest X and Y).")]
+    public Point2 Corner
+    {
+        get => PMin.XY;
+        set
+        {
+            var size = Size;
+            PMin = new Point3(value.X, value.Y, PMin.Z);
+            PMax = new Point3(value.X + size.X, value.Y + size.Y, PMax.Z);
+        }
+    }
+
+    [DisplayName("Width (X)"), Description("Size of the stock along X, from the corner to the right.")]
+    public double Width
+    {
+        get => PMax.X - PMin.X;
+        set => PMax = PMax with { X = PMin.X + Math.Max(0, value) };
+    }
+
+    [DisplayName("Length (Y)"), Description("Size of the stock along Y, from the corner to the back.")]
+    public double Length
+    {
+        get => PMax.Y - PMin.Y;
+        set => PMax = PMax with { Y = PMin.Y + Math.Max(0, value) };
+    }
+
+    [Description("Thickness of the stock, from its surface down.")]
+    public double Thickness
+    {
+        get => PMax.Z - PMin.Z;
+        set => PMin = PMin with { Z = PMax.Z - Math.Max(0, value) };
+    }
+
+    [DisplayName("Surface (Z)"), Description("Height of the top of the stock; the thickness stays.")]
+    public double Surface
+    {
+        get => PMax.Z;
+        set
+        {
+            var thickness = Thickness;
+            PMax = PMax with { Z = value };
+            PMin = PMin with { Z = value - thickness };
+        }
+    }
+
     [Description("Stock material name; used for style library lookup.")]
     public string Material { get; set; } = "";
 
+    public RgbColor Color { get; set; } = new(255, 165, 0);
+
     /// <summary>Lower corner (X, Y, Z of the bottom).</summary>
+    [Browsable(false)]
     public Point3 PMin { get; set; }
 
     /// <summary>Upper corner (Z = stock surface).</summary>
+    [Browsable(false)]
     public Point3 PMax { get; set; }
 
-    public RgbColor Color { get; set; } = new(255, 165, 0);
+    [Browsable(false)] public bool IsEmpty => PMax.X - PMin.X <= 0 || PMax.Y - PMin.Y <= 0;
 
-    public bool IsEmpty => PMax.X - PMin.X <= 0 || PMax.Y - PMin.Y <= 0;
+    [Browsable(false)] public Point3 Min => PMin;
+    [Browsable(false)] public Point3 Max => PMax;
 
-    public Point3 Min => PMin;
-    public Point3 Max => PMax;
-
-    public double SurfaceZ => PMax.Z;
-    public Point3 Size => PMax - PMin;
+    [Browsable(false)] public double SurfaceZ => PMax.Z;
+    [Browsable(false)] public Point3 Size => PMax - PMin;
 
     public Stock Clone() => (Stock)MemberwiseClone();
 
