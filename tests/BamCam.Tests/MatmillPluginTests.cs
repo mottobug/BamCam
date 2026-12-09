@@ -462,4 +462,40 @@ public class MatmillPluginTests
         Assert.True(File.Exists(license));
         Assert.Contains("Copyright (c) 2016 jkmnt", File.ReadAllText(license));
     }
+
+    /// <summary>The cuts at the target depth, in XY.</summary>
+    private static List<Point2> CutsAtBottom(Toolpath tp) =>
+        tp.Moves.Where(m => m.Kind != MoveKind.Rapid && Math.Abs(m.To.Z + 3) < 1e-6).Select(m => m.To.XY).ToList();
+
+    private static readonly Point2[] RectCorners = [new(0, 0), new(60, 0), new(60, 40), new(0, 40)];
+
+    [Fact]
+    public void A_trochoidal_pocket_after_a_larger_tool_clears_only_the_corners()
+    {
+        var (doc, op) = Operation<TrochoPocketOp>(Rect(0, 0, 60, 40));
+        op.PreviousToolDiameter.Set(20);
+        var tp = ToolpathGenerator.Generate(doc, op);
+        Assert.Empty(tp.Warnings);
+        var cuts = CutsAtBottom(tp);
+        Assert.NotEmpty(cuts);
+        // Near the corners only (the 20 mm tool left them round), and into each of them.
+        Assert.All(cuts, p => Assert.True(RectCorners.Min(c => Point2.Distance(p, c)) < 20, $"{p} is not near a corner"));
+        foreach (var c in RectCorners)
+            Assert.Contains(cuts, p => Point2.Distance(p, c) < Tool / 2 * Math.Sqrt(2) + 0.5);
+    }
+
+    [Fact]
+    public void A_trochoidal_inside_profile_after_a_larger_tool_clears_only_the_corners()
+    {
+        var (doc, op) = Operation<TrochoProfileOp>(Rect(0, 0, 60, 40));
+        op.InsideOutside.Set(InsideOutside.Inside);
+        op.PreviousToolDiameter.Set(20);
+        var tp = ToolpathGenerator.Generate(doc, op);
+        Assert.Empty(tp.Warnings);
+        var cuts = CutsAtBottom(tp);
+        Assert.NotEmpty(cuts);
+        Assert.All(cuts, p => Assert.True(RectCorners.Min(c => Point2.Distance(p, c)) < 20, $"{p} is not near a corner"));
+        foreach (var c in RectCorners)
+            Assert.Contains(cuts, p => Point2.Distance(p, c) < Tool / 2 * Math.Sqrt(2) + 0.5);
+    }
 }

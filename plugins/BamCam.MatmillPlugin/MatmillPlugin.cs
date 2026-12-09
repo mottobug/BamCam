@@ -101,6 +101,10 @@ public abstract class TrochoOp : DepthOp
      Description("Replace straight chords with smooth arcs to form a continuous toolpath. This may be useful on machines with slow acceleration. Not applied to the mixed milling direction.")]
     public CamParam<bool> SmoothChords { get; set; } = new(false);
 
+    [Param(76, "Rest Machining"), DisplayName("Previous Tool Diameter"),
+     Description("Rest machining: the diameter of the larger tool that cut these outlines before. Only what it could not reach is cut (corners, narrow places). 0: off.")]
+    public CamParam<double> PreviousToolDiameter { get; set; } = new(0);
+
     /// <summary>Only shown in CamBam; kept so that the value goes back into the drawing.</summary>
     [Param(73, "Options", XmlName = "Should_draw_chords"), DisplayName("Show Chords")]
     public CamParam<bool> ShowChords { get; set; } = new(false);
@@ -162,7 +166,11 @@ internal static class TrochoGenerator
             Logger.warn("ignoring open polylines");
         var trajectories = new List<Sliced_path>();
         // A circle has two vertices (two half arcs).
-        foreach (var shape in Polygons.BuildShapes(paths.Where(p => p.Closed && p.Count >= 2), 1e-4))
+        var previous = Previous(ctx, op);
+        var areas = Polygons.BuildShapes(paths.Where(p => p.Closed && p.Count >= 2), 1e-4)
+            .SelectMany(shape => previous is { } p ? RestRegions.PocketAreas(shape, p, ctx.ToolDiameter, op.RoughingClearance.Value) : [shape]).ToList();
+        if (previous != null && areas.Count == 0) Logger.warn("the larger tool left nothing this tool can reach");
+        foreach (var shape in areas)
         {
             ctx.Cancel.ThrowIfCancellationRequested();
             var gen = new Pocket_generator(new Contour(shape.Outer), [.. shape.Holes.Select(h => new Contour(h))])
@@ -196,6 +204,21 @@ internal static class TrochoGenerator
         var startpoint = StartPoint(op);
         var trajectories = new List<Sliced_path>();
         Point2 Next() => trajectories.Count > 0 && trajectories[^1].Count > 0 ? trajectories[^1][^1].LastPoint : startpoint;
+
+        // Rest machining: only the corners a larger tool left, each cleared like a small pocket.
+        if (Previous(ctx, op) is { } previous)
+        {
+            if (paths.Any(p => !p.Closed)) Logger.warn("rest machining is for closed shapes; open ones are left out");
+            foreach (var shape in Polygons.BuildShapes(paths.Where(p => p.Closed), 1e-4))
+            {
+                var areas = RestRegions.ProfileAreas(shape.Outer, !isInside, previous, d, op.RoughingClearance.Value)
+                    .Concat(shape.Holes.SelectMany(h => RestRegions.ProfileAreas(h, isInside, previous, d, op.RoughingClearance.Value)));
+                foreach (var area in areas)
+                    if (RestPocket(ctx, op, area, Next()) is { } trajectory) trajectories.Add(trajectory);
+            }
+            if (trajectories.Count == 0) Logger.warn("the larger tool left nothing this tool can reach");
+            return trajectories;
+        }
 
         // Closed shapes as regions: the outline on the chosen side, its holes on the other (as matmill).
         foreach (var shape in Polygons.BuildShapes(paths.Where(p => p.Closed), 1e-4))
@@ -278,6 +301,35 @@ internal static class TrochoGenerator
         {
             foreach (var m in messages.Distinct()) tp.Warnings.Add($"{op.Name}: {m}");
         }
+    }
+
+    /// <summary>The larger tool's diameter when rest machining applies (Previous Tool Diameter larger than the tool).</summary>
+    private static double? Previous(ToolpathContext ctx, TrochoOp op)
+    {
+        var previous = op.PreviousToolDiameter.Value;
+        if (previous <= 1e-9) return null;
+        if (previous > ctx.ToolDiameter + 1e-9) return previous;
+        Logger.warn("Previous Tool Diameter is not larger than the tool; the whole outline is cut");
+        return null;
+    }
+
+    /// <summary>One area of a profile's rest, cleared with slices as a pocket.</summary>
+    private static Sliced_path? RestPocket(ToolpathContext ctx, TrochoProfileOp op, Shape area, Point2 startpoint)
+    {
+        ctx.Cancel.ThrowIfCancellationRequested();
+        var gen = new Pocket_generator(new Contour(area.Outer), [.. area.Holes.Select(h => new Contour(h))])
+        {
+            General_tolerance = Tolerance(ctx),
+            Tool_d = ctx.ToolDiameter,
+            Max_ted = ctx.ToolDiameter * op.StepOver.Value,
+            Min_ted = ctx.ToolDiameter * op.StepOver.Value * Math.Clamp(op.MinStepover.Value, 0.05, 0.95),
+            Startpoint = startpoint,
+            Startpoint_is_a_hint = true,
+            Margin = op.RoughingClearance.Value,
+            Cancel = ctx.Cancel,
+        };
+        SetDirection(gen, op);
+        return gen.run() is { Count: > 0 } trajectory ? trajectory : null;
     }
 
     /// <summary>A message for the user that ends the calculation.</summary>

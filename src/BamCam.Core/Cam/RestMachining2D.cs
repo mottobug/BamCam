@@ -11,8 +11,7 @@ namespace BamCam.Core.Cam;
 /// </summary>
 internal static class RestMachining2D
 {
-    /// <summary>Gaps narrower than this between what the larger tool reached and the wall are not worth a pass.</summary>
-    private const double Sliver = 0.005;
+    private const double Sliver = RestRegions.Sliver;
 
     /// <summary>The previous tool's diameter when rest machining applies; a warning when it is not larger than the tool.</summary>
     public static double? Previous(GenContext ctx, MachineOp op, double previous)
@@ -34,9 +33,7 @@ internal static class RestMachining2D
         var passes = new List<List<Loop>>();
         foreach (var shape in Polygons.BuildShapes(closed, ToolpathGenerator.ChordTolerance))
         {
-            var target = Polygons.InsetShape(shape, clear).SelectMany(s => s.AllPaths()).ToList();
-            var swept = Polygons.Offset(Polygons.InsetShape(shape, previous / 2 + clear).SelectMany(s => s.AllPaths()), previous / 2);
-            var rest = Clean(Polygons.Difference(target, swept));
+            var rest = RestRegions.PocketRest(shape, previous, clear);
             if (rest.Count == 0) continue;
             // Where the tool centre may go and touches the rest.
             var centres = Polygons.InsetShape(shape, r + clear).SelectMany(s => s.AllPaths()).ToList();
@@ -64,11 +61,7 @@ internal static class RestMachining2D
             var outside = (op.InsideOutside.Value == InsideOutside.Outside) ^ hole;
             var sign = outside ? 1 : -1;
             var outline = new[] { Polygons.EnsureOrientation(path, ccw: true) };
-            // The larger tool's path, and what it left between itself and the wall (concave corners).
-            var wall = Polygons.Offset(outline, sign * clear);
-            var previousPath = Polygons.Offset(outline, sign * (previous / 2 + clear));
-            var reached = Polygons.Offset(previousPath, -sign * previous / 2);
-            var rest = Clean(outside ? Polygons.Difference(reached, wall) : Polygons.Difference(wall, reached));
+            var rest = RestRegions.ProfileRest(path, outside, previous, clear);
             if (rest.Count == 0) continue;
             var zone = Polygons.Offset(rest, r + Sliver);
             var ccw = outside ^ climb;
@@ -81,10 +74,6 @@ internal static class RestMachining2D
         }
         Cut(ctx, op, passes, tp);
     }
-
-    /// <summary>Removes slivers of numerical noise along walls the larger tool did reach.</summary>
-    private static List<Path2> Clean(List<Path2> rest) =>
-        rest.Count == 0 ? rest : Polygons.Offset(Polygons.Offset(rest, -Sliver), Sliver);
 
     /// <summary>Each group (the rings of one corner region, or one piece along the outline) to the full depth, nearest next.</summary>
     private static void Cut(GenContext ctx, AreaOp op, List<List<Loop>> groups, Toolpath tp)

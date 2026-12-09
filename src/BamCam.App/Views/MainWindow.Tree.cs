@@ -762,7 +762,8 @@ public partial class MainWindow
     /// </summary>
     private void RestAfterDuplicate(MachineOp op)
     {
-        var param = op switch { PocketOp p => p.PreviousToolDiameter, ProfileOp p => p.PreviousToolDiameter, _ => null };
+        // Any operation with a Previous Tool Diameter: the pocket and profile, and those of plugins (the trochoidal ones).
+        var param = op.GetType().GetProperty("PreviousToolDiameter")?.GetValue(op) as Core.Cam.CamParam<double>;
         if (param == null || !_duplicatedTool.TryGetValue(op, out var from)) return;
         if (param.Value > 0)
         {
