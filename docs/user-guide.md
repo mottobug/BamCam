@@ -496,6 +496,13 @@ Operations refer to their objects by ID (*Primitive IDs* in the properties; `[..
 Parts group operations; each part can have its own stock, origin and nesting. CAM styles provide default values;
 values you type override them.
 
+**Stock** (the properties of Machining, or of a part for a stock of its own): *Lower Left Corner* (X and Y of the left
+front corner, the smallest X and Y), *Width (X)*, *Length (Y)*, *Thickness* (from the surface down) and *Surface (Z)*
+(the top). For example a plate of 150 × 150 × 20 to the left of the origin: corner `-150, 0`, width 150, length 150,
+thickness 20, surface 0. Moving the corner or the surface keeps the size. The file stores the two corners *PMin* and
+*PMax* as CamBam does (and scripts use them). The stock gives the automatic depths (stock surface, target depth),
+face milling, the simulation and aligning to the stock.
+
 Special operations:
 
 - **Lathe:** draw only the profile on one side of the spindle axis (through the machining origin). Turning
@@ -557,7 +564,8 @@ Special operations:
   could not reach: the corners it left round, narrow places, the inner corners of an outside profile. Each place is
   cut to the full depth, one after the other. The larger operation is assumed to have cut the same outlines with the
   same *Roughing Clearance*; 0 switches it off. Right-click ▸ *Duplicate* an operation and give the copy a smaller
-  tool: the diameter of the original is filled in by itself (the message window says so), so that steps from 6 to 2
+  tool: the diameter of the original is filled in by itself (the message window says so; also for the trochoidal
+  pocket and profile), so that steps from 6 to 2
   to 1 mm are quick. Holding tabs, lead moves and the side profile are not used for the rest. CamBam ignores the value
   and cuts the whole outline.
 - **Drilling with a custom script**: with *Drilling Method* Custom Script the drill operation writes the text of
@@ -577,7 +585,10 @@ Special operations:
   Islands stay, there is no final pass along the walls. The profile cuts a slot of *Cut Width* (default twice the tool
   diameter) beside the shapes, on the side of *Inside Outside*; open shapes are cut to the right of their point order
   for Outside. *Clear Inside Corners* cuts it like a pocket between the shape and an offset of it, which reaches into
-  inside corners (closed shapes only); *Corner Overcut* is not supported yet. The operations and their parameters have
+  inside corners (closed shapes only); *Corner Overcut* is not supported yet. *Previous Tool Diameter* (Rest Machining,
+  0 = off; only in BamCam) makes both a rest machining after a larger tool, as for the pocket and the profile: the
+  pocket clears only the places that tool left, the profile only the inner corners on its side (closed shapes), each
+  with slices as a small pocket; *Duplicate* with a smaller tool fills it in. The operations and their parameters have
   matmill's names, so CamBam drawings with matmill operations open in BamCam, and drawings from BamCam open in CamBam
   with matmill installed. Example: `examples_to_test/Trochoidal pocket.cb`. BamCam's own earlier trochoidal pocket
   is gone; drawings with it keep it unchanged in the file, but it is no longer cut.
