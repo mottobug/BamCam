@@ -105,6 +105,10 @@ public abstract class TrochoOp : DepthOp
      Description("Rest machining: the diameter of the larger tool that cut these outlines before. Only what it could not reach is cut (corners, narrow places). 0: off.")]
     public CamParam<double> PreviousToolDiameter { get; set; } = new(0);
 
+    [Param(77, "Rest Machining"), DisplayName("Rest Overlap"),
+     Description("Rest machining: how far the rest is cut beyond what the larger tool left, into what it cleared, as a part of the tool diameter, so that the cuts of both tools overlap.")]
+    public CamParam<double> RestOverlap { get; set; } = new(0.25);
+
     /// <summary>Only shown in CamBam; kept so that the value goes back into the drawing.</summary>
     [Param(73, "Options", XmlName = "Should_draw_chords"), DisplayName("Show Chords")]
     public CamParam<bool> ShowChords { get; set; } = new(false);
@@ -168,7 +172,7 @@ internal static class TrochoGenerator
         // A circle has two vertices (two half arcs).
         var previous = Previous(ctx, op);
         var areas = Polygons.BuildShapes(paths.Where(p => p.Closed && p.Count >= 2), 1e-4)
-            .SelectMany(shape => previous is { } p ? RestRegions.PocketAreas(shape, p, ctx.ToolDiameter, op.RoughingClearance.Value) : [shape]).ToList();
+            .SelectMany(shape => previous is { } p ? RestRegions.PocketAreas(shape, p, ctx.ToolDiameter, op.RoughingClearance.Value, op.RestOverlap.Value * ctx.ToolDiameter) : [shape]).ToList();
         if (previous != null && areas.Count == 0) Logger.warn("the larger tool left nothing this tool can reach");
         foreach (var shape in areas)
         {
@@ -211,8 +215,8 @@ internal static class TrochoGenerator
             if (paths.Any(p => !p.Closed)) Logger.warn("rest machining is for closed shapes; open ones are left out");
             foreach (var shape in Polygons.BuildShapes(paths.Where(p => p.Closed), 1e-4))
             {
-                var areas = RestRegions.ProfileAreas(shape.Outer, !isInside, previous, d, op.RoughingClearance.Value)
-                    .Concat(shape.Holes.SelectMany(h => RestRegions.ProfileAreas(h, isInside, previous, d, op.RoughingClearance.Value)));
+                var areas = RestRegions.ProfileAreas(shape.Outer, !isInside, previous, d, op.RoughingClearance.Value, op.RestOverlap.Value * d)
+                    .Concat(shape.Holes.SelectMany(h => RestRegions.ProfileAreas(h, isInside, previous, d, op.RoughingClearance.Value, op.RestOverlap.Value * d)));
                 foreach (var area in areas)
                     if (RestPocket(ctx, op, area, Next()) is { } trajectory) trajectories.Add(trajectory);
             }

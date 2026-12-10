@@ -128,6 +128,19 @@ public static class Polygons
     }
 
     /// <summary>
+    /// The band of half width <paramref name="delta"/> along open paths, cut off square at their ends (the area a disc
+    /// sweeps along them, without the round caps beyond the ends).
+    /// </summary>
+    public static List<Path2> OffsetOpenSquare(IEnumerable<Path2> paths, double delta, double tolerance = Tolerance.Chord)
+    {
+        var src = new PathsD();
+        foreach (var path in paths) src.Add(new PathD(path.Flatten(tolerance).Select(p => new PointD(p.X, p.Y))));
+        if (src.Count == 0 || delta <= 0) return [];
+        var res = Clipper.InflatePaths(src, delta, JoinType.Round, EndType.Butt, 2.0, Precision, JoinArcTolerance(tolerance));
+        return res.Select(p => FromClipper(p)).ToList();
+    }
+
+    /// <summary>
     /// One side of an open path, in its direction: round at outer corners, cut off at inner ones, and ending exactly
     /// beside the path's ends. It is the matching stretch of the band around the path. A negative distance gives the
     /// other side.

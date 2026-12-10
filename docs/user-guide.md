@@ -54,7 +54,7 @@ commands and plugins.
 | **Drawing** tab (left) | Layers with their objects, parts with their machining operations. Right-click for more. Several operations or parts selected with Ctrl or Shift are enabled or disabled together: Space, right-click ▸ Disable, or *Enabled* in the properties. Drag objects onto another layer, and operations onto another operation (before or after it) or a part to reorder or move them. Double-click an object to edit it as in the drawing: a sketch in the sketch mode, a text in its dialog, a script object in the script editor, other objects by their points. |
 | **System** tab (left) | Configuration, post processors, CAM styles and tool libraries. Changes to a post processor are saved at once to its `.cbpp` file in the `post` folder of the system folder; a built-in post or one of a CamBam installation is saved there as a copy of the same name, which takes its place from then on (CamBam's file stays unchanged). Right-click *CAM Styles* or *Tools* for a new library; a library of a CamBam installation is read-only until you copy it to BamCam (right-click it). In own style libraries right-click for new, duplicate or delete style; double-click a style to edit its name, parent style and values (D = inherited). A style holds values for every kind of operation; *Show values for* only chooses which are shown, and the next style opens with the same kind. Each style opens in one window. |
 | Properties (left, below) | Settings of whatever is selected: object, operation, part, layer, drawing. `?` shows the help text. |
-| Drawing view | Left button selects (click, window from left to right, crossing window from right to left); Shift + left drag on a selected object moves the whole selection (Esc cancels; Ctrl as well keeps the move horizontal, vertical or in 15° steps), as in CamBam; middle button or wheel pans and zooms (without a middle button, as on a notebook: hold Space and drag with the left button, or use the arrow keys); Alt (or AltGr) + left drag rotates (Tools ▸ Options ▸ Rotation Mode also allows holding the middle or right button and dragging with the left one, as in CamBam, or rotating with the middle or the right button alone: *Middle Drag* rotates with the middle button and pans with Ctrl or Shift + middle button, *Right Drag* rotates with the right button and opens the context menu on a right click without moving); the axis indicator in the lower left corner shows the direction of view, a click on an arrow tip looks along that axis (Z: XY plane, Y: XZ, X: YZ) and a click on its centre gives the isometric view (View ▸ Show Axis Indicator hides it). The drawing tools draw in the XY plane: in a view that sees it edge-on (XZ, YZ) they take no points, and the status bar says to switch to a view onto the XY plane; right button opens the context menu. 3D meshes appear as shaded surfaces; View ▸ Shade Surfaces switches to wireframes. Lines and toolpaths always lie over a surface, even when they run behind it. |
+| Drawing view | Left button selects (click, window from left to right, crossing window from right to left); Shift + left drag on a selected object moves the whole selection (Esc cancels; Ctrl as well keeps the move horizontal, vertical or in 15° steps), as in CamBam; middle button or wheel pans and zooms (without a middle button, as on a notebook: hold Space and drag with the left button, or use the arrow keys); Alt (or AltGr) + left drag rotates (Tools ▸ Options ▸ Rotation Mode also allows holding the middle or right button and dragging with the left one, as in CamBam, or rotating with the middle or the right button alone: *Middle Drag* rotates with the middle button and pans with Ctrl or Shift + middle button, *Right Drag* rotates with the right button and opens the context menu on a right click without moving); the axis indicator in the lower left corner shows the direction of view, a click on an arrow tip looks along that axis (Z: XY plane, Y: XZ, X: YZ) and a click on its centre gives the isometric view (View ▸ Show Axis Indicator hides it); a double-click into empty space goes back to the view from above onto the XY plane. The drawing tools draw in the XY plane: in a view that sees it edge-on (XZ, YZ) they take no points, and the status bar says to switch to a view onto the XY plane; right button opens the context menu. 3D meshes appear as shaded surfaces; View ▸ Shade Surfaces switches to wireframes. Lines and toolpaths always lie over a surface, even when they run behind it. |
 | Messages (bottom) | What BamCam did, warnings and errors. |
 | Prompt bar (above the drawing) | What the active command expects next. |
 
@@ -554,15 +554,22 @@ Special operations:
   only reach as deep beside the neck as the ball is wider than the neck (radius of the ball less radius of the
   neck). The simulation shows the ball only. CamBam opens a drawing without this operation.
 - **Face Milling** (Machining ▸ Face Milling) levels a face: in zigzag lines at an *Angle* (0 along X, 90 along Y)
-  or in rings from the outside inwards (*Pattern* Spiral), a *Step Over* apart. The tool goes beyond the edge of the
-  area by *Overhang* (a part of the tool diameter; from 0.5 on it plunges and turns beside the material), so the edge
-  gets no ridge, which a pocket would leave since it keeps the tool inside its outline. The area is the selected
-  closed shapes (holes in them are faced too); with nothing selected it is the stock, and it follows the stock when
-  that changes. CamBam opens a drawing without this operation.
+  or in one spiral path from the outside inwards (*Pattern* Spiral; where the area narrows into parts, rings one after
+  another), a *Step Over* apart. The cut goes beyond the edge of the area by *Overhang* (a part of the tool diameter),
+  all around: along the lines and for the spiral the tool centre goes that far beyond the edge (from 0.5 on it plunges
+  and turns beside the material), across the lines the edge of the tool of the outer lines does. So the edge gets no
+  ridge, which a pocket would leave since it keeps the tool inside its outline. A negative *Overhang* keeps the cut that
+  far inside the edge, for narrow places. The *Start Point* (Options) chooses where it begins: the zigzag at the corner
+  nearest to it, the spiral at the point nearest to it. The area is the selected closed shapes (holes in them are faced
+  too); with nothing selected it is the stock, and it follows the stock when that changes. CamBam opens a drawing
+  without this operation.
 - **Rest machining for pockets and profiles** (*Previous Tool Diameter*, Rest Machining): after a pocket or profile
   with a larger tool, a copy with a smaller tool and the larger one's diameter here cuts only what the larger tool
-  could not reach: the corners it left round, narrow places, the inner corners of an outside profile. Each place is
-  cut to the full depth, one after the other. The larger operation is assumed to have cut the same outlines with the
+  could not reach: the corners it left round, narrow places, the inner corners of an outside profile, also beside open
+  shapes. Each place is cut to the full depth, one after the other; a pocket goes down where the larger tool cleared
+  already and works from there into the rest. *Rest Overlap* (a part of the tool diameter, 0.25 by default) cuts that
+  much further into what the larger tool cleared, so that the cuts of both tools overlap. A profile with a *Cut Width*
+  wider than the tool adds passes beside the wall where one pass does not take all that is left. The larger operation is assumed to have cut the same outlines with the
   same *Roughing Clearance*; 0 switches it off. Right-click ▸ *Duplicate* an operation and give the copy a smaller
   tool: the diameter of the original is filled in by itself (the message window says so; also for the trochoidal
   pocket and profile), so that steps from 6 to 2
@@ -588,7 +595,7 @@ Special operations:
   inside corners (closed shapes only); *Corner Overcut* is not supported yet. *Previous Tool Diameter* (Rest Machining,
   0 = off; only in BamCam) makes both a rest machining after a larger tool, as for the pocket and the profile: the
   pocket clears only the places that tool left, the profile only the inner corners on its side (closed shapes), each
-  with slices as a small pocket; *Duplicate* with a smaller tool fills it in. The operations and their parameters have
+  with slices as a small pocket; *Rest Overlap* reaches that much further into what the larger tool cleared, and *Duplicate* with a smaller tool fills it in. The operations and their parameters have
   matmill's names, so CamBam drawings with matmill operations open in BamCam, and drawings from BamCam open in CamBam
   with matmill installed. Example: `examples_to_test/Trochoidal pocket.cb`. BamCam's own earlier trochoidal pocket
   is gone; drawings with it keep it unchanged in the file, but it is no longer cut.

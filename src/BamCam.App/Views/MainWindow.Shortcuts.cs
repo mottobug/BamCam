@@ -105,6 +105,7 @@ public partial class MainWindow
             (T("Arrow keys"), T("Pan the view")), (T("Space") + " + " + T("left drag"), T("Pan the view")),
             ("Page Down / +", T("Zoom in")), ("Page Up / −", T("Zoom out")), ("Home", T("Reset view (XY, zoom to fit)")),
             ("Alt + " + T("left drag"), T("Rotate the view")),
+            (T("Double-click into empty space"), T("Reset view (XY, zoom to fit)")),
             ("Shift + " + T("Arrow keys"), T("Move the selection by a grid step (Ctrl: a major step)")),
         ]));
         return groups;

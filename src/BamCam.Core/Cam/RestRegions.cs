@@ -34,23 +34,36 @@ public static class RestRegions
     }
 
     /// <summary>
+    /// The material a profile with a tool of <paramref name="previous"/> diameter left beside the open
+    /// <paramref name="line"/> (cut on its right side when <paramref name="right"/>, as an open profile is) that a tool of
+    /// <paramref name="tool"/> diameter cuts: what the smaller tool sweeps and the larger one did not.
+    /// </summary>
+    public static List<Path2> OpenProfileRest(Path2 line, bool right, double previous, double tool, double clearance)
+    {
+        var (r, p) = (tool / 2, previous / 2);
+        var small = Path2.FromPoints(Polygons.OffsetOpenSide(line, r + clearance, right), false);
+        var large = Path2.FromPoints(Polygons.OffsetOpenSide(line, p + clearance, right), false);
+        return Clean(Polygons.Difference(Polygons.OffsetOpenSquare([small], r), Polygons.OffsetOpenSquare([large], p)));
+    }
+
+    /// <summary>
     /// The areas a smaller tool clears like a pocket to take the rest of a pocket: the rest widened by the tool diameter
     /// (so the tool fits), inside the shape. Empty when the larger tool left nothing.
     /// </summary>
-    public static List<Shape> PocketAreas(Shape shape, double previous, double tool, double clearance)
+    public static List<Shape> PocketAreas(Shape shape, double previous, double tool, double clearance, double overlap = 0)
     {
         var rest = PocketRest(shape, previous, clearance);
-        return rest.Count == 0 ? [] : Polygons.BuildShapes(Polygons.Intersection(shape.AllPaths(), Polygons.Offset(rest, tool + clearance)));
+        return rest.Count == 0 ? [] : Polygons.BuildShapes(Polygons.Intersection(shape.AllPaths(), Polygons.Offset(rest, tool + clearance + Math.Max(0, overlap))));
     }
 
     /// <summary>The areas a smaller tool clears like a pocket to take the rest of a profile, on the cut side of the outline.</summary>
-    public static List<Shape> ProfileAreas(Path2 outline, bool outside, double previous, double tool, double clearance)
+    public static List<Shape> ProfileAreas(Path2 outline, bool outside, double previous, double tool, double clearance, double overlap = 0)
     {
         var rest = ProfileRest(outline, outside, previous, clearance);
         if (rest.Count == 0) return [];
         var ring = new[] { Polygons.EnsureOrientation(outline, ccw: true) };
-        var side = outside ? Polygons.Difference(Polygons.Offset(ring, previous + tool + clearance + 1), ring) : ring.ToList();
-        return Polygons.BuildShapes(Polygons.Intersection(side, Polygons.Offset(rest, tool + clearance)));
+        var side = outside ? Polygons.Difference(Polygons.Offset(ring, previous + tool + clearance + Math.Max(0, overlap) + 1), ring) : ring.ToList();
+        return Polygons.BuildShapes(Polygons.Intersection(side, Polygons.Offset(rest, tool + clearance + Math.Max(0, overlap))));
     }
 
     /// <summary>Removes slivers of numerical noise along walls the larger tool did reach.</summary>

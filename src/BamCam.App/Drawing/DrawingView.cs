@@ -278,6 +278,12 @@ public sealed partial class DrawingView : Control, IToolHost
             EntityDoubleClicked?.Invoke(this, hit);
             return;
         }
+        // A double click into empty space: back to the top view (XY plane), reported in the cnc-aus-holz.at forum.
+        if (props.IsLeftButtonPressed && e.ClickCount == 2 && _tool is SelectTool)
+        {
+            ResetView();
+            return;
+        }
         // A drawing tool in a side view (XZ, YZ) takes no points: they would all fall onto one axis.
         if (props.IsLeftButtonPressed && EdgeOnBlocksTool()) return;
         if (props.IsLeftButtonPressed && e.ClickCount == 2 && _tool is not SelectTool && _tool.DoubleClick(pos, Snap(_view.ToWorld(pos), pos)))

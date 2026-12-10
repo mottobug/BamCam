@@ -38,10 +38,11 @@ public class FaceMillingTests
         {
             var cuts = Cuts(tp, z);
             Assert.NotEmpty(cuts);
-            // Lines a tool radius inside the edges in Y (10 and 40), at most 12 apart; ends 12 beyond X 0 and 100.
+            // Across, the outer lines have the edge of the tool 12 beyond Y 0 and 50 (centres at -2 and 52), at most 12
+            // apart; along, the centre goes 12 beyond X 0 and 100.
             var ys = cuts.Select(p => Math.Round(p.Y, 6)).Distinct().Order().ToList();
-            Assert.Equal(10, ys[0], 6);
-            Assert.Equal(40, ys[^1], 6);
+            Assert.Equal(-2, ys[0], 6);
+            Assert.Equal(52, ys[^1], 6);
             Assert.All(ys.Zip(ys.Skip(1)), d => Assert.True(d.Second - d.First <= 12 + 1e-6));
             Assert.Equal(-12, cuts.Min(p => p.X), 3);
             Assert.Equal(112, cuts.Max(p => p.X), 3);
@@ -77,8 +78,53 @@ public class FaceMillingTests
         var cuts = Cuts(tp, -1);
         Assert.Equal(10 - 12, cuts.Min(p => p.X), 3);
         Assert.Equal(50 + 12, cuts.Max(p => p.X), 3);
-        Assert.Equal(20, cuts.Min(p => p.Y), 6);
-        Assert.Equal(20, cuts.Max(p => p.Y), 6); // 20 high, the tool 20: one line in the middle
+        // 20 high, the tool 20: the outer lines have the edge of the tool 12 beyond Y 10 and 30.
+        Assert.Equal(8, cuts.Min(p => p.Y), 6);
+        Assert.Equal(32, cuts.Max(p => p.Y), 6);
+    }
+
+    [Fact]
+    public void A_negative_overhang_stays_inside_the_edge()
+    {
+        // Reported in the cnc-aus-holz.at forum: for narrow places.
+        var (doc, op) = Stock(FacePattern.ZigZag);
+        op.Overhang.Set(-0.1);
+        var cuts = Cuts(ToolpathGenerator.Generate(doc, op), -1);
+        // Along: the centre 2 inside X 0 and 100; across: the edge of the tool 2 inside Y 0 and 50.
+        Assert.Equal(2, cuts.Min(p => p.X), 3);
+        Assert.Equal(98, cuts.Max(p => p.X), 3);
+        Assert.Equal(12, cuts.Min(p => p.Y), 6);
+        Assert.Equal(38, cuts.Max(p => p.Y), 6);
+    }
+
+    [Theory]
+    [InlineData(-50, -50)]
+    [InlineData(150, -50)]
+    [InlineData(-50, 100)]
+    [InlineData(150, 100)]
+    public void Zigzag_begins_at_the_corner_nearest_the_start_point(double x, double y)
+    {
+        var (doc, op) = Stock(FacePattern.ZigZag);
+        op.StartPoint.Set(new OptionalPoint(new Point3(x, y, 0)));
+        var first = Cuts(ToolpathGenerator.Generate(doc, op), -0.5)[0];
+        // The outer lines end on the rounded corners of the overhang (11.83 beyond).
+        Assert.True(x < 0 ? first.X < -11.5 : first.X > 111.5, $"begins at {first}");
+        Assert.Equal(y < 0 ? -2 : 52, first.Y, 3);
+    }
+
+    [Fact]
+    public void Spiral_is_one_path_that_begins_near_the_start_point()
+    {
+        var (doc, op) = Stock(FacePattern.Spiral);
+        op.StartPoint.Set(new OptionalPoint(new Point3(150, 100, 0)));
+        var tp = ToolpathGenerator.Generate(doc, op);
+        var moves = tp.Moves.Where(m => m.IsMotion).ToList();
+        // Down once per level: no retracts between turns.
+        var downs = moves.Where((m, i) => i > 0 && m.Kind != MoveKind.Rapid && m.To.Z < moves[i - 1].To.Z - 1e-9
+                                         && Point2.Distance(m.To.XY, moves[i - 1].To.XY) < 1e-9).Count();
+        Assert.Equal(2, downs);
+        var first = Cuts(tp, -0.5)[0];
+        Assert.True(first.X > 100 && first.Y > 50, $"begins at {first}");
     }
 
     [Fact]

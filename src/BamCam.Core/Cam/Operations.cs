@@ -54,6 +54,7 @@ public abstract class AreaOp : DepthOp
 public sealed class ProfileOp : AreaOp
 {
     internal const string RestMachiningText = "Rest machining: the diameter of the larger tool that cut these outlines before. Only what it could not reach is cut (corners, narrow places). 0: off.";
+    internal const string RestOverlapText = "Rest machining: how far the rest is cut beyond what the larger tool left, into what it cleared, as a part of the tool diameter, so that the cuts of both tools overlap.";
 
     public override string XmlName => "profile";
     public override string DisplayType => "Profile";
@@ -66,6 +67,9 @@ public sealed class ProfileOp : AreaOp
 
     [Param(64, "Rest Machining"), DisplayName("Previous Tool Diameter"), Description(RestMachiningText)]
     public CamParam<double> PreviousToolDiameter { get; set; } = new(0);
+
+    [Param(65, "Rest Machining"), DisplayName("Rest Overlap"), Description(ProfileOp.RestOverlapText)]
+    public CamParam<double> RestOverlap { get; set; } = new(0.25);
 
     /// <summary>Holding tab positions (the "Tabs" list; not a stateful parameter).</summary>
     public List<HoldingTab> Tabs { get; } = [];
@@ -85,6 +89,9 @@ public sealed class PocketOp : AreaOp
 
     [Param(64, "Rest Machining"), DisplayName("Previous Tool Diameter"), Description(ProfileOp.RestMachiningText)]
     public CamParam<double> PreviousToolDiameter { get; set; } = new(0);
+
+    [Param(65, "Rest Machining"), DisplayName("Rest Overlap"), Description(ProfileOp.RestOverlapText)]
+    public CamParam<double> RestOverlap { get; set; } = new(0.25);
 }
 
 public sealed class EngraveOp : DepthOp

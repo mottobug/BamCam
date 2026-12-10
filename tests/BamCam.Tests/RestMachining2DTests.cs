@@ -99,6 +99,116 @@ public class RestMachining2DTests
         Assert.Equal(2, piece[^1].Y, 6);
     }
 
+    /// <summary>Where the tool goes down to the depth (a move straight down that ends at Z -2).</summary>
+    private static List<Point2> Plunges(Toolpath tp)
+    {
+        var moves = tp.Moves.Where(m => m.IsMotion).ToList();
+        var result = new List<Point2>();
+        for (var i = 1; i < moves.Count; i++)
+            if (Math.Abs(moves[i].To.Z + 2) < 1e-6 && moves[i - 1].To.Z > -2 + 1e-6)
+                result.Add(moves[i].To.XY);
+        return result;
+    }
+
+    [Fact]
+    public void An_open_profile_cuts_into_its_inner_corner()
+    {
+        // Reported in the cnc-aus-holz.at forum: open outlines always said the larger tool left nothing.
+        var doc = CadDocument.CreateNew();
+        var l = doc.AddEntity(new PolylineEntity(Path2.FromPoints([new(0, 40), new(0, 0), new(40, 0)], closed: false)));
+        var op = Op<ProfileOp>(doc, l, tool: 2, previous: 6);
+        op.InsideOutside.Set(InsideOutside.Inside); // left of the point order: the inner side of the corner
+        var tp = ToolpathGenerator.Generate(doc, op);
+        Assert.Empty(tp.Warnings);
+        var cuts = Cuts(tp);
+        Assert.NotEmpty(cuts);
+        Assert.All(cuts, p => Assert.True(Point2.Distance(p, new Point2(0, 0)) < 6, $"{p} is not near the corner"));
+        Assert.Contains(cuts, p => Point2.Distance(p, new Point2(1, 1)) < 0.05);
+
+        // The outer side of the corner: the larger tool reached everything.
+        op.InsideOutside.Set(InsideOutside.Outside);
+        tp = ToolpathGenerator.Generate(doc, op);
+        Assert.Empty(Cuts(tp));
+        Assert.Single(tp.Warnings);
+    }
+
+    [Fact]
+    public void An_open_profile_cuts_the_notch_the_larger_tool_did_not_fit_into()
+    {
+        // The example from the cnc-aus-holz.at forum: a line with a notch 6 wide, cut beside it with 8 mm, then 2 mm.
+        var doc = CadDocument.CreateNew();
+        var line = doc.AddEntity(new PolylineEntity(Path2.FromPoints(
+            [new(0, 0), new(20, 0), new(20, 8), new(26, 8), new(26, 0), new(50, 0)], closed: false)));
+        var op = Op<ProfileOp>(doc, line, tool: 2, previous: 8);
+        op.InsideOutside.Set(InsideOutside.Outside); // right of the point order: the side the notch opens to
+        var tp = ToolpathGenerator.Generate(doc, op);
+        Assert.Empty(tp.Warnings);
+        var cuts = Cuts(tp);
+        // Up to the bottom of the notch, along its walls; nothing far along the line.
+        Assert.Contains(cuts, p => Math.Abs(p.Y - 7) < 0.05 && p.X > 20.9 && p.X < 25.1);
+        Assert.Contains(cuts, p => Math.Abs(p.X - 21) < 0.05 && p.Y > 3);
+        Assert.All(cuts, p => Assert.True(p.X > 10 && p.X < 36, $"{p} is far from the notch"));
+    }
+
+    [Fact]
+    public void A_corner_at_the_start_of_the_outline_is_one_piece()
+    {
+        // Reported in the cnc-aus-holz.at forum: odd moves where the outline starts and ends. The rectangle starts in a
+        // corner; its piece there came in two halves.
+        var (doc, rect) = Drawing();
+        var op = Op<ProfileOp>(doc, rect, tool: 2, previous: 6);
+        op.InsideOutside.Set(InsideOutside.Inside);
+        var tp = ToolpathGenerator.Generate(doc, op);
+        Assert.Equal(4, Plunges(tp).Count);
+    }
+
+    [Fact]
+    public void A_wider_cut_adds_passes_where_one_does_not_clear_the_rest()
+    {
+        // Reported in the cnc-aus-holz.at forum: Cut Width was ignored. A 12 mm tool leaves more in a corner than the
+        // 2 mm wall pass takes; with a cut width of 4 the pass 2 from the walls comes near the corners, the one 3 away
+        // does not.
+        var (doc, rect) = Drawing();
+        var op = Op<ProfileOp>(doc, rect, tool: 2, previous: 12);
+        op.InsideOutside.Set(InsideOutside.Inside);
+        op.StepOver.Set(0.5);
+        Assert.DoesNotContain(Cuts(ToolpathGenerator.Generate(doc, op)), p => Math.Abs(p.X - 2) < 0.05 && p.Y < 8);
+        op.CutWidth.Set(4);
+        var cuts = Cuts(ToolpathGenerator.Generate(doc, op));
+        Assert.Contains(cuts, p => Math.Abs(p.X - 2) < 0.05 && p.Y < 8);
+        Assert.Contains(cuts, p => Point2.Distance(p, new Point2(1, 1)) < 0.05);
+        Assert.DoesNotContain(cuts, p => Math.Abs(p.X - 3) < 0.05 && p.Y > 2.9 && p.Y < 8);
+    }
+
+    [Fact]
+    public void The_overlap_reaches_further_into_what_the_larger_tool_cleared()
+    {
+        var (doc, rect) = Drawing();
+        var op = Op<ProfileOp>(doc, rect, tool: 2, previous: 6);
+        op.InsideOutside.Set(InsideOutside.Inside);
+        double Reach() => Cuts(ToolpathGenerator.Generate(doc, op)).Where(p => p.X < 1.05 && p.Y < 20).Max(p => p.Y);
+        op.RestOverlap.Set(0);
+        var without = Reach();
+        op.RestOverlap.Set(1);
+        Assert.True(Reach() > without + 1.5, $"{Reach()} vs {without}");
+    }
+
+    [Fact]
+    public void A_pocket_rest_goes_down_where_the_larger_tool_cleared()
+    {
+        // Reported in the cnc-aus-holz.at forum: the smaller tool should go down in the cleared area, not into the rest.
+        var (doc, rect) = Drawing();
+        var op = Op<PocketOp>(doc, rect, tool: 2, previous: 6);
+        var plunges = Plunges(ToolpathGenerator.Generate(doc, op));
+        Assert.NotEmpty(plunges);
+        foreach (var p in plunges)
+        {
+            // The 6 mm tool's centre went everywhere in 3..57 × 3..37: a 2 mm tool within 2 of that is in cleared space.
+            var nearest = new Point2(Math.Clamp(p.X, 3, 57), Math.Clamp(p.Y, 3, 37));
+            Assert.True(Point2.Distance(p, nearest) <= 2 + 0.02, $"goes down at {p}, {Point2.Distance(p, nearest)} from what was cleared");
+        }
+    }
+
     [Fact]
     public void An_outside_profile_cuts_into_the_inner_corner_only()
     {
