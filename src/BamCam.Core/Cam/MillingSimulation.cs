@@ -267,7 +267,14 @@ public static class MillingSimulation
     /// One straight piece of a move, in drawing coordinates. <paramref name="FromBelow"/>: a back face operation, whose
     /// toolpath is for the part turned over; turned back, its tool points up and cuts the underside.
     /// </summary>
-    public readonly record struct Step(Point3 From, Point3 To, SimTool Tool, MachineOp Op, bool FromBelow = false);
+    public readonly record struct Step(Point3 From, Point3 To, SimTool Tool, MachineOp Op, bool FromBelow = false)
+    {
+        /// <summary>
+        /// A step of an indexed operation on a rotary axis (issue 54), in the machine frame on the axis, with the part
+        /// turned to this angle in degrees (see <see cref="RotarySimulation"/>); NaN for a step on a block.
+        /// </summary>
+        public double IndexAngle { get; init; } = double.NaN;
+    }
 
     /// <summary>
     /// One move of a toolpath (G0, G1, G2/G3, a drilling cycle) as the straight pieces it is cut in; arcs are split
@@ -276,6 +283,12 @@ public static class MillingSimulation
     /// </summary>
     public sealed record SimMove(MachineOp Op, Move Move, int Index, Point3 From, IReadOnlyList<Step> Pieces, bool FromBelow = false, Point3? EndPoint = null)
     {
+        /// <summary>On a rotary axis: its angle in degrees at the end of the move (null on a block).</summary>
+        public double? Angle { get; init; }
+
+        /// <summary>On a rotary axis: the tool tip at the end of the move in the machine frame on the axis.</summary>
+        public Point3? Tip { get; init; }
+
         public Point3 End => Pieces.Count > 0 ? Pieces[^1].To : EndPoint ?? Move.To;
     }
 
@@ -330,6 +343,11 @@ public static class MillingSimulation
     /// <summary>Lowers the heights under the tool moving along one straight step (raises the underside from below).</summary>
     public static void Cut(HeightField f, Step step)
     {
+        if (!double.IsNaN(step.IndexAngle))
+        {
+            RotarySimulation.CutIndexed(f, step);
+            return;
+        }
         if (step.FromBelow)
         {
             CutFromBelow(f, step);

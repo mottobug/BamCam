@@ -1110,6 +1110,21 @@ public partial class MainWindow
         };
     }
 
+    /// <summary>
+    /// Generates the missing toolpaths of the operations to simulate, and of the enabled ones before the first of them
+    /// in its part, which the simulation cuts first (Previous operations as cut). False when cancelled.
+    /// </summary>
+    private async Task<bool> GenerateForSimulationAsync(List<MachineOp> ops, PostScope scope)
+    {
+        if (ops.Any(o => !_session.Toolpaths.ContainsKey(o)) && !await GenerateToolpathsAsync(scope)) return false;
+        if (ops.Count == 0 || _session.Document.Parts.FirstOrDefault(p => p.Operations.Contains(ops[0])) is not { } part) return true;
+        foreach (var op in part.Operations.TakeWhile(o => o != ops[0]).ToList())
+            if (op.Enabled && Core.Simulation.MillingSimulation.IsMilling(op) && !_session.Toolpaths.ContainsKey(op)
+                && !await GenerateToolpathsAsync(new PostScope(part, op)))
+                return false;
+        return true;
+    }
+
     /// <summary>Opens the 3D simulation for the selection; generates missing toolpaths first.</summary>
     private async Task ShowSimulation()
     {
@@ -1120,7 +1135,7 @@ public partial class MainWindow
             Log(T("There are no operations to simulate."));
             return;
         }
-        if (ops.Any(o => !_session.Toolpaths.ContainsKey(o)) && !await GenerateToolpathsAsync(scope)) return;
+        if (!await GenerateForSimulationAsync(ops, scope)) return;
         if (_simulationWindow is { } open)
         {
             open.ShowOperations(ops);
@@ -1183,7 +1198,7 @@ public partial class MainWindow
     private async void FollowSelectionInSimulation()
     {
         if (_simulationWindow is not { } window || SimulationScope() is not { } s || s.Ops.Count == 0) return;
-        if (s.Ops.Any(o => !_session.Toolpaths.ContainsKey(o)) && !await GenerateToolpathsAsync(s.Scope)) return;
+        if (!await GenerateForSimulationAsync(s.Ops, s.Scope)) return;
         if (_simulationWindow == window) window.ShowOperations(s.Ops);
     }
 }

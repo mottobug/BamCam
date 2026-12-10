@@ -71,6 +71,17 @@ public sealed class SimulationWindow : Window
 
     private int Count => _turning ? _turnMoves.Count : _moves.Count;
 
+    /// <summary>Moves of the operations before the checked ones, cut before the start (not counted, not stepped through).</summary>
+    private int _pre;
+
+    /// <summary>The workpiece is on a rotary axis (issue 54).</summary>
+    private bool _rotary;
+
+    private readonly CheckBox _withPrevious = new()
+    {
+        Content = T("Previous operations as cut"), IsChecked = true,
+    };
+
     /// <param name="addSurface">Adds the simulated material to the drawing (one undo step); null hides the button.</param>
     public SimulationWindow(CadDocument doc, IReadOnlyDictionary<MachineOp, Toolpath> toolpaths, Action<SurfaceEntity>? addSurface = null)
     {
@@ -87,6 +98,9 @@ public sealed class SimulationWindow : Window
         var left = new StackPanel { Margin = new Thickness(10), Spacing = 6, Width = 250 };
         left.Children.Add(new TextBlock { Text = T("Operations"), FontWeight = FontWeight.SemiBold });
         left.Children.Add(_opsPanel);
+        ToolTip.SetTip(_withPrevious, T("Starts with the material as the operations before the checked ones (in the same part) left it, so that a later operation is seen on the part as it is then."));
+        _withPrevious.IsCheckedChanged += (_, _) => { if (!_building) Restart(); };
+        left.Children.Add(_withPrevious);
         BuildOperations(doc.Parts.SelectMany(p => p.Operations).Where(o => o.Enabled).ToList());
 
         left.Children.Add(_cellRow = Row(T("Cell size"), _cell));
@@ -331,6 +345,7 @@ public sealed class SimulationWindow : Window
         var jobs = _ops.Where(o => o.Box.IsChecked == true && _toolpaths.ContainsKey(o.Op)).Select(o => (o.Op, _toolpaths[o.Op])).ToList();
         _generation++;
         _done = 0;
+        _pre = 0;
         _checkpoints.Clear();
         _turning = jobs.Count > 0 && jobs.All(j => j.Op is TurningOp);
         ShowMode();
@@ -342,23 +357,60 @@ public sealed class SimulationWindow : Window
         _frame = null;
         _turnMoves = [];
         var requested = ParseOr(_cell, 0);
-        var field = MillingSimulation.Create(_doc, jobs, requested);
+        // A workpiece on a rotary axis (issue 54): a cylinder round the axis, all parts using the axis as one.
+        var part = jobs.Select(j => _doc.Parts.FirstOrDefault(p => p.Operations.Contains(j.Op))).FirstOrDefault(p => p != null);
+        var rotary = part != null && RotarySimulation.IsRotary(part);
+        // The operations before the checked ones, cut first when wanted.
+        var prior = _withPrevious.IsChecked == true ? Prior(jobs.Select(j => j.Op).ToList(), rotary) : [];
+        List<(MachineOp Op, Toolpath Toolpath)> all = [.. prior, .. jobs];
+        var field = rotary ? RotarySimulation.Create(_doc, all, _toolpaths, requested) : MillingSimulation.Create(_doc, all, requested);
         _cellNote = requested > 0 && field.Cell > requested * 1.0001
             ? F("Cell size enlarged from {0} to {1}: at most {2} cells along a side.", requested.ToString("0.###", CultureInfo.CurrentCulture),
                 field.Cell.ToString("0.####", CultureInfo.CurrentCulture), MillingSimulation.MaxCells) + "\n"
             : "";
+        if (part != null && RotaryMap.Of(_doc, part, _toolpaths.Where(t => part.Operations.Contains(t.Key)).Select(t => t.Value), out _) is { } wrap
+            && wrap.CoverageHint(part, _toolpaths.Where(t => part.Operations.Contains(t.Key)).Select(t => t.Value)) is { } hint)
+            _cellNote += hint + "\n";
         _cell.Text = field.Cell.ToString(field.Cell < 0.01 ? "0.####" : "0.###", CultureInfo.CurrentCulture);
         var tolerance = ParseOr(_tolerance, Math.Max(0.02, field.Cell / 2));
         _tolerance.Text = tolerance.ToString("0.###", CultureInfo.CurrentCulture);
         _view.Tolerance = tolerance;
-        MillingSimulation.SetTargets(field, _doc, jobs.Select(j => j.Op));
-        _moves = MillingSimulation.Moves(_doc, jobs, field.Cell / 2);
+        // Rest material and cuts too deep are shown on a block only.
+        if (!rotary) MillingSimulation.SetTargets(field, _doc, jobs.Select(j => j.Op));
+        _moves = rotary ? RotarySimulation.Moves(_doc, field, all, _toolpaths, field.Cell / 2) : MillingSimulation.Moves(_doc, all, field.Cell / 2);
+        var priorOps = prior.Select(p => p.Op).ToHashSet();
+        _pre = _moves.TakeWhile(m => priorOps.Contains(m.Op)).Count();
+        _rotary = rotary;
+        _view.Rotary = rotary ? new SimulationView.RotaryState(_pre > 0 ? _moves[_pre - 1].Angle ?? 0 : 0, null) : null;
         _field = field;
         // About 40 copies, at most ~200 MB in all.
         var maxCopies = (int)Math.Clamp(200_000_000L / (4L * field.Z.Length), 0, 40);
         _checkpointEvery = maxCopies == 0 ? int.MaxValue : Math.Max(20, _moves.Count / maxCopies);
         _view.Field = field;
         StartAtEnd();
+    }
+
+    /// <summary>
+    /// The enabled milling operations with a toolpath before the first checked one and not checked themselves: what was
+    /// cut before it. In its part; on a rotary axis in all enabled parts that use it (one workpiece).
+    /// </summary>
+    private List<(MachineOp Op, Toolpath Toolpath)> Prior(List<MachineOp> checkedOps, bool rotary)
+    {
+        if (checkedOps.Count == 0) return [];
+        var first = checkedOps[0];
+        var part = _doc.Parts.FirstOrDefault(p => p.Operations.Contains(first));
+        var result = new List<(MachineOp, Toolpath)>();
+        if (part == null) return result;
+        var ops = rotary
+            ? _doc.Parts.Where(p => p == part || (p.Enabled && RotarySimulation.IsRotary(p))).SelectMany(p => p.Operations)
+            : part.Operations;
+        foreach (var op in ops)
+        {
+            if (op == first) break;
+            if (!op.Enabled || checkedOps.Contains(op) || op is TurningOp || !MillingSimulation.CanSimulate(op)) continue;
+            if (_toolpaths.TryGetValue(op, out var tp)) result.Add((op, tp));
+        }
+        return result;
     }
 
     private void RestartTurning(List<(MachineOp Op, Toolpath Toolpath)> jobs)
@@ -387,7 +439,8 @@ public sealed class SimulationWindow : Window
     private void StartAtEnd()
     {
         _updatingSlider = true;
-        _slider.Maximum = Math.Max(1, Count);
+        _slider.Minimum = _pre;
+        _slider.Maximum = Math.Max(_pre + 1, Count);
         _slider.Value = Count;
         _updatingSlider = false;
         RunTo(Count);
@@ -414,7 +467,7 @@ public sealed class SimulationWindow : Window
     private async void RunTo(int target)
     {
         if (_turning ? _frame == null : _field == null) return;
-        target = Math.Clamp(target, 0, Count);
+        target = Math.Clamp(target, _pre, Count);
         if (_busy)
         {
             _pending = true;
@@ -503,12 +556,13 @@ public sealed class SimulationWindow : Window
     /// <summary>Move counter, the last move done and the tool at its end.</summary>
     private void ShowPosition()
     {
-        _progress.Text = F("Move {0} of {1}", _done, Count);
+        _progress.Text = F("Move {0} of {1}", _done - _pre, Count - _pre);
         if (_turning) ShowTurned();
-        if (_done == 0 || _done > Count)
+        if (_done <= _pre || _done > Count)
         {
-            _current.Text = T("Start: nothing cut yet.");
+            _current.Text = _pre > 0 ? T("Start: the operations before are cut.") : T("Start: nothing cut yet.");
             _view.Tool = null;
+            if (_rotary) _view.Rotary = new SimulationView.RotaryState(_pre > 0 ? _moves[_pre - 1].Angle ?? 0 : 0, null);
             _view.TurnedTool = null;
         }
         else if (_turning)
@@ -522,6 +576,7 @@ public sealed class SimulationWindow : Window
             var m = _moves[_done - 1];
             _current.Text = $"{m.Op.Name} · {Describe(m.Move)}";
             _view.Tool = (m.End, MillingSimulation.ToolOf(_doc, m.Op));
+            if (_rotary) _view.Rotary = new SimulationView.RotaryState(m.Angle ?? 0, m.Tip);
             _view.ToolFromBelow = m.FromBelow;
         }
         ToolTip.SetTip(_current, _current.Text);
@@ -587,6 +642,9 @@ public sealed class SimulationWindow : Window
             _info.Text = T("Please wait until the simulation has stopped.");
             return null;
         }
+        // On a rotary axis: the cylinder where the first checked part has its axis, at the angle 0.
+        if (_rotary && _ops.FirstOrDefault(o => o.Box.IsChecked == true).Op is { } first && _doc.Parts.FirstOrDefault(p => p.Operations.Contains(first)) is { } part)
+            return RotarySimulation.ToSurface(field, _doc, part);
         return MillingSimulation.ToSurface(field);
     }
 

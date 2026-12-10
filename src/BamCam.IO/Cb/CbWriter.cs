@@ -367,6 +367,25 @@ public static class CbWriter
         return el;
     }
 
+    /// <summary>The rotary axis of a part, or null when all is as by default.</summary>
+    private static XElement? WriteRotary(RotaryAxis r)
+    {
+        var el = new XElement("BamCamRotary");
+        if (r.Wrap) el.Add(new XElement("Wrap", "true"));
+        if (r.WrappedAxis != WrappedAxis.X) el.Add(new XElement("WrappedAxis", CbFormat.EnumText(r.WrappedAxis)));
+        if (r.Letter != RotaryLetter.A) el.Add(new XElement("Letter", CbFormat.EnumText(r.Letter)));
+        if (r.AxisZ != 0) el.Add(new XElement("AxisZ", CbFormat.Double(r.AxisZ)));
+        if (r.Mapping != WrapMapping.Diameter) el.Add(new XElement("Mapping", CbFormat.EnumText(r.Mapping)));
+        if (r.Diameter != 0) el.Add(new XElement("Diameter", CbFormat.Double(r.Diameter)));
+        if (r.From != 0) el.Add(new XElement("From", CbFormat.Double(r.From)));
+        if (r.To != 0) el.Add(new XElement("To", CbFormat.Double(r.To)));
+        if (r.StartAngle != 0) el.Add(new XElement("StartAngle", CbFormat.Double(r.StartAngle)));
+        if (r.EndAngle != 360) el.Add(new XElement("EndAngle", CbFormat.Double(r.EndAngle)));
+        if (r.Reverse) el.Add(new XElement("Reverse", "true"));
+        foreach (var x in r.Extensions) el.Add(new XElement(x));
+        return el.HasElements ? el : null;
+    }
+
     private static XElement WritePart(Part part)
     {
         var el = new XElement("part", new XAttribute("Name", part.Name));
@@ -394,6 +413,7 @@ public static class CbWriter
         if (n.PointListID != 0) nest.Add(new XElement("PointListID", CbFormat.Int(n.PointListID)));
         foreach (var x in n.Extensions) nest.Add(new XElement(x));
         el.Add(nest);
+        if (WriteRotary(part.Rotary) is { } rotary) el.Add(rotary);
         if (part.NestingItems.Count > 0)
             el.Add(new XElement("NestingItem", part.NestingItems.Select(i => new XElement("NestingItem",
                 new XElement("Location", CbFormat.Pt2(i.Location)),

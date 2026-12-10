@@ -72,6 +72,16 @@ public sealed class SimulationView : Control
         }
     }
 
+    /// <summary>The rotary axis at a move: its angle in degrees and the tool tip in the machine frame on the axis.</summary>
+    public sealed record RotaryState(double Angle, Core.Geometry.Point3? Tip);
+
+    /// <summary>
+    /// A workpiece on a rotary axis (issue 54): the height field holds its radius per angle and position along the axis
+    /// (see <see cref="RotarySimulation"/>) and is shown as a cylinder turned to the angle, the tool upright above it
+    /// (null = a block).
+    /// </summary>
+    public RotaryState? Rotary { get; set; }
+
     /// <summary>The outline of the turning tool, as lines in drawing coordinates (with <see cref="Turned"/>).</summary>
     public List<(Core.Geometry.Point3 From, Core.Geometry.Point3 To)>? TurnedTool { get; set; }
 
@@ -115,7 +125,7 @@ public sealed class SimulationView : Control
             _yaw = _dragFrom.Yaw - d.X * 0.01;
             // A turned part can also be seen from below.
             // Past 90° from below: the underside of a part cut from both sides (back face); the turned part all round.
-            _pitch = Math.Clamp(_dragFrom.Pitch - d.Y * 0.01, _turned != null ? -Math.PI / 2 : 0, Math.PI);
+            _pitch = Math.Clamp(_dragFrom.Pitch - d.Y * 0.01, _turned != null || Rotary != null ? -Math.PI / 2 : 0, Math.PI);
             InvalidateVisual();
         }
         else if (_panning)
@@ -153,7 +163,9 @@ public sealed class SimulationView : Control
         List<(Point, Point)> toolLines;
         try
         {
-            (pixels, toolLines) = _turned is { } turned ? DrawTurned(turned, w, h) : Draw(_field!, w, h);
+            (pixels, toolLines) = _turned is { } turned ? DrawTurned(turned, w, h)
+                : Rotary is { } rotary ? DrawTurned(RotaryModel(_field!, rotary), w, h, RotaryTool(rotary))
+                : Draw(_field!, w, h);
         }
         catch (Exception ex)
         {
@@ -382,7 +394,8 @@ public sealed class SimulationView : Control
     /// Renders a turned part (triangles in drawing coordinates) with the same camera as the height field, and the
     /// outline of the turning tool as screen lines.
     /// </summary>
-    private (int[] Pixels, List<(Point, Point)> ToolLines) DrawTurned(TurnedModel model, int width, int height)
+    private (int[] Pixels, List<(Point, Point)> ToolLines) DrawTurned(TurnedModel model, int width, int height,
+        List<(Core.Geometry.Point3 From, Core.Geometry.Point3 To)>? toolLines = null)
     {
         double cy = Math.Cos(_yaw), sy = Math.Sin(_yaw), cp = Math.Cos(_pitch), sp = Math.Sin(_pitch);
         double midX = (model.Min.X + model.Max.X) / 2, midY = (model.Min.Y + model.Max.Y) / 2, midZ = (model.Min.Z + model.Max.Z) / 2;
@@ -422,7 +435,7 @@ public sealed class SimulationView : Control
         }
 
         var lines = new List<(Point, Point)>();
-        if (TurnedTool is { } tool)
+        if ((toolLines ?? TurnedTool) is { } tool)
             foreach (var (a, b) in tool)
             {
                 var pa = Project(a.X, a.Y, a.Z);
@@ -430,6 +443,39 @@ public sealed class SimulationView : Control
                 if (double.IsFinite(pa.X + pa.Y + pb.X + pb.Y)) lines.Add((new Point(pa.X, pa.Y), new Point(pb.X, pb.Y)));
             }
         return (pixels, lines);
+    }
+
+    /// <summary>The workpiece on the rotary axis as triangles, turned to the angle of the axis.</summary>
+    private static TurnedModel RotaryModel(HeightField f, RotaryState rotary)
+    {
+        var mesh = RotarySimulation.Mesh(f, rotary.Angle, 200);
+        var tris = new float[mesh.Faces.Count * 3];
+        for (var k = 0; k < mesh.Faces.Count; k++)
+        {
+            var v = mesh.Vertices[mesh.Faces[k]];
+            (tris[3 * k], tris[3 * k + 1], tris[3 * k + 2]) = ((float)v.X, (float)v.Y, (float)v.Z);
+        }
+        // The box of the whole cylinder, so that the view does not move while it turns.
+        var r = f.Top;
+        return new TurnedModel(tris, new Core.Geometry.Point3(-r, f.Y0, -r), new Core.Geometry.Point3(r, f.Y0 + f.Ny * f.Cell, r));
+    }
+
+    /// <summary>The tool upright above the workpiece on the rotary axis: its axis and its sides.</summary>
+    private List<(Core.Geometry.Point3 From, Core.Geometry.Point3 To)>? RotaryTool(RotaryState rotary)
+    {
+        if (rotary.Tip is not { } tip || Tool is not { } tool) return null;
+        var r = tool.Tool.Radius;
+        var length = Math.Max(4 * r, 10);
+        var lines = new List<(Core.Geometry.Point3, Core.Geometry.Point3)>();
+        foreach (var d in new[] { -r, 0, r })
+            lines.Add((new Core.Geometry.Point3(tip.X + d, tip.Y, tip.Z), new Core.Geometry.Point3(tip.X + d, tip.Y, tip.Z + length)));
+        for (var k = 0; k < 24; k++)
+        {
+            double a0 = k * Math.PI / 12, a1 = (k + 1) * Math.PI / 12;
+            lines.Add((new Core.Geometry.Point3(tip.X + r * Math.Cos(a0), tip.Y + r * Math.Sin(a0), tip.Z),
+                new Core.Geometry.Point3(tip.X + r * Math.Cos(a1), tip.Y + r * Math.Sin(a1), tip.Z)));
+        }
+        return lines;
     }
 
     /// <summary>

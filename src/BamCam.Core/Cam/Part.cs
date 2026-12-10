@@ -165,6 +165,9 @@ public sealed class Part
     [Category("Nesting")]
     public NestingSettings Nesting { get; set; } = new();
 
+    [Category("Rotary Axis"), DisplayName("Rotary Axis"), Description("A rotary (4th) axis: wrapping the toolpaths round it, and the letter for the index angles of the operations.")]
+    public RotaryAxis Rotary { get; set; } = new();
+
     [Browsable(false)]
     public List<NestingItem> NestingItems { get; } = [];
 
@@ -360,6 +363,13 @@ public abstract class MachineOp
     [Param(38, "Options", XmlName = "Transform"),
      Description("Moves, turns, scales or mirrors the drawing objects of this operation before its toolpath is computed, e.g. scale Y -1 for the other half of a mold. The milling direction stays as set. Click [...] to edit.")]
     public CamParam<Matrix4> MOPTransform { get; set; } = new(Matrix4.Identity);
+
+    [Param(21, "Rotary Axis"), DisplayName("Rotary Index"),
+     Description("Turns the rotary axis of the part to the index angle before this operation (with the tool at the clearance plane), so that it machines another side. With wrapping the index angle turns the wrapped toolpath.")]
+    public CamParam<bool> RotaryIndex { get; set; } = new(false);
+
+    [Param(22, "Rotary Axis"), DisplayName("Index Angle"), Description("Angle of the rotary axis in degrees for this operation (with Rotary Index).")]
+    public CamParam<double> IndexAngle { get; set; } = new(0);
 
     /// <summary>
     /// The start point where the toolpath is computed: moved with the transform of the operation, like its drawing

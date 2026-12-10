@@ -385,6 +385,7 @@ public static class CbReader
                 case "ToolDiameter": part.ToolDiameter = CbFormat.ParseDouble(v); break;
                 case "Tag": part.Tag = v; break;
                 case "Nesting": ReadNesting(part.Nesting, c); break;
+                case "BamCamRotary": ReadRotary(part.Rotary, c); break;
                 case "NestingItem":
                     foreach (var item in c.Elements("NestingItem"))
                         part.NestingItems.Add(new NestingItem
@@ -397,6 +398,30 @@ public static class CbReader
             }
         }
         return part;
+    }
+
+    /// <summary>The rotary axis of a part (BamCam only; CamBam keeps it as an unknown element).</summary>
+    private static void ReadRotary(RotaryAxis r, XElement el)
+    {
+        foreach (var c in el.Elements())
+        {
+            var v = c.Value;
+            switch (c.Name.LocalName)
+            {
+                case "Wrap": r.Wrap = CbFormat.ParseBool(v, false); break;
+                case "WrappedAxis" when CbFormat.TryParseEnum(typeof(WrappedAxis), v, out var wa): r.WrappedAxis = (WrappedAxis)wa; break;
+                case "Letter" when CbFormat.TryParseEnum(typeof(RotaryLetter), v, out var l): r.Letter = (RotaryLetter)l; break;
+                case "AxisZ": r.AxisZ = CbFormat.ParseDouble(v); break;
+                case "Mapping" when CbFormat.TryParseEnum(typeof(WrapMapping), v, out var mp): r.Mapping = (WrapMapping)mp; break;
+                case "Diameter": r.Diameter = CbFormat.ParseDouble(v); break;
+                case "From": r.From = CbFormat.ParseDouble(v); break;
+                case "To": r.To = CbFormat.ParseDouble(v); break;
+                case "StartAngle": r.StartAngle = CbFormat.ParseDouble(v); break;
+                case "EndAngle": r.EndAngle = CbFormat.ParseDouble(v); break;
+                case "Reverse": r.Reverse = CbFormat.ParseBool(v, false); break;
+                default: r.Extensions.Add(new XElement(c)); break;
+            }
+        }
     }
 
     private static void ReadNesting(NestingSettings n, XElement el)

@@ -142,7 +142,7 @@ public sealed partial class PropertyGrid : DockPanel
 
     public static bool IsCompositeType(Type t) =>
         t == typeof(Stock) || t == typeof(NestingSettings) || t == typeof(LeadMove) ||
-        t == typeof(HoldingTabSettings) || t == typeof(SideProfile) || t == typeof(Services.GridInfo);
+        t == typeof(HoldingTabSettings) || t == typeof(SideProfile) || t == typeof(Services.GridInfo) || t == typeof(RotaryAxis);
 
     [GeneratedRegex("(?<=[a-z0-9])(?=[A-Z])")]
     private static partial Regex WordBoundary();

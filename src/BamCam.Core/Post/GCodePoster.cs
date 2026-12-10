@@ -56,6 +56,18 @@ public sealed partial class GCodePoster
     private ToolInfo? _toolContext;
 
     private sealed record Job(Part Part, MachineOp Op, Toolpath Toolpath, Matrix4 Copy, Point2 Origin);
+
+    /// <summary>The wrapping of each part that wraps (issue 54).</summary>
+    private readonly Dictionary<Part, RotaryMap> _maps = [];
+
+    /// <summary>The wrapping of the operation being written (kept after the last one, for the footer).</summary>
+    private RotaryMap? _wrap;
+
+    /// <summary>The index angle of the operation being written, added to the wrapped angle.</summary>
+    private double _indexAngle;
+
+    /// <summary>The machining origin of the operation being written (the wrapping works in drawing coordinates).</summary>
+    private Point2 _wrapOrigin;
     private sealed record ToolInfo(int Index, double Diameter, ToolProfile Profile, string Comment = "");
 
     private GCodePoster(CadDocument doc, PostProcessorDefinition post, List<Job> jobs, DateTime now)
@@ -64,6 +76,16 @@ public sealed partial class GCodePoster
         _post = post;
         _jobs = jobs;
         _now = now;
+        foreach (var part in jobs.Select(j => j.Part).Distinct())
+        {
+            var partPaths = jobs.Where(j => j.Part == part).Select(j => j.Toolpath).Distinct().ToList();
+            if (RotaryMap.Of(doc, part, partPaths, out var problem) is { } map)
+            {
+                _maps[part] = map;
+                if (map.CoverageHint(part, partPaths) is { } hint) _warnings.Add(hint);
+            }
+            else if (problem != null) _warnings.Add(problem);
+        }
         foreach (var src in new[] { post.PostProcessorMacros, doc.Machining.PostProcessorMacros })
         foreach (var line in (src ?? "").Split(['\r', '\n', '|'], StringSplitOptions.RemoveEmptyEntries))
         {
@@ -383,6 +405,9 @@ public sealed partial class GCodePoster
         foreach (var job in _jobs)
         {
             _job = job;
+            _wrap = _maps.GetValueOrDefault(job.Part);
+            _indexAngle = job.Op.RotaryIndex.Value ? job.Op.IndexAngle.Value : 0;
+            _wrapOrigin = job.Origin;
             sb.Append(Expand(_post.MOP)).Append("\r\n");
         }
         _job = null;
@@ -543,6 +568,14 @@ public sealed partial class GCodePoster
             if (s.Length > 0) sb.Append(s).Append("\r\n");
         }
 
+        // Index (issue 54): the rotary axis turns to the angle of the operation, with the tool at the clearance plane.
+        // When the part wraps, the angle turns the wrapped toolpath instead.
+        if (job.Op.RotaryIndex.Value && _wrap == null)
+        {
+            Line(Clearance());
+            Line(MoveLine(_post.Rapid, MoveKind.Rapid, new() { [job.Part.Rotary.Letter.ToString()[0]] = job.Op.IndexAngle.Value }, forceEmit: true));
+        }
+
         foreach (var m in job.Toolpath.Moves)
         {
             if (m.Kind != MoveKind.DrillCycle && inCanned)
@@ -589,6 +622,9 @@ public sealed partial class GCodePoster
                         inCanned = true;
                     }
                     var p = Out(m.To);
+                    // Wrapped: a drilling cycle knows no rotary axis, so the axis turns to the hole first.
+                    if (_wrap is { } w)
+                        Line(MoveLine(_post.Rapid, MoveKind.Rapid, new() { [w.Wrapped] = w.Wrapped == 'X' ? p.X : p.Y }));
                     var regs = new Dictionary<char, double> { ['X'] = p.X, ['Y'] = p.Y, ['Z'] = p.Z, ['R'] = m.Cycle.RetractZ, ['F'] = m.Feed };
                     var tpl = _post.Drill;
                     if (m.Cycle.TapPitch > 0)
@@ -891,11 +927,12 @@ public sealed partial class GCodePoster
         if (Math.Abs(sweep) < 1e-9) sweep = cw ? -Angles.TwoPi : Angles.TwoPi;
         var length = Math.Abs(sweep) * radius;
 
-        var asLines = _post.ArcOutput != ArcOutputMode.Normal || length < _post.MinimumArcLength || radius > _post.MaximumArcRadius;
+        // Wrapped round a rotary axis an arc is no arc any more: always lines.
+        var asLines = _post.ArcOutput != ArcOutputMode.Normal || length < _post.MinimumArcLength || radius > _post.MaximumArcRadius || _wrap != null;
         if (asLines)
         {
             var arc = new Arc2(center, radius, a0, sweep);
-            var n = _post.ArcOutput == ArcOutputMode.Normal ? 1 : arc.SegmentCount(Math.Max(_post.ArcToLinesTolerance, 1e-4));
+            var n = _post.ArcOutput == ArcOutputMode.Normal && _wrap == null ? 1 : arc.SegmentCount(Math.Max(_post.ArcToLinesTolerance, 1e-4));
             for (var i = 1; i <= n; i++)
             {
                 var t = (double)i / n;
@@ -926,10 +963,13 @@ public sealed partial class GCodePoster
     /// </summary>
     private string MoveLine(string template, MoveKind kind, Dictionary<char, double> regs, bool forceEmit = false, bool keepZ = false)
     {
+        // The tool height in the drawing, before wrapping makes it a radius.
+        var hasZ = regs.TryGetValue('Z', out var z);
+        if (_wrap is { } wrap) regs = Wrapped(regs, wrap);
         // Registers not set by this move keep their last values (so modal tokens print nothing).
         if (!forceEmit && kind is MoveKind.Rapid or MoveKind.Feed)
         {
-            var changes = regs.Where(r => r.Key is 'X' or 'Y' or 'Z')
+            var changes = regs.Where(r => r.Key is 'X' or 'Y' or 'Z' or 'A' or 'B' or 'C')
                 .Any(r => !_last.TryGetValue(r.Key, out var last) || last != Num(r.Value));
             if (!changes) return "";
         }
@@ -948,8 +988,25 @@ public sealed partial class GCodePoster
             i = end + 1;
         }
 
-        if (regs.TryGetValue('Z', out var z) && !keepZ) _posZ = z;
+        if (hasZ && !keepZ) _posZ = z;
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Registers of a move round the rotary axis (issue 54): the wrapped one (X or Y) becomes the angle of the rotary
+    /// axis, Z and the retract height R become distances from the axis.
+    /// </summary>
+    private Dictionary<char, double> Wrapped(Dictionary<char, double> regs, RotaryMap wrap)
+    {
+        var result = new Dictionary<char, double>(regs);
+        if (result.Remove(wrap.Wrapped, out var along))
+        {
+            var drawing = along + (wrap.Wrapped == 'X' ? _wrapOrigin.X : _wrapOrigin.Y);
+            result[wrap.Letter] = wrap.Angle(drawing) + _indexAngle;
+        }
+        foreach (var key in new[] { 'Z', 'R' })
+            if (result.TryGetValue(key, out var v)) result[key] = wrap.Radius(v);
+        return result;
     }
 
     private string RegisterToken(string token, Dictionary<char, double> regs)

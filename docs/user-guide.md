@@ -459,7 +459,7 @@ window shows the stock after the milling operations as a shaded 3D model, cut wi
 ball nose, bull nose, V-bit) and diameter. Material left above what an operation is meant to reach is coloured:
 yellow to red for rest material (corners the round tool cannot reach, holding tabs, roughing clearance), magenta
 where the tool cut below the target. Targets are the area of pockets, the cut band of profiles, drill holes and the
-surface of 3D profiles, each at its target depth. It shows what is selected in the drawing tree: one operation, all operations of a part, or (Machining, the drawing) all of them, and follows the tree while it is open; the check boxes on the left change the choice. The buttons below step through the moves one by one (◀ / ▶, or the
+surface of 3D profiles, each at its target depth. It shows what is selected in the drawing tree: one operation, all operations of a part, or (Machining, the drawing) all of them, and follows the tree while it is open; the check boxes on the left change the choice. With *Previous operations as cut* (on by default) a later operation starts on the material as the operations before it in the same part left it; these are cut first and not stepped through, so the counter and the start (Home) belong to the chosen operations. Without it the chosen ones start on the whole stock. The buttons below step through the moves one by one (◀ / ▶, or the
 arrow keys), jump to the start or end (Home / End) or play them (Space) at the speed chosen next to the buttons (1 to 1000 moves per second or as fast as possible); the counter shows the move and the total,
 with the operation and the G-code of the move, and the tool is drawn at its position with the shape it cuts with.
 *Cell size* is the edge length of the grid cells of the simulated material, which has one height per cell: smaller is
@@ -575,6 +575,33 @@ Special operations:
   pocket and profile), so that steps from 6 to 2
   to 1 mm are quick. Holding tabs, lead moves and the side profile are not used for the rest. CamBam ignores the value
   and cuts the whole outline.
+- **Rotary axis (4th axis)** (reported in issue 54; part properties ▸ *Rotary Axis*, and *Rotary Index* of each
+  operation). The drawing is made flat, as the surface of the part unrolled, with Z the height above the axis of
+  rotation plus *Axis Height* (0 when the surfaces are drawn at their radius; minus the radius when the outside of the
+  stock is drawn at Z 0).
+  - *Wrap* wraps all toolpaths of the part round the axis when the G-code is written: moves along the *Wrapped Axis*
+    (X: the rotary axis lies along Y; Y: it lies along X) become turns of the *Rotary Axis* (A, B or C), Z becomes the
+    distance from the axis, and arcs are written as lines (an arc on a cylinder is no arc). The wrapped axis itself is
+    not written: set it to the axis of rotation on the machine. *Mapping* Diameter keeps lengths true to size on a
+    cylinder of *Wrap Diameter* (0: the stock, twice the height of its surface above the axis), so one turn is π ×
+    diameter long and *From* turns to *Start Angle*; Range stretches *From*..*To* onto *Start Angle*..*End Angle*
+    (From and To both 0: the extent of the toolpaths), as the community plugin WrapGCode does. When with Diameter the
+    toolpaths cover most of a turn but not all (270° to 350°), the G-code and the simulation say so: the drawing is
+    then likely the whole surface, but shorter than a turn, and Range onto 0..360 is meant. *Reverse* turns the
+    other way round. Drilling cycles know no rotary axis: the axis turns to each hole first. The feed rate stays as
+    set (in mm/min for moves that only turn, the machine may read it as degrees/min).
+  - *Rotary Index* of an operation turns the rotary axis to its *Index Angle* before the operation, with the tool at
+    the clearance plane; the operation then machines in X, Y and Z as usual, so that one drawing can machine several
+    sides of a part (indexing). The axis stays at the angle until another operation turns it. With *Wrap* the index
+    angle turns the wrapped toolpath instead.
+  - The 3D simulation shows a part on the rotary axis as a cylinder round it, as large as the largest stock round the
+    axis, turned to the angle of the move with the tool upright above it. Wrapped operations cut it in angle and length,
+    operations with an index angle cut it with the part turned. All parts that use the rotary axis are one workpiece:
+    with *Previous operations as cut* a later operation starts on what the operations of all of them before it left.
+    Material behind a cut on a ray from the axis (an undercut) is not kept, an operation with an index angle is cut
+    with a flat end, and rest material is not coloured. *Add to Drawing* and *Save STL* give the cylinder in the
+    frame of the first chosen part. CamBam keeps the settings in the file but does not use them. Example:
+    `examples/Rotary axis.cb` (a shaft with both: wrapped features and indexed flats, holes and a keyway).
 - **Drilling with a custom script**: with *Drilling Method* Custom Script the drill operation writes the text of
   *Custom Script* at every hole instead of a canned cycle, as in CamBam, e.g. `G84 X$x Y$y Z$z R$r F$f P$p` for
   a tapping cycle with your own numbers. `|` starts a new line. Macros: `$x` `$y` position of the hole, `$z` target
@@ -814,6 +841,5 @@ These CamBam functions are not in BamCam yet. If one of them matters to you, say
 
 - **Import of 3DS and Gerber files.** STL, DXF, SVG, G-code, images and (with the plugin STEP/IGES Import) STEP and
   IGES can be imported.
-- **Rotary axis** (wrapping toolpaths around a cylinder for a 4th axis).
 - **Corner Overcut of the trochoidal profile (matmill).** The profile is cut without it, with a warning.
 - **Drawing on other planes than XY.** Shapes are drawn at Z = 0; they can be moved and rotated in 3D afterwards.

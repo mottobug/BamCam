@@ -552,6 +552,160 @@ public class ExampleDrawingsTests
     /// Sketches: a mounting plate whose size, corner radius and holes are driving dimensions of variables. The outline
     /// and the holes are two sketches, as an outside and an inside profile cut them.
     /// </summary>
+    /// <summary>The radius of the shaft of the rotary axis example, and its length.</summary>
+    private const double ShaftRadius = 20, ShaftLength = 140;
+
+    /// <summary>
+    /// The rotary (4th) axis (issue 54): one shaft, Ø 40 × 140, turning about Y. The part "Wrapped" is drawn as its surface
+    /// unrolled (X 0 to π × 40 all round, Z the radius, the axis at Z 0) and wraps X onto A: a helical groove, an
+    /// engraved wave, a waist as a 3D profile, a pocket, a star and four radial holes. The part "Indexed" is drawn in the
+    /// machine's own coordinates (the axis along Y at X -40, which its machining origin makes X 0) and turns the shaft
+    /// between operations: four flats at 0, 90, 180 and 270°, a cross hole at 0 and 90° and a keyway at 180°.
+    /// </summary>
+    private static CadDocument Rotary()
+    {
+        var round = 2 * Math.PI * ShaftRadius;
+        var doc = New("Rotary axis", new Point3(0, 0, 0), new Point3(round, ShaftLength, ShaftRadius), "Aluminium");
+        var wrapped = doc.ActivePart;
+        wrapped.Name = "Wrapped";
+        wrapped.Stock = new Stock { PMin = new Point3(0, 0, 0), PMax = new Point3(round, ShaftLength, ShaftRadius), Material = "Aluminium" };
+        wrapped.Rotary.Wrap = true; // X onto A, true to size on the stock (Ø 40)
+        var unrolled = new Layer("Wrapped (unrolled surface)");
+        var machine = new Layer("Indexed (machine coordinates)");
+        doc.Layers.Add(unrolled);
+        doc.Layers.Add(machine);
+
+        T On<T>(T op) where T : MachineOp
+        {
+            op.StockSurface.Set(ShaftRadius);
+            op.ClearancePlane.Set(ShaftRadius + 5);
+            return op;
+        }
+        int At(Layer layer, Entity e) => doc.AddEntity(e, layer).Id;
+        int Line(Layer layer, params Point2[] points) => At(layer, new PolylineEntity(Path2.FromPoints(points, false)));
+
+        // ---- wrapped: the unrolled surface
+        var helix = Line(unrolled, new(0, 26), new(round, 36));
+        var wave = Line(unrolled, Enumerable.Range(0, 49).Select(k => new Point2(round * k / 48, 42 + 1.5 * Math.Sin(4 * Math.PI * k / 48))).ToArray());
+        var waist = At(unrolled, Waist(round));
+        var pocket = At(unrolled, new RectEntity { LowerLeft = new Point3(15, 92, 0), Width = 30, Height = 12, CornerRadius = 3 });
+        var star = At(unrolled, new PolylineEntity(Path2.FromPoints(Enumerable.Range(0, 10).Select(k =>
+        {
+            var a = Math.PI / 2 + Math.PI * k / 5;
+            var r = k % 2 == 0 ? 7 : 3;
+            return new Point2(90 + r * Math.Cos(a), 98 + r * Math.Sin(a));
+        }).ToArray(), true)));
+        var radial = new PointListEntity();
+        for (var k = 0; k < 4; k++) radial.Points.Add(new Point3(round * k / 4, 114, 0));
+        var holes = At(unrolled, radial);
+
+        On(Op<ProfileOp>(doc, "Helical groove (one turn, 10 pitch)", 4, [helix], op =>
+        {
+            Depth(op, ShaftRadius - 2, 1);
+            op.InsideOutside.Set(InsideOutside.Inside);
+        }));
+        On(Op<EngraveOp>(doc, "Engraved wave all round", 2, [wave], op => Depth(op, ShaftRadius - 0.5, 0.5)));
+        On(Op<Profile3DOp>(doc, "Waist roughing (waterline)", 6, [waist], op =>
+        {
+            Depth(op, ShaftRadius - 6, 1.5);
+            op.Profile3DMethod.Set(Profile3DMethod.WaterlineRough);
+            op.RoughingClearance.Set(0.3);
+            op.StepOver.Set(0.4);
+            op.BoundaryMethod.Set(BoundaryMethod.BoundingBox);
+        }));
+        On(Op<Profile3DOp>(doc, "Waist finishing (lines round the shaft)", 4, [waist], op =>
+        {
+            Depth(op, ShaftRadius - 6, 6);
+            op.ToolProfile.Set(ToolProfile.BallNose);
+            op.Profile3DMethod.Set(Profile3DMethod.Horizontal);
+            op.RoughingFinishing.Set(RoughingFinishing.Finishing);
+            op.StepOver.Set(0.15);
+            op.Resolution.Set(0.2);
+            op.BoundaryMethod.Set(BoundaryMethod.BoundingBox);
+        }));
+        On(Op<PocketOp>(doc, "Pocket on the surface", 4, [pocket], op => Depth(op, ShaftRadius - 3, 1.5)));
+        On(Op<ProfileOp>(doc, "Star outline", 2, [star], op =>
+        {
+            Depth(op, ShaftRadius - 1, 0.5);
+            op.InsideOutside.Set(InsideOutside.Outside);
+        }));
+        On(Op<DrillOp>(doc, "Four radial holes (the axis turns to each)", 5, [holes], op =>
+        {
+            Depth(op, ShaftRadius - 10, 10);
+            op.PeckDistance.Set(3);
+            op.RetractHeight.Set(ShaftRadius + 2);
+            op.CutFeedrate.Set(150);
+        }));
+
+        // ---- indexed: the machine's coordinates, the axis along Y at X -40
+        var indexed = new Part { Name = "Indexed", MachiningOrigin = new OptionalPoint(new Point3(-40, 0, 0)) };
+        indexed.Stock = new Stock
+        {
+            PMin = new Point3(-40 - ShaftRadius, 0, -ShaftRadius), PMax = new Point3(-40 + ShaftRadius, ShaftLength, ShaftRadius), Material = "Aluminium",
+        };
+        doc.Parts.Add(indexed);
+        doc.ActivePartName = indexed.Name;
+        // A flat 4 below the top is 2 × √(20² − 16²) = 24 wide; the area goes off the end of the shaft.
+        var flat = At(machine, new RectEntity { LowerLeft = new Point3(-52, -10, 0), Width = 24, Height = 26 });
+        var cross = new PointListEntity();
+        cross.Points.Add(new Point3(-40, 8, 0));
+        var crossHole = At(machine, cross);
+        var keyway = Line(machine, new(-40, 122), new(-40, 134));
+        foreach (var angle in new[] { 0, 90, 180, 270 })
+            On(Op<FaceMillingOp>(doc, $"Flat at {angle}°", 6, [flat], op =>
+            {
+                Depth(op, ShaftRadius - 4, 2);
+                op.RotaryIndex.Set(true);
+                op.IndexAngle.Set(angle);
+            }));
+        foreach (var angle in new[] { 0, 90 })
+            On(Op<DrillOp>(doc, $"Cross hole at {angle}°", 5, [crossHole], op =>
+            {
+                Depth(op, -ShaftRadius - 1, ShaftRadius + 1);
+                op.PeckDistance.Set(4);
+                op.RetractHeight.Set(ShaftRadius + 2);
+                op.CutFeedrate.Set(150);
+                op.RotaryIndex.Set(true);
+                op.IndexAngle.Set(angle);
+            }));
+        On(Op<ProfileOp>(doc, "Keyway at 180°", 6, [keyway], op =>
+        {
+            Depth(op, ShaftRadius - 3, 1);
+            op.InsideOutside.Set(InsideOutside.Inside);
+            op.CutWidth.Set(6);
+            op.RotaryIndex.Set(true);
+            op.IndexAngle.Set(180);
+        }));
+        doc.ActivePartName = wrapped.Name;
+        return doc;
+    }
+
+    /// <summary>
+    /// The waist of the shaft, unrolled: the radius goes down from 20 to 14 and back between Y 50 and 86, all round
+    /// (X 0 to <paramref name="round"/>); a mesh of the surface, Z the radius.
+    /// </summary>
+    private static SurfaceEntity Waist(double round)
+    {
+        var s = new SurfaceEntity();
+        const int Nx = 64, Ny = 72;
+        for (var j = 0; j <= Ny; j++)
+        for (var i = 0; i <= Nx; i++)
+        {
+            var y = 50 + 36.0 * j / Ny;
+            var dip = Math.Sin(Math.PI * (y - 50) / 36);
+            s.Vertices.Add(new Point3(round * i / Nx, y, ShaftRadius - 6 * dip * dip));
+        }
+        for (var j = 0; j < Ny; j++)
+        for (var i = 0; i < Nx; i++)
+        {
+            var a = j * (Nx + 1) + i;
+            var c = a + Nx + 1;
+            s.Faces.AddRange([a, a + 1, c + 1]);
+            s.Faces.AddRange([a, c + 1, c]);
+        }
+        return s;
+    }
+
     private static CadDocument Sketches()
     {
         var doc = New("Sketch (mounting plate)", new Point3(-5, -5, -6), new Point3(105, 65, 0), "Aluminium");
@@ -652,7 +806,7 @@ public class ExampleDrawingsTests
     public static IEnumerable<object[]> Examples() =>
     [
         ["Profile"], ["Pocket"], ["Engrave"], ["V-Engrave"], ["Drilling"], ["Thread milling and tapping"], ["Drag knife"], ["Plasma"],
-        ["Turning"], ["Trochoidal milling (matmill)"], ["NC file"], ["Sketch (mounting plate)"], ["Helix profile"],
+        ["Turning"], ["Trochoidal milling (matmill)"], ["NC file"], ["Sketch (mounting plate)"], ["Helix profile"], ["Rotary axis"],
     ];
 
     private static CadDocument Build(string name) => name switch
@@ -670,6 +824,7 @@ public class ExampleDrawingsTests
         "NC file" => NcFile(),
         "Sketch (mounting plate)" => Sketches(),
         "Helix profile" => HelixProfile(),
+        "Rotary axis" => Rotary(),
         _ => throw new ArgumentException(name),
     };
 
