@@ -1,0 +1,83 @@
+# BamCam tutorial: the rotary (4th) axis – a shaft with wrapped features and indexed flats, holes and a keyway.
+# Steps: see docs/tutorials/README.md. The drawing is the example examples/Rotary axis.cb.
+
+title de: Vierte Achse: Wickeln und Indexieren | en: Fourth axis: wrapping and indexing
+order 20
+size 1280 720
+fps 25
+pace 1.4
+
+open ../../examples/Rotary axis.cb
+zoom
+caption de: Eine Welle mit 40 mm Durchmesser und 140 mm Länge, bearbeitet auf einer Drehachse, der vierten Achse | en: A shaft 40 mm across and 140 mm long, machined on a rotary axis, the fourth axis
+wait 0.5
+caption de: Rechts ist ihre Oberfläche abgewickelt gezeichnet: einmal rundum sind π mal 40, also knapp 126 mm | en: On the right its surface is drawn unrolled: once round is π times 40, just under 126 mm
+wait 1
+caption de: Z ist der Abstand von der Drehachse: die Oberfläche liegt bei Z 20 | en: Z is the distance from the axis of rotation: the surface is at Z 20
+wait 0.5
+
+# ---- wrapping
+tree Wrapped
+highlight properties
+caption de: Das Teil Wrapped wird gewickelt: unter Drehachse ist Wickeln eingeschaltet | en: The part Wrapped is wrapped: under Rotary Axis, Wrap is switched on
+property Rotary.Wrap
+wait 0.5
+caption de: Aus X wird die Drehachse A; die Achse selbst liegt entlang Y | en: X becomes the rotary axis A; the axis itself lies along Y
+property Rotary.WrappedAxis
+wait 0.3
+property Rotary.Letter
+wait 0.3
+caption de: Achshöhe 0: die Flächen sind in der Höhe ihres Radius gezeichnet | en: Axis height 0: the surfaces are drawn at the height of their radius
+property Rotary.AxisZ
+wait 0.3
+caption de: Abbildung Durchmesser: die Abwicklung ist maßhaltig auf dem Rohteil mit 40 mm | en: Mapping Diameter: the unrolled drawing is true to size on the stock of 40 mm
+property Rotary.Mapping
+wait 0.5
+highlight none
+
+caption de: Ganz normale Operationen: eine Schraubennut, eine Gravur, eine Taille als 3D-Profil, eine Tasche, ein Stern und vier Bohrungen | en: Quite ordinary operations: a helical groove, an engraving, a waist as a 3D profile, a pocket, a star and four holes
+highlight tree
+wait 2
+highlight none
+button Generate toolpaths (Ctrl+T)
+wait 2
+
+caption de: Im G-Code steht statt X der Drehwinkel A, Bögen werden zu Geraden | en: In the G-code the angle A takes the place of X, and arcs become straight lines
+gcode
+wait 2.5
+close
+
+caption de: Die Simulation zeigt die Welle rund, gedreht auf den Winkel jeder Bewegung | en: The simulation shows the shaft round, turned to the angle of each move
+tree Wrapped
+button 3D simulation (Ctrl+Shift+T)
+wait 6
+caption de: Das Werkzeug steht senkrecht, die Welle dreht sich darunter, wie auf der Maschine | en: The tool stays upright and the shaft turns beneath it, as on the machine
+wait 3
+close
+
+# ---- indexing
+caption de: Das Teil Indexed ist in Maschinenkoordinaten gezeichnet: die Drehachse liegt hier links bei X minus 40 | en: The part Indexed is drawn in the machine's coordinates: here the axis lies on the left at X minus 40
+wheel -40,3 4
+wait 1
+tree Flat at 90°
+highlight properties
+caption de: Jede Operation kann die Achse vorher auf einen Indexwinkel drehen, hier 90 Grad | en: Each operation can first turn the axis to an index angle, here 90 degrees
+property RotaryIndex
+wait 0.3
+property IndexAngle
+wait 0.5
+highlight none
+caption de: Danach fräst sie ganz normal in X, Y und Z: vier Planflächen, eine Querbohrung und eine Passfedernut | en: Then it machines quite normally in X, Y and Z: four flats, a cross hole and a keyway
+wait 1
+zoom
+
+caption de: Simuliert man nur die Passfedernut, sind alle Operationen davor schon gefräst, auch die des gewickelten Teils | en: Simulate only the keyway, and all operations before it are already cut, those of the wrapped part too
+tree Keyway at 180°
+button 3D simulation (Ctrl+Shift+T)
+wait 5
+caption de: Die Planflächen rundum, die Querbohrung und die Taille: eine Welle, ein Werkstück | en: The flats all round, the cross hole and the waist: one shaft, one workpiece
+wait 3
+close
+
+caption de: Die Zeichnung liegt den Beispielen bei: Rotary axis | en: The drawing comes with the examples: Rotary axis
+wait 1.5

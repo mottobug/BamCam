@@ -448,7 +448,7 @@ public sealed class SimulationView : Control
     /// <summary>The workpiece on the rotary axis as triangles, turned to the angle of the axis.</summary>
     private static TurnedModel RotaryModel(HeightField f, RotaryState rotary)
     {
-        var mesh = RotarySimulation.Mesh(f, rotary.Angle, 200);
+        var mesh = RotarySimulation.Mesh(f, rotary.Angle, 400);
         var tris = new float[mesh.Faces.Count * 3];
         for (var k = 0; k < mesh.Faces.Count; k++)
         {

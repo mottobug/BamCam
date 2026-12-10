@@ -290,18 +290,33 @@ public sealed partial class PropertyGrid : DockPanel
     /// it, the events are the same). False when the object has no such value.
     /// </summary>
     /// <summary>The label of a property as shown (translated), for a recorded tutorial to find its row; null if not shown.</summary>
-    public string? DisplayNameFor(string key) =>
-        _target == null ? null : NodesFor(_target, 0, "", null).FirstOrDefault(n => n.Key == key)?.Display;
+    public string? DisplayNameFor(string key) => FindNode(key)?.Display;
+
+    /// <summary>
+    /// The row of a property by its key; a member of a composite as "Parent.Member" (one level), whose parent is then
+    /// opened so that the row shows.
+    /// </summary>
+    private Node? FindNode(string key)
+    {
+        if (_target == null) return null;
+        var nodes = NodesFor(_target, 0, "", null).ToList();
+        var dot = key.IndexOf('.');
+        if (dot < 0) return nodes.FirstOrDefault(n => n.Key == key);
+        if (nodes.FirstOrDefault(n => n.Key == key[..dot]) is not { IsComposite: true } parent || parent.Get() is not { } value) return null;
+        if (_expanded.Add(parent.Key)) Rebuild();
+        Action<object>? replace = parent.Set == null ? null : v => Apply(parent, v);
+        return NodesFor(value, parent.Depth + 1, parent.Key + ".", replace).FirstOrDefault(n => n.Key == key);
+    }
 
     /// <summary>The text a value is shown with: for a choice of an enum its translated text, else the value as it is.</summary>
     public string ShownTextFor(string key, string text) =>
-        _target != null && NodesFor(_target, 0, "", null).FirstOrDefault(n => n.Key == key) is { Type.IsEnum: true } node
+        FindNode(key) is { Type.IsEnum: true } node
             ? Tr.T(EnumText(node.Type, text))
             : text;
 
     public bool SetForDiagnostics(string key, string text)
     {
-        if (_target == null || NodesFor(_target, 0, "", null).FirstOrDefault(n => n.Key == key) is not { } node) return false;
+        if (FindNode(key) is not { } node) return false;
         object? value = node.Type == typeof(bool) ? bool.Parse(text)
             : node.Type == typeof(int) ? int.Parse(text, Inv)
             : node.Type == typeof(double) ? double.Parse(text, NumberStyles.Float, Inv)
