@@ -358,10 +358,11 @@ public sealed partial class SketchTool
             }
             case ConstraintKind.Angle when _s.Geo(c.Refs[0]) is { } l1 && _s.Geo(c.Refs[1]) is { } l2:
             {
-                var a = Intersection(_s.P(l1.Points[0]), _s.P(l1.Points[1]), _s.P(l2.Points[0]), _s.P(l2.Points[1]))
-                        ?? (_s.P(l1.Points[0]) + _s.P(l2.Points[0])) * 0.5;
+                var vertex = Intersection(_s.P(l1.Points[0]), _s.P(l1.Points[1]), _s.P(l2.Points[0]), _s.P(l2.Points[1]));
+                var a = vertex ?? (_s.P(l1.Points[0]) + _s.P(l2.Points[0])) * 0.5;
                 labelAt = a + new Point2(c.LabelX, c.LabelY);
-                dc.DrawLine(new Pen(new SolidColorBrush(color), 1, DashStyle.Dot), ToScreen(a), ToScreen(labelAt));
+                if (vertex == null || !DrawAngleArc(dc, pen, color, a, labelAt, l1, l2))
+                    dc.DrawLine(new Pen(new SolidColorBrush(color), 1, DashStyle.Dot), ToScreen(a), ToScreen(labelAt));
                 break;
             }
             default:
@@ -415,7 +416,50 @@ public sealed partial class SketchTool
         _labels.Add((Label(dc, text, ToScreen(labelAt), color), c.Id));
     }
 
-    /// <summary>The point of the segment from <paramref name="p0"/> to <paramref name="p1"/> nearest to <paramref name="p"/>.</summary>
+    /// <summary>
+    /// The dimension arc of an angle: round the vertex through the label, between the two lines (on the side of the
+    /// vertex where the label is, as the angle of the line directions or its opposite, which is the same angle), with
+    /// extension lines from the lines out to the arc where they do not reach it. Returns false when the lines have no
+    /// length.
+    /// </summary>
+    private bool DrawAngleArc(DrawingContext dc, IPen pen, Color color, Point2 vertex, Point2 labelAt, SketchGeometry l1, SketchGeometry l2)
+    {
+        var d1 = _s.P(l1.Points[1]) - _s.P(l1.Points[0]);
+        var d2 = _s.P(l2.Points[1]) - _s.P(l2.Points[0]);
+        if (d1.Length < 1e-12 || d2.Length < 1e-12) return false;
+        var u1 = d1.Normalized();
+        var u2 = d2.Normalized();
+        // At least 20 pixels from the vertex, also while the label sits on it.
+        var pixel = 1 / Math.Max(Math.Abs(ToScreen(vertex + new Point2(1, 0)).X - ToScreen(vertex).X), 1e-12);
+        var r = Math.Max(Point2.Distance(vertex, labelAt), 20 * pixel);
+        var toLabel = Point2.Distance(vertex, labelAt) < 1e-12 ? u1 + u2 : (labelAt - vertex) * (1 / Point2.Distance(vertex, labelAt));
+        var bisector = u1 + u2;
+        if (bisector.Length < 1e-9) bisector = new Point2(-u1.Y, u1.X);
+        if (Point2.Dot(bisector, toLabel) < 0)
+        {
+            u1 = u1 * -1;
+            u2 = u2 * -1;
+        }
+        static double Turn(Point2 from, Point2 to) => Math.Atan2(from.X * to.Y - from.Y * to.X, Point2.Dot(from, to));
+        var start = Math.Atan2(u1.Y, u1.X);
+        var sweep = Turn(u1, u2);
+        // A label beside the angle: the arc goes on to it.
+        var t = toLabel.Length < 1e-12 ? sweep / 2 : Turn(u1, toLabel);
+        var lo = Math.Min(Math.Min(0, sweep), t);
+        var hi = Math.Max(Math.Max(0, sweep), t);
+        Point2 At(double angle) => vertex + new Point2(Math.Cos(start + angle), Math.Sin(start + angle)) * r;
+        var steps = Math.Max(2, (int)Math.Ceiling((hi - lo) / (Math.PI / 60)));
+        for (var k = 0; k < steps; k++)
+            dc.DrawLine(pen, ToScreen(At(lo + (hi - lo) * k / steps)), ToScreen(At(lo + (hi - lo) * (k + 1) / steps)));
+        foreach (var (line, end) in new[] { (l1, At(0)), (l2, At(sweep)) })
+        {
+            var nearest = Nearest(_s.P(line.Points[0]), _s.P(line.Points[1]), end);
+            if (Point2.Distance(nearest, end) > pixel) dc.DrawLine(pen, ToScreen(nearest), ToScreen(end));
+            dc.DrawEllipse(new SolidColorBrush(color), null, ToScreen(end), 2, 2);
+        }
+        return true;
+    }
+
     /// <summary>The area (square pixels) of the box round the sketch on the screen, at least 40 pixels each way.</summary>
     private double ScreenRoom()
     {
@@ -440,6 +484,7 @@ public sealed partial class SketchTool
         return Math.Max(maxX - minX, 40) * Math.Max(maxY - minY, 40);
     }
 
+    /// <summary>The point of the segment from <paramref name="p0"/> to <paramref name="p1"/> nearest to <paramref name="p"/>.</summary>
     private static Point2 Nearest(Point2 p0, Point2 p1, Point2 p)
     {
         var d = p1 - p0;
