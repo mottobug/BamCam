@@ -22,6 +22,8 @@ public interface IToolHost
     /// <summary>Whether the last snapped point is a point of an object (an end, a centre, ...), not of the grid.</summary>
     bool SnappedToObject => false;
     IReadOnlyList<Entity> WindowSelect(Point a, Point b, bool crossing);
+    /// <summary>A message for the message window (what a command did or left out).</summary>
+    void Log(string text) { }
 }
 
 /// <summary>Interactive mode of the drawing view (selection, drawing tools, ...).</summary>

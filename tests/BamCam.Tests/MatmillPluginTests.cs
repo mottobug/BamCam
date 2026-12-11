@@ -498,4 +498,20 @@ public class MatmillPluginTests
         foreach (var c in RectCorners)
             Assert.Contains(cuts, p => Point2.Distance(p, c) < Tool / 2 * Math.Sqrt(2) + 0.5);
     }
+
+    [Fact]
+    public void A_trochoidal_profile_of_an_open_outline_after_a_larger_tool_clears_its_inner_corner()
+    {
+        // Outside is to the right of the point order: here the quarter x > 0, y > 0, with the inner corner at the origin.
+        var (doc, op) = Operation<TrochoProfileOp>(Path2.FromPoints([new(60, 0), new(0, 0), new(0, 40)], closed: false));
+        op.InsideOutside.Set(InsideOutside.Outside);
+        op.PreviousToolDiameter.Set(20);
+        var tp = ToolpathGenerator.Generate(doc, op);
+        Assert.Empty(tp.Warnings);
+        var cuts = CutsAtBottom(tp);
+        Assert.NotEmpty(cuts);
+        Assert.All(cuts, p => Assert.True(p.Length < 20, $"{p} is not near the corner"));
+        Assert.All(cuts, p => Assert.True(p.X > Tool / 2 - 0.01 && p.Y > Tool / 2 - 0.01, $"{p} cuts into the outline"));
+        Assert.Contains(cuts, p => p.Length < Tool / 2 * Math.Sqrt(2) + 0.5);
+    }
 }

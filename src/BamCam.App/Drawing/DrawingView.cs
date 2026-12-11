@@ -114,6 +114,11 @@ public sealed partial class DrawingView : Control, IToolHost
 
     public void EndTool() => SetTool(null);
 
+    /// <summary>Raised when a tool has a message for the message window.</summary>
+    public event EventHandler<string>? Message;
+
+    public void Log(string text) => Message?.Invoke(this, text);
+
     public void SetPrompt(string? text)
     {
         _toolPrompt = text;

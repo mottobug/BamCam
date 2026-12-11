@@ -108,7 +108,12 @@ quadrants (diamond) and intersections (cross).
 **Changing objects** (Edit menu, right-click menu):
 
 - double-click an object (in the drawing or in the Drawing tab) to drag its points; Edit ▸ Polyline ▸ Edit Points for a table;
-- move (`Ctrl+M`; Shift keeps it horizontal, vertical or in 15° steps), rotate (`Ctrl+R`), resize (`Ctrl+E`),
+- move (`Ctrl+M`; Shift keeps it horizontal, vertical or in 15° steps), rotate (`Ctrl+R`: click the centre, a
+  reference point and the new angle, Ctrl in 15° steps; or type the angle and press Enter. `X`, `Y` and `Z` choose the
+  axis, e.g. `Ctrl+R`, `Y`, `90`, Enter stands a 3D object up. About X or Y the angle is typed, a click sets the
+  centre, else it is the centre of the selection; positive angles turn counter-clockwise looking at the axis from its
+  positive end. As in the numeric transform, objects with circles or arcs are left out with a warning when the turn
+  would take them out of the XY plane), resize (`Ctrl+E`),
   mirror, array copies, align (toolbar button with the arrow: left / centre / right / top / middle / bottom, to the
   last or first selected object, the selection, the drawing, the origin or the stock). *Align...* in the same menu
   (also Edit ▸ Transform ▸ Align) does X, Y and Z in one step, as CamBam's align dialog: for example left and bottom
@@ -567,11 +572,11 @@ Special operations:
   with a larger tool, a copy with a smaller tool and the larger one's diameter here cuts only what the larger tool
   could not reach: the corners it left round, narrow places, the inner corners of an outside profile, also beside open
   shapes. Each place is cut to the full depth, one after the other; a pocket goes down where the larger tool cleared
-  already and works from there into the rest. *Rest Overlap* (a part of the tool diameter, 0.25 by default) cuts that
+  already and works from there into the rest; a ring that lies wholly in the rest is reached along the ring cut before it, at depth. *Rest Overlap* (a part of the tool diameter, 0.25 by default) cuts that
   much further into what the larger tool cleared, so that the cuts of both tools overlap. A profile with a *Cut Width*
   wider than the tool adds passes beside the wall where one pass does not take all that is left. The larger operation is assumed to have cut the same outlines with the
   same *Roughing Clearance*; 0 switches it off. Right-click ▸ *Duplicate* an operation and give the copy a smaller
-  tool: the diameter of the original is filled in by itself (the message window says so; also for the trochoidal
+  tool, typed in or from a style: the diameter of the original is filled in by itself (the message window says so; also for the trochoidal
   pocket and profile), so that steps from 6 to 2
   to 1 mm are quick. Holding tabs, lead moves and the side profile are not used for the rest. CamBam ignores the value
   and cuts the whole outline.
@@ -621,7 +626,7 @@ Special operations:
   for Outside. *Clear Inside Corners* cuts it like a pocket between the shape and an offset of it, which reaches into
   inside corners (closed shapes only); *Corner Overcut* is not supported yet. *Previous Tool Diameter* (Rest Machining,
   0 = off; only in BamCam) makes both a rest machining after a larger tool, as for the pocket and the profile: the
-  pocket clears only the places that tool left, the profile only the inner corners on its side (closed shapes), each
+  pocket clears only the places that tool left, the profile only the inner corners on its side (also beside open shapes, on the side of their point order), each
   with slices as a small pocket; *Rest Overlap* reaches that much further into what the larger tool cleared, and *Duplicate* with a smaller tool fills it in. The operations and their parameters have
   matmill's names, so CamBam drawings with matmill operations open in BamCam, and drawings from BamCam open in CamBam
   with matmill installed. Example: `examples_to_test/Trochoidal pocket.cb`. BamCam's own earlier trochoidal pocket

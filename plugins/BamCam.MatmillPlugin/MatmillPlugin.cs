@@ -212,14 +212,18 @@ internal static class TrochoGenerator
         // Rest machining: only the corners a larger tool left, each cleared like a small pocket.
         if (Previous(ctx, op) is { } previous)
         {
-            if (paths.Any(p => !p.Closed)) Logger.warn("rest machining is for closed shapes; open ones are left out");
+            var (clear, overlap) = (op.RoughingClearance.Value, op.RestOverlap.Value * d);
             foreach (var shape in Polygons.BuildShapes(paths.Where(p => p.Closed), 1e-4))
             {
-                var areas = RestRegions.ProfileAreas(shape.Outer, !isInside, previous, d, op.RoughingClearance.Value, op.RestOverlap.Value * d)
-                    .Concat(shape.Holes.SelectMany(h => RestRegions.ProfileAreas(h, isInside, previous, d, op.RoughingClearance.Value, op.RestOverlap.Value * d)));
+                var areas = RestRegions.ProfileAreas(shape.Outer, !isInside, previous, d, clear, overlap)
+                    .Concat(shape.Holes.SelectMany(h => RestRegions.ProfileAreas(h, isInside, previous, d, clear, overlap)));
                 foreach (var area in areas)
                     if (RestPocket(ctx, op, area, Next()) is { } trajectory) trajectories.Add(trajectory);
             }
+            // Open shapes: Outside is to the right of the point order (reported in the cnc-aus-holz.at forum).
+            foreach (var open in paths.Where(p => !p.Closed))
+            foreach (var area in RestRegions.OpenProfileAreas(open, !isInside, previous, d, clear, overlap))
+                if (RestPocket(ctx, op, area, Next()) is { } trajectory) trajectories.Add(trajectory);
             if (trajectories.Count == 0) Logger.warn("the larger tool left nothing this tool can reach");
             return trajectories;
         }

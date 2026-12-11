@@ -119,7 +119,12 @@ public partial class MainWindow
                 break;
         }
         if (!changed) return;
-        foreach (var op in doc.Parts.SelectMany(p => p.Operations)) LibraryFiles.ApplyStyle(doc, op);
+        foreach (var op in doc.Parts.SelectMany(p => p.Operations))
+        {
+            LibraryFiles.ApplyStyle(doc, op);
+            // The tool taken after a question can make a duplicated operation rest machining.
+            RestAfterDuplicate(op);
+        }
         _session.NotifyChanged();
         Properties.Refresh();
     }

@@ -47,6 +47,23 @@ public readonly record struct Matrix4(
         return Identity with { M11 = c, M13 = -s, M31 = s, M33 = c };
     }
 
+    /// <summary>
+    /// Rotation by <paramref name="degrees"/> about the axis 'X', 'Y' or 'Z' through <paramref name="center"/>,
+    /// counter-clockwise looking from the positive end of the axis towards the origin (right-hand rule).
+    /// </summary>
+    public static Matrix4 Rotation(char axis, double degrees, Point3 center)
+    {
+        var angle = degrees * Math.PI / 180;
+        var rotation = char.ToUpperInvariant(axis) switch
+        {
+            'X' => RotationX(angle),
+            'Y' => RotationY(angle),
+            'Z' => RotationZ(angle),
+            _ => throw new ArgumentOutOfRangeException(nameof(axis)),
+        };
+        return Translation(-center.X, -center.Y, -center.Z) * rotation * Translation(center.X, center.Y, center.Z);
+    }
+
     public static Matrix4 RotationZ(double angle, Point2 center) =>
         Translation(-center.X, -center.Y) * RotationZ(angle) * Translation(center.X, center.Y);
 

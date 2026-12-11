@@ -62,6 +62,7 @@ public partial class MainWindow : Window
             PromptText.Text = text;
             PromptBar.IsVisible = !string.IsNullOrEmpty(text);
         };
+        View.Message += (_, text) => Log(text);
         View.ContextMenuRequested += (_, p) => _ = ShowViewContextMenu(p);
         View.EntityDoubleClicked += (_, ent) => EditInView(ent);
         Properties.CollectionEditRequested += (_, e) => EditPoints(e.Target, e.Property);
@@ -87,9 +88,6 @@ public partial class MainWindow : Window
                 // Enabled of an operation or part: the same for the others selected with it in the tree (one undo step).
                 if (key == nameof(Core.Cam.MachineOp.Enabled)) ApplyEnabledToTreeSelection(Properties.SelectedObject);
                 var toolEdit = key is nameof(Core.Cam.MachineOp.ToolNumber) or nameof(Core.Cam.MachineOp.ToolDiameter) && Properties.SelectedObject is Core.Cam.MachineOp;
-                // A smaller tool after Duplicate, typed in or from a style (reported in the cnc-aus-holz.at forum).
-                if ((toolEdit || key == nameof(Core.Cam.MachineOp.Style)) && Properties.SelectedObject is Core.Cam.MachineOp duplicated)
-                    RestAfterDuplicate(duplicated);
                 OnPropertyEdited(quietTool: toolEdit);
                 // The number of an operation: which tool it is (a diameter typed against it is asked about instead).
                 if (key == nameof(Core.Cam.MachineOp.ToolNumber) && Properties.SelectedObject is Core.Cam.MachineOp withTool
@@ -245,6 +243,9 @@ public partial class MainWindow : Window
             var changed = LibraryFiles.ApplyStyle(_session.Document, op);
             if (quietTool) changed.RemoveAll(n => n is "ToolNumber" or "ToolDiameter" or "ToolProfile");
             if (changed.Count > 0) Log(F("{0}: style values updated ({1}).", op.Name, string.Join(", ", changed)));
+            // A smaller tool after Duplicate, typed in or from a style (reported in the cnc-aus-holz.at forum): after the
+            // style is applied, so that its tool counts.
+            RestAfterDuplicate(op);
         }
         if (_session.Inspected is CadDocument)
             OnDocumentReplacedSettingsOnly();

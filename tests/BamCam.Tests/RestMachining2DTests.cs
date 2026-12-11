@@ -209,6 +209,44 @@ public class RestMachining2DTests
         }
     }
 
+    /// <summary>
+    /// Reported in the cnc-aus-holz.at forum: the tool still went down into the rest. With 1 mm after 6 mm, the inner
+    /// rings lie wholly in the rest and too far from where the outer one ends for a link: the tool now goes along the
+    /// outer ring at depth and over from there. Every move down, at every level, ends where the larger tool cleared.
+    /// </summary>
+    [Theory]
+    [InlineData(6, 2, 2, 0.4, 0.25)]
+    [InlineData(6, 2, 0.5, 0.4, 0.25)]
+    [InlineData(2, 1, 0.5, 0.4, 0.25)]
+    [InlineData(6, 1, 0.5, 0.4, 0.25)]
+    [InlineData(6, 2, 0.5, 0.8, 0.25)]
+    [InlineData(6, 2, 0.5, 0.4, 0)]
+    [InlineData(10, 2, 0.5, 0.4, 0.5)]
+    [InlineData(12, 6, 1, 0.4, 0.25)]
+    public void A_pocket_rest_goes_down_only_where_the_larger_tool_cleared(double previous, double tool, double increment, double stepOver, double overlap)
+    {
+        var (doc, rect) = Drawing();
+        var op = Op<PocketOp>(doc, rect, tool: tool, previous: previous);
+        op.DepthIncrement.Set(increment);
+        op.StepOver.Set(stepOver);
+        op.RestOverlap.Set(overlap);
+        var tp = ToolpathGenerator.Generate(doc, op);
+        Assert.Empty(tp.Warnings);
+        var moves = tp.Moves.Where(m => m.IsMotion).ToList();
+        var (p, r) = (previous / 2, tool / 2);
+        var downs = 0;
+        for (var i = 1; i < moves.Count; i++)
+        {
+            var (a, b) = (moves[i - 1].To, moves[i].To);
+            if (b.Z >= a.Z - 1e-6 || b.Z >= -1e-6) continue;
+            downs++;
+            // The larger tool's centre went everywhere in p..60-p × p..40-p: within p - r of that the smaller tool is in cleared space.
+            var nearest = new Point2(Math.Clamp(b.X, p, 60 - p), Math.Clamp(b.Y, p, 40 - p));
+            Assert.True(Point2.Distance(b.XY, nearest) <= p - r + 0.02, $"goes down at {b}, {Point2.Distance(b.XY, nearest):0.###} from what was cleared");
+        }
+        Assert.True(downs > 0);
+    }
+
     [Fact]
     public void An_outside_profile_cuts_into_the_inner_corner_only()
     {

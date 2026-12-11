@@ -66,6 +66,23 @@ public static class RestRegions
         return Polygons.BuildShapes(Polygons.Intersection(side, Polygons.Offset(rest, tool + clearance + Math.Max(0, overlap))));
     }
 
+    /// <summary>
+    /// The areas a smaller tool clears like a pocket to take the rest of an open profile: on the cut side of the open
+    /// <paramref name="line"/> (its right side when <paramref name="right"/>), bounded by the line itself, so that the
+    /// tool reaches into its inner corners but does not cross it.
+    /// </summary>
+    public static List<Shape> OpenProfileAreas(Path2 line, bool right, double previous, double tool, double clearance, double overlap = 0)
+    {
+        var rest = OpenProfileRest(line, right, previous, tool, clearance);
+        if (rest.Count == 0) return [];
+        var width = previous + tool + clearance + Math.Max(0, overlap) + 1;
+        var flat = line.Flatten(Tolerance.Chord);
+        var far = Polygons.OffsetOpenSide(line, width, right);
+        far.Reverse();
+        var side = Polygons.Union([Path2.FromPoints([.. flat, .. far], true)]);
+        return Polygons.BuildShapes(Polygons.Intersection(side, Polygons.Offset(rest, tool + clearance + Math.Max(0, overlap))));
+    }
+
     /// <summary>Removes slivers of numerical noise along walls the larger tool did reach.</summary>
     private static List<Path2> Clean(List<Path2> rest) =>
         rest.Count == 0 ? rest : Polygons.Offset(Polygons.Offset(rest, -Sliver), Sliver);

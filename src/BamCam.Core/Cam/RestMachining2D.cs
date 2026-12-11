@@ -196,6 +196,7 @@ internal static class RestMachining2D
             var prev = ctx.StockSurface;
             foreach (var z in levels)
             {
+                Loop? last = null;
                 for (var i = 0; i < group.Count; i++)
                 {
                     var near = mb.Position?.XY ?? group[i].Start;
@@ -208,8 +209,17 @@ internal static class RestMachining2D
                     {
                         var free = loop.Points.Where(Free).ToList();
                         if (free.Count > 0) loop = LoopTools.StartAt(group[i], free.MinBy(p => Point2.Distance(p, near)));
+                        // A ring wholly in the rest (reported in the cnc-aus-holz.at forum: it went down into the rest):
+                        // along the ring just cut, at depth, to where this one comes nearest, and over to it from there.
+                        else if (last is { Closed: true } && mb.Position is { } at && Math.Abs(at.Z - z) < 1e-9
+                                 && WalkTo(mb, last, group[i], z, maxCross, ctx.CutFeed) is { } over)
+                        {
+                            loop = LoopTools.StartAt(group[i], over);
+                            link = stepFeed;
+                        }
                     }
                     cutter.Cut(loop, z, prev, [], link);
+                    last = loop;
                 }
                 // An open piece starts again at its beginning on the next level.
                 if (!group[^1].Closed) mb.Retract();
@@ -219,5 +229,28 @@ internal static class RestMachining2D
             pos = mb.Position?.XY ?? pos;
         }
         ctx.Finish(tp);
+    }
+
+    /// <summary>
+    /// From the start of the ring <paramref name="cut"/> (just cut, where the tool is) along it to the point nearest to
+    /// <paramref name="next"/>, at <paramref name="z"/>. Returns the point of <paramref name="next"/> to go over to, or
+    /// null (nothing moved) when the rings come no nearer than <paramref name="maxCross"/>.
+    /// </summary>
+    private static Point2? WalkTo(MoveBuilder mb, Loop cut, Loop next, double z, double maxCross, double feed)
+    {
+        var (best, from, to) = (double.MaxValue, -1, default(Point2));
+        for (var j = 0; j < cut.Points.Count; j++)
+        foreach (var p in next.Points)
+        {
+            var d = Point2.Distance(cut.Points[j], p);
+            if (d < best - 1e-9) (best, from, to) = (d, j, p);
+        }
+        if (from < 0 || best > maxCross + 1e-9) return null;
+        // The shorter way round the ring.
+        var n = cut.Points.Count;
+        var forward = Enumerable.Range(1, from).Select(k => cut.Points[k]);
+        var backward = Enumerable.Range(1, n - from).Select(k => cut.Points[(n - k) % n]);
+        foreach (var p in from <= n - from ? forward : backward) mb.Line(p.ToPoint3(z), feed);
+        return to;
     }
 }
