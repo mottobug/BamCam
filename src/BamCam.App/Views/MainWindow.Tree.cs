@@ -214,8 +214,11 @@ public partial class MainWindow
                         if (t is Layer l) l.Visible = !l.Visible;
                         else if (t is Part p) p.Enabled = !p.Enabled;
                         else if (t is MachineOp op) op.Enabled = !op.Enabled;
+                        // Objects too, as in CamBam (reported in the cnc-aus-holz.at forum).
+                        else if (t is Entity entity) entity.Hidden = !entity.Hidden;
                     }
                 });
+                View.Invalidate();
                 e.Handled = true;
                 break;
             case Key.Delete:
@@ -717,6 +720,22 @@ public partial class MainWindow
     }
 
     /// <summary>
+    /// The context menu's Properties: the object in the properties, which are opened again when they were pushed (almost)
+    /// out of sight, and whose heading lights up (reported in the cnc-aus-holz.at forum: it seemed to do nothing).
+    /// </summary>
+    private void ShowProperties(Entity target)
+    {
+        _session.Inspect(target);
+        if (MainGrid.ColumnDefinitions[0].ActualWidth < 200) MainGrid.ColumnDefinitions[0].Width = new GridLength(310);
+        if (Properties.Parent is Grid left && Properties.Bounds.Height < 150)
+        {
+            left.RowDefinitions[0].Height = new GridLength(1, GridUnitType.Star);
+            left.RowDefinitions[2].Height = new GridLength(1.2, GridUnitType.Star);
+        }
+        Properties.Flash();
+    }
+
+    /// <summary>
     /// Context menu for selected drawing objects (drawing view and object tree): clipboard, point editing,
     /// properties and the complete Edit / Transform / Machining menus.
     /// </summary>
@@ -728,7 +747,7 @@ public partial class MainWindow
         if (target != null)
         {
             items.Add(Item(target is TextEntity ? "Edit _Text..." : "Edit In _Drawing", () => EditInView(target)));
-            items.Add(Item("P_roperties", () => _session.Inspect(target)));
+            items.Add(Item("P_roperties", () => ShowProperties(target)));
         }
         // Hidden objects are only reached in the tree: there they can be shown again.
         if (_session.Selection.Any(e => e.Hidden)) items.Add(Item("_Show", () => SetHidden(false)));

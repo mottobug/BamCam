@@ -89,4 +89,17 @@ public class AlignTests
         Assert.Equal(2, small.Bounds().Max.Z, 9);
         Assert.Equal((3.0, 3.0, 7.0, 7.0), Box(small));
     }
+
+    [Fact]
+    public void A_distance_moves_further_from_the_edge_lined_up_and_along_an_axis_left_as_it_is()
+    {
+        // Reported in the cnc-aus-holz.at forum, as in CamBam's Align dialog: centred on Y and moved along X at once.
+        var (doc, small, big) = Drawing();
+        Assert.True(Align.Apply(doc, [small, big], AlignX.None, AlignY.Center, AlignZ.None, AlignReference.LastSelected, new Point3(5, 2, 0)));
+        Assert.Equal((8.0, 20.0, 12.0, 24.0), Box(small));
+        Assert.Equal((20.0, 10.0, 40.0, 30.0), Box(big));
+
+        Assert.True(Align.Apply(doc, [small], AlignX.Left, AlignY.None, AlignZ.None, AlignReference.Origin, new Point3(1.5, 0, 0)));
+        Assert.Equal((1.5, 20.0, 5.5, 24.0), Box(small));
+    }
 }

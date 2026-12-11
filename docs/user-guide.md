@@ -117,7 +117,9 @@ quadrants (diamond) and intersections (cross).
   mirror, array copies, align (toolbar button with the arrow: left / centre / right / top / middle / bottom, to the
   last or first selected object, the selection, the drawing, the origin or the stock). *Align...* in the same menu
   (also Edit ▸ Transform ▸ Align) does X, Y and Z in one step, as CamBam's align dialog: for example left and bottom
-  to the origin, or the top of a model onto the top of the stock; it keeps the last choice;
+  to the origin, or the top of a model onto the top of the stock; it keeps the last choice. *Distance X*, *Y* and *Z*
+  move the objects that much further: away from the edge or centre lined up, or, on an axis set to None, from where
+  they are, e.g. centred on Y and 30 along X in one step;
 - **resize** (`Ctrl+E`): per axis X, Y, Z the current size, the new size and the percentage; with *Preserve Aspect
   Ratio* the switched-on axes scale alike. *mm → inch* and *inch → mm* scale by 1 / 25.4 or 25.4 in one click, for
   drawings in the other units. It scales about the centre of the selection or the drawing origin;
@@ -144,8 +146,10 @@ quadrants (diamond) and intersections (cross).
   near its end to extend it, Shift+click a piece to trim it;
 - **hide** single objects (right-click > Hide): they are no longer drawn, picked, snapped to or selected, but
   operations still cut them. In the drawing tree they are grey with *(hidden)*; select one there and right-click >
-  Show, or use View > Show All Objects. Hidden is saved in the drawing (CamBam shows such objects). Whole layers are
-  hidden with right-click on the layer in the tree.
+  Show, or use View > Show All Objects. In the tree `Space` hides and shows the selected objects (and layers) as in
+  CamBam. Hidden is saved in the drawing (CamBam shows such objects). Whole layers are hidden with right-click on the
+  layer in the tree. Right-click > *Properties* shows the object in the properties, whose heading lights up for a
+  moment (and opens them again if they were pushed out of sight).
 
 **Meshes and fills from outlines** (Draw menu). Select the shapes first; the results go to the active layer and are
 selected.

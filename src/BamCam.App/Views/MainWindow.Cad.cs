@@ -235,6 +235,13 @@ public partial class MainWindow
         public AlignZ Z { get; set; }
         [System.ComponentModel.Category("Align"), System.ComponentModel.DisplayName("Align to"), System.ComponentModel.Description("What the objects are aligned to: the last or first one selected stays where it is.")]
         public AlignReference Reference { get; set; }
+        // Reported in the cnc-aus-holz.at forum, as in CamBam's Align dialog.
+        [System.ComponentModel.Category("Distance"), System.ComponentModel.DisplayName("Distance X"), System.ComponentModel.Description("Moves the objects this much further along X: away from the edge or centre lined up, or, with None, from where they are.")]
+        public double DistanceX { get; set; }
+        [System.ComponentModel.Category("Distance"), System.ComponentModel.DisplayName("Distance Y"), System.ComponentModel.Description("Moves the objects this much further along Y: away from the edge or centre lined up, or, with None, from where they are.")]
+        public double DistanceY { get; set; }
+        [System.ComponentModel.Category("Distance"), System.ComponentModel.DisplayName("Distance Z"), System.ComponentModel.Description("Moves the objects this much further along Z: away from the edge or centre lined up, or, with None, from where they are.")]
+        public double DistanceZ { get; set; }
     }
 
     /// <summary>Edit ▸ Transform ▸ Align ▸ Align...: X, Y and Z in one step (as CamBam's Align dialog).</summary>
@@ -252,9 +259,10 @@ public partial class MainWindow
         _settings.AlignY = values.Y;
         _settings.AlignZ = values.Z;
         AlignTo = values.Reference;
-        if (values is { X: AlignX.None, Y: AlignY.None, Z: AlignZ.None }) return;
+        var distance = new Point3(values.DistanceX, values.DistanceY, values.DistanceZ);
+        if (values is { X: AlignX.None, Y: AlignY.None, Z: AlignZ.None } && distance == Point3.Zero) return;
         var ok = false;
-        _session.Execute(T("Align"), () => ok = Align.Apply(_session.Document, selected, values.X, values.Y, values.Z, values.Reference));
+        _session.Execute(T("Align"), () => ok = Align.Apply(_session.Document, selected, values.X, values.Y, values.Z, values.Reference, distance));
         if (!ok)
             Log(values.Reference == AlignReference.Stock ? T("Align: there is no stock.")
                 : T("Align: select at least two objects to align them to the first or last one."));

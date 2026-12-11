@@ -97,9 +97,12 @@ public static class Align
     /// <summary>
     /// Aligns along several axes in one step (as CamBam's Align dialog): each object of <paramref name="selected"/> is
     /// moved so that its bounding box lines up with the reference in X, Y and Z as chosen (None leaves that axis).
-    /// Returns false (nothing moved) when the reference is missing.
+    /// Returns false (nothing moved) when the reference is missing. <paramref name="distance"/> (reported in the
+    /// cnc-aus-holz.at forum, as in CamBam's Align dialog) moves them that much further along each axis: away from the
+    /// edge or centre lined up, or, on an axis left as it is, from where they are.
     /// </summary>
-    public static bool Apply(CadDocument doc, IReadOnlyList<Entity> selected, AlignX x, AlignY y, AlignZ z, AlignReference reference)
+    public static bool Apply(CadDocument doc, IReadOnlyList<Entity> selected, AlignX x, AlignY y, AlignZ z, AlignReference reference,
+        Point3 distance = default)
     {
         if (selected.Count == 0) return false;
         var anchor = Anchor(selected, reference);
@@ -110,7 +113,7 @@ public static class Align
             if (e == anchor) continue;
             var box = e.Bounds();
             if (box.IsEmpty) continue;
-            var d = Offset(box, target, x, y, z);
+            var d = Offset(box, target, x, y, z) + distance;
             if (d.Length > 1e-12) e.ApplyTransform(Matrix4.Translation(d.X, d.Y, d.Z));
         }
         return true;

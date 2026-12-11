@@ -54,9 +54,23 @@ public sealed partial class PropertyGrid : DockPanel
     /// <summary>Raised after a value was changed.</summary>
     public event EventHandler<string>? ValueChanged;
 
+    private static readonly IBrush BarBrush = new SolidColorBrush(Color.FromRgb(0xDC, 0xDC, 0xDC));
+    private static readonly IBrush FlashBrush = new SolidColorBrush(Color.FromRgb(0xFF, 0xE0, 0x70));
+    private readonly DockPanel _bar = new() { Background = BarBrush };
+
+    /// <summary>
+    /// Lets the heading light up for a moment, so that one sees where the properties are (the context menu's
+    /// Properties, reported in the cnc-aus-holz.at forum: it seemed to do nothing when they were shown already).
+    /// </summary>
+    public void Flash()
+    {
+        _bar.Background = FlashBrush;
+        Avalonia.Threading.DispatcherTimer.RunOnce(() => _bar.Background = BarBrush, TimeSpan.FromMilliseconds(700));
+    }
+
     public PropertyGrid()
     {
-        var bar = new DockPanel { Background = new SolidColorBrush(Color.FromRgb(0xDC, 0xDC, 0xDC)) };
+        var bar = _bar;
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(2) };
         buttons.Children.Add(_sortToggle);
         buttons.Children.Add(_helpToggle);
