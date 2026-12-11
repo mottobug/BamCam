@@ -86,6 +86,10 @@ public sealed partial class GCodePoster
             }
             else if (problem != null) _warnings.Add(problem);
         }
+        // A milling post plunges and retracts a laser and leaves it on in rapid moves.
+        if (Writes(post.FeedMove, 'Z'))
+            foreach (var op in jobs.Select(j => j.Op).Distinct().Where(o => o.ToolProfile.Value == ToolProfile.Laser))
+                _warnings.Add(Tr.F("Operation '{0}' uses a laser, but post processor '{1}' writes Z moves: choose GRBL Laser or GRBL Laser M3.", op.Name, post.Name));
         foreach (var src in new[] { post.PostProcessorMacros, doc.Machining.PostProcessorMacros })
         foreach (var line in (src ?? "").Split(['\r', '\n', '|'], StringSplitOptions.RemoveEmptyEntries))
         {
@@ -969,7 +973,8 @@ public sealed partial class GCodePoster
         // Registers not set by this move keep their last values (so modal tokens print nothing).
         if (!forceEmit && kind is MoveKind.Rapid or MoveKind.Feed)
         {
-            var changes = regs.Where(r => r.Key is 'X' or 'Y' or 'Z' or 'A' or 'B' or 'C')
+            // Only axes the template writes count: a laser post without Z leaves out the plunges and retracts.
+            var changes = regs.Where(r => r.Key is 'X' or 'Y' or 'Z' or 'A' or 'B' or 'C' && Writes(template, r.Key))
                 .Any(r => !_last.TryGetValue(r.Key, out var last) || last != Num(r.Value));
             if (!changes) return "";
         }
@@ -990,6 +995,23 @@ public sealed partial class GCodePoster
 
         if (hasZ && !keepZ) _posZ = z;
         return sb.ToString();
+    }
+
+    /// <summary>Whether a move template writes register <paramref name="reg"/> ({$x} or {$_x}, any case).</summary>
+    private static bool Writes(string template, char reg)
+    {
+        var r = char.ToLowerInvariant(reg);
+        var i = 0;
+        while ((i = template.IndexOf("{$", i, StringComparison.Ordinal)) >= 0)
+        {
+            i += 2;
+            var end = template.IndexOf('}', i);
+            if (end < 0) break;
+            var token = template.AsSpan(i, end - i).Trim().TrimStart('_');
+            if (token.Length == 1 && char.ToLowerInvariant(token[0]) == r) return true;
+            i = end + 1;
+        }
+        return false;
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.Serialization;
+using System.Xml.Linq;
 using BamCam.Core.Geometry;
 using BamCam.Core.Model;
 
@@ -145,6 +146,32 @@ internal static class CbFormat
             return LocalizedToEnglish.TryGetValue(text.Trim(), out var english) && TryParseEnum(enumType, english, out value);
         }
     }
+
+    /// <summary>
+    /// A tool profile element. Laser is BamCam's own: written as EndMill with the attribute bamcam="Laser", so that
+    /// CamBam (which knows no laser and would refuse an unknown value) still opens the file and sees an end mill.
+    /// </summary>
+    public static XElement ToolProfileElement(Core.Cam.ToolProfile profile)
+    {
+        var el = new XElement("ToolProfile", EnumText(profile == Core.Cam.ToolProfile.Laser ? Core.Cam.ToolProfile.EndMill : profile));
+        if (profile == Core.Cam.ToolProfile.Laser) MarkLaser(el);
+        return el;
+    }
+
+    /// <summary>Marks a ToolProfile element written as EndMill as BamCam's laser.</summary>
+    public static void MarkLaser(XElement el) => el.SetAttributeValue("bamcam", "Laser");
+
+    /// <summary>The tool profile of an element written by <see cref="ToolProfileElement"/>.</summary>
+    public static bool TryParseToolProfile(XElement el, out Core.Cam.ToolProfile profile)
+    {
+        profile = Core.Cam.ToolProfile.Unspecified;
+        if (IsLaser(el)) { profile = Core.Cam.ToolProfile.Laser; return true; }
+        if (!TryParseEnum(typeof(Core.Cam.ToolProfile), el.Value, out var p)) return false;
+        profile = (Core.Cam.ToolProfile)p;
+        return true;
+    }
+
+    public static bool IsLaser(XElement el) => (string?)el.Attribute("bamcam") == "Laser";
 
     public static string EnumText(object value)
     {

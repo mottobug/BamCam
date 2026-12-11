@@ -487,6 +487,20 @@ public sealed class SimulationView : Control
     {
         var lines = new List<(Core.Geometry.Point3, Core.Geometry.Point3)>();
         var r = tool.Radius;
+        if (tool.Profile == ToolProfile.Laser)
+        {
+            // A beam: the spot at the tip, focused from a lens above it, with the axis of the beam.
+            var lens = Math.Max(4 * r, length / 12);
+            lines.Add((new(0, 0, 0), new(0, 0, length)));
+            for (var k = 0; k < 32; k++)
+            {
+                double a0 = k * Math.PI / 16, a1 = (k + 1) * Math.PI / 16;
+                lines.Add((new(r * Math.Cos(a0), r * Math.Sin(a0), 0), new(r * Math.Cos(a1), r * Math.Sin(a1), 0)));
+                lines.Add((new(lens * Math.Cos(a0), lens * Math.Sin(a0), length), new(lens * Math.Cos(a1), lens * Math.Sin(a1), length)));
+                if (k % 8 == 0) lines.Add((new(r * Math.Cos(a0), r * Math.Sin(a0), 0), new(lens * Math.Cos(a0), lens * Math.Sin(a0), length)));
+            }
+            return lines;
+        }
         var shoulder = tool.HeightAt(r); // where the cutting part meets the shank
         var top = Math.Max(length, shoulder + r);
         Core.Geometry.Point3 Across(double d, double z) => new(d * across.X, d * across.Y, z);

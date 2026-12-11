@@ -359,7 +359,7 @@ public static class CbWriter
         el.Add(new XElement("ToolDiameter", CbFormat.Double(m.ToolDiameter)));
         if (!string.IsNullOrEmpty(m.ToolLibrary)) el.Add(new XElement("ToolLibrary", m.ToolLibrary));
         el.Add(new XElement("ToolNumber", CbFormat.Int(m.ToolNumber)));
-        el.Add(new XElement("ToolProfile", CbFormat.EnumText(m.ToolProfile)));
+        el.Add(CbFormat.ToolProfileElement(m.ToolProfile));
         if (m.VelocityMode != VelocityMode.Default) el.Add(new XElement("VelocityMode", CbFormat.EnumText(m.VelocityMode)));
         if (m.ArcCenterMode != ArcCenterMode.Default) el.Add(new XElement("ArcCenterMode", CbFormat.EnumText(m.ArcCenterMode)));
         if (m.MachiningOrigin.Point is { } o) el.Add(new XElement("MachiningOrigin", CbFormat.Pt2(o.XY)));
@@ -391,7 +391,7 @@ public static class CbWriter
         var el = new XElement("part", new XAttribute("Name", part.Name));
         el.Add(new XElement("machineops", part.Operations.Select(WriteOp)));
         el.Add(WriteStock(part.Stock));
-        el.Add(new XElement("ToolProfile", CbFormat.EnumText(part.ToolProfile)));
+        el.Add(CbFormat.ToolProfileElement(part.ToolProfile));
         if (!part.Enabled) el.Add(new XElement("Enabled", "false"));
         if (part.MachiningOrigin.Point is { } o) el.Add(new XElement("MachiningOrigin", CbFormat.Pt2(o.XY)));
         if (!string.IsNullOrEmpty(part.OutFile)) el.Add(new XElement("OutFile", part.OutFile));

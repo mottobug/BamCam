@@ -94,7 +94,7 @@ public static class LibraryFiles
                     case "Index": tool.Index = CbFormat.ParseInt(v); break;
                     case "Diameter": tool.Diameter = CbFormat.ParseDouble(v); break;
                     case "ToolProfile":
-                        if (CbFormat.TryParseEnum(typeof(ToolProfile), v, out var p)) tool.ToolProfile = (ToolProfile)p;
+                        if (CbFormat.TryParseToolProfile(c, out var p)) tool.ToolProfile = p;
                         break;
                     case "Flutes": tool.Flutes = CbFormat.ParseInt(v); break;
                     case "FluteLength": tool.FluteLength = CbFormat.ParseDouble(v); break;
@@ -140,7 +140,7 @@ public static class LibraryFiles
             var el = new XElement("ToolDefinition", new XAttribute("Name", t.Name),
                 new XElement("Index", t.Index),
                 new XElement("Diameter", D(t.Diameter)),
-                new XElement("ToolProfile", t.ToolProfile),
+                CbFormat.ToolProfileElement(t.ToolProfile),
                 new XElement("Flutes", t.Flutes),
                 new XElement("FluteLength", D(t.FluteLength)),
                 new XElement("Length", D(t.Length)),

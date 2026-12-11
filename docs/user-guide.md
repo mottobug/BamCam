@@ -456,7 +456,7 @@ toolpaths again after moving a clamp.
 
 **3D simulation** (Machining ▸ 3D Simulation, `Ctrl+Shift+T`, toolbar button next to *Generate*): a separate
 window shows the stock after the milling operations as a shaded 3D model, cut with the real tool shape (end mill,
-ball nose, bull nose, V-bit) and diameter. Material left above what an operation is meant to reach is coloured:
+ball nose, bull nose, V-bit; a laser as a beam) and diameter. Material left above what an operation is meant to reach is coloured:
 yellow to red for rest material (corners the round tool cannot reach, holding tabs, roughing clearance), magenta
 where the tool cut below the target. Targets are the area of pockets, the cut band of profiles, drill holes and the
 surface of 3D profiles, each at its target depth. It shows what is selected in the drawing tree: one operation, all operations of a part, or (Machining, the drawing) all of them, and follows the tree while it is open; the check boxes on the left change the choice. With *Previous operations as cut* (on by default) a later operation starts on the material as the operations before it in the same part left it; these are cut first and not stepped through, so the counter and the start (Home) belong to the chosen operations. Without it the chosen ones start on the whole stock. The buttons below step through the moves one by one (◀ / ▶, or the
@@ -692,6 +692,24 @@ Special operations:
   programs (*Maximum Lines* of the post processor). `G38.3` raises no alarm
   without contact, so set *Probe Depth* large enough to reach the material (the instructions use 100 mm at
   *Probe Feedrate* 150).
+- **Laser** (diode and CO2 lasers on GRBL): machine with the usual operations (Engrave along lines, Profile for
+  cutting out, Pocket or Fill Region for areas) with a tool of the *Tool Profile* *Laser* whose diameter is the
+  spot size (for example 0.1 mm; set it in the tool library or in the operation). The 3D simulation shows it as a
+  beam and cuts a groove as wide as the spot down to the depth of the operation. CamBam knows no laser: the drawing
+  stores it as an end mill with a mark only BamCam reads, so CamBam still opens the file and sees an end mill.
+  Choose one of the post processors *GRBL Laser* or *GRBL Laser M3* (Machining ▸ Post Processor). Both write no Z moves: plunges and retracts
+  are left out, and every depth pass becomes one more pass along the shape (for example *Target Depth* -1 with
+  *Depth Increment* 0.5 gives two passes). The laser power is the *Spindle Speed* of the operation, written as S
+  (1000 is full power with the GRBL default `$30=1000`).
+  - *GRBL Laser* switches the laser on once per operation with `M4 S…` and needs laser mode (`$32=1`): then G0 moves
+    switch the laser off by themselves and the power follows the speed, so corners do not burn darker.
+  - *GRBL Laser M3* switches the laser on with `M3 S…` where a cut goes below the stock surface and off with `M5` at
+    its end. It also works without laser mode, but GRBL stops briefly at each switch, which can leave dots. Give the
+    operations a *Target Depth* below the *Stock Surface* (e.g. -0.1), otherwise the laser is never switched on.
+
+  An operation with a laser tool and a post processor that writes Z moves (a milling post) gives a warning when the
+  G-code is written: such a post would plunge and retract the laser and leave it on during rapid moves.
+  Drilling operations write nothing with these posts. Wear laser safety glasses and try new settings on scrap first.
 
 ## 5. Printing and export
 

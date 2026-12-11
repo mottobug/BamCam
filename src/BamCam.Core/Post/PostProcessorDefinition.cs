@@ -233,6 +233,10 @@ public sealed class PostProcessorDefinition
             VelocityModeConstantVelocity = "",
             NumberFormat = "0.0##",
         };
+        // Diode and CO2 lasers on GRBL: no Z moves (plunges and retracts are left out, every depth pass is one more
+        // pass along the shape), the power is the spindle speed of the operation (S, up to $30).
+        yield return Laser("GRBL Laser", dynamic: true);
+        yield return Laser("GRBL Laser M3", dynamic: false);
         yield return new PostProcessorDefinition
         {
             Name = "GRBL Plasma",
@@ -281,6 +285,42 @@ public sealed class PostProcessorDefinition
                                    " -F \"fupload=@{$outfile}\" http://192.168.4.1/fupload",
         };
     }
+
+    /// <summary>
+    /// A GRBL laser post. <paramref name="dynamic"/>: M4 once per operation, for laser mode ($32=1), where G0 switches
+    /// the laser off and the power follows the speed. Otherwise M3 at the start of each cut (below the stock surface)
+    /// and M5 at its end, which also works without laser mode.
+    /// </summary>
+    private static PostProcessorDefinition Laser(string name, bool dynamic) => new()
+    {
+        Name = name,
+        Header = "{$comment} {$cbfile.name} {$date} {$endcomment}\r\n{$cbfile.header}\r\n{$units} {$distancemode} G17\r\nM5",
+        Footer = "M5\r\n{$cbfile.footer}\r\n{$endrewind}",
+        MOP = dynamic
+            ? "{$comment} {$mop.name} {$endcomment}\r\n{$mop.header}\r\n{$spindle} {$s}\r\n{$blocks}\r\n{$mop.footer}"
+            : "{$comment} {$mop.name} {$endcomment}\r\n{$mop.header}\r\n{$blocks}\r\n{$mop.footer}",
+        StartCut = dynamic ? "" : "M3 {$s}",
+        EndCut = dynamic ? "" : "M5",
+        SpindleCW = dynamic ? "M4" : "M3",
+        SpindleCCW = dynamic ? "M4" : "M3",
+        ToolChange = "",
+        ToolTableItem = "",
+        Rapid = "{$g0} {$_x} {$_y} {$_a} {$_b} {$_c}",
+        FeedMove = "{$g1} {$_f} {$_x} {$_y} {$_a} {$_b} {$_c}",
+        ArcCW = "{$g2} {$_f} {$_x} {$_y} {$i} {$j}",
+        ArcCCW = "{$g3} {$_f} {$_x} {$_y} {$i} {$j}",
+        // A hole is no shape for a laser: drilling operations write nothing.
+        Drill = "",
+        DrillDwell = "",
+        DrillPeck = "",
+        Tap = "",
+        CannedCycleStart = "",
+        CannedCycleEnd = "",
+        VelocityModeExactStop = "",
+        VelocityModeConstantVelocity = "",
+        TorchOn = (dynamic ? "M4" : "M3") + " {$s}",
+        NumberFormat = "0.0##",
+    };
 
     public PostProcessorDefinition Clone()
     {

@@ -4,7 +4,8 @@ namespace BamCam.Core.Cam;
 
 // Enum member names (or [EnumMember] values) match the strings used in project files.
 
-public enum ToolProfile { Unspecified, EndMill, BullNose, BallNose, VCutter, Drill, Lathe }
+/// <summary>Shape of a tool. Laser (BamCam only, CamBam reads it as Unspecified): a beam whose spot is the diameter.</summary>
+public enum ToolProfile { Unspecified, EndMill, BullNose, BallNose, VCutter, Drill, Lathe, Laser }
 
 public enum InsideOutside { Inside, Outside }
 

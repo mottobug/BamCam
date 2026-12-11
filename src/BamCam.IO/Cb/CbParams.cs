@@ -88,6 +88,7 @@ internal static class CbParams
         {
             param.RawXml = new XElement(el);
         }
+        if (type == typeof(ToolProfile) && CbFormat.IsLaser(el)) param.BoxedValue = ToolProfile.Laser;
     }
 
     private static void KeepUnknownChildren(ICamParam param, XElement el, params string[] known)
@@ -197,6 +198,10 @@ internal static class CbParams
             case OptionalPoint op: if (op.Point is { } p) el.Value = CbFormat.Pt3(p); break;
             case Matrix4 m: el.Add(new XAttribute("m", CbFormat.Matrix(m))); break;
             case Point2 p2: el.Value = CbFormat.Pt2(p2); break;
+            case ToolProfile.Laser:
+                el.Value = CbFormat.EnumText(ToolProfile.EndMill);
+                CbFormat.MarkLaser(el);
+                break;
             case Enum e: el.Value = CbFormat.EnumText(e); break;
             case { } other: el.Value = other.ToString() ?? ""; break;
         }

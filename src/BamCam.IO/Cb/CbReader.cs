@@ -346,7 +346,7 @@ public static class CbReader
                 case "ToolLibrary": m.ToolLibrary = v; break;
                 case "ToolNumber": m.ToolNumber = CbFormat.ParseInt(v); break;
                 case "ToolProfile":
-                    if (CbFormat.TryParseEnum(typeof(ToolProfile), v, out var tp)) m.ToolProfile = (ToolProfile)tp;
+                    if (CbFormat.TryParseToolProfile(c, out var tp)) m.ToolProfile = tp;
                     break;
                 case "MachiningOrigin": m.MachiningOrigin = string.IsNullOrWhiteSpace(v) ? OptionalPoint.None : new OptionalPoint(CbFormat.ParsePoint3(v)); break;
                 case "VelocityMode":
@@ -373,7 +373,7 @@ public static class CbReader
                     break;
                 case "Stock": ReadStock(part.Stock, c); break;
                 case "ToolProfile":
-                    if (CbFormat.TryParseEnum(typeof(ToolProfile), v, out var tp)) part.ToolProfile = (ToolProfile)tp;
+                    if (CbFormat.TryParseToolProfile(c, out var tp)) part.ToolProfile = tp;
                     break;
                 case "MachiningOrigin": part.MachiningOrigin = string.IsNullOrWhiteSpace(v) ? OptionalPoint.None : new OptionalPoint(CbFormat.ParsePoint3(v)); break;
                 case "Enabled": part.Enabled = CbFormat.ParseBool(v, true); break;

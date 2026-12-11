@@ -1211,6 +1211,8 @@
   "XMode Diameter": "X-Modus Durchmesser",
   "XMode Radius": "X-Modus Radius",
   "Lathe": "Drehen",
+  "Laser": "Laser",
+  "Operation '{0}' uses a laser, but post processor '{1}' writes Z moves: choose GRBL Laser or GRBL Laser M3.": "Operation '{0}' verwendet einen Laser, aber der Postprozessor '{1}' schreibt Z-Bewegungen: GRBL Laser oder GRBL Laser M3 wählen.",
   "Output": "Ausgabe",
   "Line Numbering": "Zeilennummern",
   "Add Line Numbers": "Zeilennummern hinzufügen",
