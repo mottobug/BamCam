@@ -381,7 +381,8 @@ public sealed class SimulationWindow : Window
         var priorOps = prior.Select(p => p.Op).ToHashSet();
         _pre = _moves.TakeWhile(m => priorOps.Contains(m.Op)).Count();
         _rotary = rotary;
-        _view.Rotary = rotary ? new SimulationView.RotaryState(_pre > 0 ? _moves[_pre - 1].Angle ?? 0 : 0, null) : null;
+        _view.RotaryAlongX = rotary && part!.Rotary.WrappedAxis == WrappedAxis.Y;
+        _view.Rotary =rotary ? new SimulationView.RotaryState(_pre > 0 ? _moves[_pre - 1].Angle ?? 0 : 0, null) : null;
         _field = field;
         // About 40 copies, at most ~200 MB in all.
         var maxCopies = (int)Math.Clamp(200_000_000L / (4L * field.Z.Length), 0, 40);
@@ -644,7 +645,7 @@ public sealed class SimulationWindow : Window
         }
         // On a rotary axis: the cylinder where the first checked part has its axis, at the angle 0.
         if (_rotary && _ops.FirstOrDefault(o => o.Box.IsChecked == true).Op is { } first && _doc.Parts.FirstOrDefault(p => p.Operations.Contains(first)) is { } part)
-            return RotarySimulation.ToSurface(field, _doc, part);
+            return RotarySimulation.ToSurface(field, _doc, part, maxNodes: 1500);
         return MillingSimulation.ToSurface(field);
     }
 

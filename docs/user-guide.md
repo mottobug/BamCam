@@ -477,7 +477,9 @@ finer and slower. At most 4000 cells fit along a side; a smaller size is enlarge
 simulation itself; by default it is half a cell. **Add to Drawing** puts the material as it is at the move shown on a
 new layer as a surface (a closed mesh through the centres of the cells, with sides and bottom), for example for a 3D
 profile; **Save STL...** writes the same mesh as a binary STL file. Fields with more than a million triangles are
-thinned to every second or third cell. Left drag rotates, right drag moves, the wheel zooms; dragged down past the
+thinned to every second or third cell. While the view moves it shows a coarser grid (every few cells); a moment
+after it rests, it is drawn again with up to 1500 cells along a side, so a smaller cell size shows finer detail. The
+axes in the lower left corner turn with the view. Left drag rotates, right drag moves, the wheel zooms; dragged down past the
 side view, it looks at the stock from below. The simulation is 3-axis (no undercuts). Plasma cuts through the stock
 as wide as its kerf (without stock the sheet is as thick as in the cut data, else 1); the drag knife is not shown.
 **Both sides:** 3D profiles with *Back Face* are cut with the part turned over. The simulation turns their moves back
@@ -608,7 +610,8 @@ Special operations:
     operations with an index angle cut it with the part turned. All parts that use the rotary axis are one workpiece:
     with *Previous operations as cut* a later operation starts on what the operations of all of them before it left.
     Material behind a cut on a ray from the axis (an undercut) is not kept, an operation with an index angle is cut
-    with a flat end, and rest material is not coloured. *Add to Drawing* and *Save STL* give the cylinder in the
+    with a flat end, and rest material is not coloured. The cylinder tilts all round, without a stop, and is shown in
+    the machine frame (X, Y, Z as on the machine). *Add to Drawing* and *Save STL* give the cylinder in the
     frame of the first chosen part. CamBam keeps the settings in the file but does not use them. Example:
     `examples/Rotary axis.cb` (a shaft with both: wrapped features and indexed flats, holes and a keyway).
 - **Drilling with a custom script**: with *Drilling Method* Custom Script the drill operation writes the text of

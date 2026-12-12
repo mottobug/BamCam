@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using BamCam.Core.Cam;
 using BamCam.Core.Simulation;
 using System.Runtime.InteropServices;
@@ -82,6 +83,29 @@ public sealed class SimulationView : Control
     /// </summary>
     public RotaryState? Rotary { get; set; }
 
+    /// <summary>
+    /// The axis of rotation lies along X (Y is the wrapped axis): the workpiece is shown in the machine frame, its
+    /// across and along directions swapped.
+    /// </summary>
+    public bool RotaryAlongX { get; set; }
+
+    // Moving the view or playing renders a coarse grid at once; once it rests, the full grid follows.
+    private const int CoarseNodes = 300, CoarseRotaryNodes = 400, FineNodes = 1500;
+    private bool _fine;
+    private DispatcherTimer? _fineTimer;
+
+    private void FineLater()
+    {
+        _fineTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) =>
+        {
+            _fineTimer!.Stop();
+            _fine = true;
+            InvalidateVisual();
+        });
+        _fineTimer.Stop();
+        _fineTimer.Start();
+    }
+
     /// <summary>The outline of the turning tool, as lines in drawing coordinates (with <see cref="Turned"/>).</summary>
     public List<(Core.Geometry.Point3 From, Core.Geometry.Point3 To)>? TurnedTool { get; set; }
 
@@ -122,10 +146,21 @@ public sealed class SimulationView : Control
         var d = e.GetPosition(this) - _dragStart;
         if (_rotating)
         {
-            _yaw = _dragFrom.Yaw - d.X * 0.01;
-            // A turned part can also be seen from below.
-            // Past 90° from below: the underside of a part cut from both sides (back face); the turned part all round.
-            _pitch = Math.Clamp(_dragFrom.Pitch - d.Y * 0.01, _turned != null || Rotary != null ? -Math.PI / 2 : 0, Math.PI);
+            // Seen upside down (Z pointing down on the screen), turning about Z runs the other way: the object keeps
+            // following the mouse.
+            var yawSign = Math.Sin(_dragFrom.Pitch) < 0 ? -1 : 1;
+            _yaw = _dragFrom.Yaw - yawSign * d.X * 0.01;
+            var pitch = _dragFrom.Pitch - d.Y * 0.01;
+            if (_turned != null || Rotary != null)
+                // A turned or wrapped part is a closed body: it tilts all round, without a stop.
+                _pitch = Math.IEEERemainder(pitch, 2 * Math.PI);
+            else
+            {
+                // A block from above down to below (the underside of a part cut from both sides, back face).
+                _pitch = Math.Clamp(pitch, 0, Math.PI);
+                // At the stop the drag starts afresh, so that moving back tilts at once.
+                if (_pitch != pitch) RestartDrag(e.GetPosition(this));
+            }
             InvalidateVisual();
         }
         else if (_panning)
@@ -133,6 +168,12 @@ public sealed class SimulationView : Control
             _pan = _dragFrom.Pan + d;
             InvalidateVisual();
         }
+    }
+
+    private void RestartDrag(Point at)
+    {
+        _dragStart = at;
+        _dragFrom = (_yaw, _pitch, _pan);
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -161,11 +202,21 @@ public sealed class SimulationView : Control
         }
         int[] pixels;
         List<(Point, Point)> toolLines;
+        var fine = _fine;
+        _fine = false;
         try
         {
-            (pixels, toolLines) = _turned is { } turned ? DrawTurned(turned, w, h)
-                : Rotary is { } rotary ? DrawTurned(RotaryModel(_field!, rotary), w, h, RotaryTool(rotary))
-                : Draw(_field!, w, h);
+            if (_turned is { } turned) (pixels, toolLines) = DrawTurned(turned, w, h);
+            else
+            {
+                var coarse = Rotary != null ? CoarseRotaryNodes : CoarseNodes;
+                var finer = Math.Max(_field!.Nx, _field.Ny) > coarse;
+                var nodes = fine && finer ? FineNodes : coarse;
+                (pixels, toolLines) = Rotary is { } rotary
+                    ? DrawTurned(RotaryModel(_field, rotary, nodes, RotaryAlongX), w, h, RotaryTool(rotary))
+                    : Draw(_field, w, h, nodes);
+                if (!fine && finer) FineLater();
+            }
         }
         catch (Exception ex)
         {
@@ -180,6 +231,59 @@ public sealed class SimulationView : Control
         context.DrawImage(_bitmap, new Rect(0, 0, w, h));
         var pen = new Pen(new SolidColorBrush(Color.FromRgb(0, 220, 255)), 1.5);
         foreach (var (a, b) in toolLines) context.DrawLine(pen, a, b);
+        DrawTriad(context);
+    }
+
+    private static readonly (double X, double Y, double Z, string Label, IBrush Brush)[] TriadAxes =
+    [
+        (1, 0, 0, "X", Brushes.Red),
+        (0, 1, 0, "Y", Brushes.Lime),
+        (0, 0, 1, "Z", Brushes.DodgerBlue),
+    ];
+
+    /// <summary>X, Y and Z in the lower left corner, turning with the view (as in the drawing).</summary>
+    private void DrawTriad(DrawingContext dc)
+    {
+        const double length = 34, margin = 56;
+        var c = new Point(margin, Bounds.Height - margin);
+        double cy = Math.Cos(_yaw), sy = Math.Sin(_yaw), cp = Math.Cos(_pitch), sp = Math.Sin(_pitch);
+        (Point Tip, double Depth) Tip((double X, double Y, double Z, string, IBrush) a)
+        {
+            var ry = sy * a.X + cy * a.Y;
+            return (new Point(c.X + (cy * a.X - sy * a.Y) * length, c.Y - (ry * cp + a.Z * sp) * length), -ry * sp + a.Z * cp);
+        }
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(40, 128, 128, 128)), null, c, length + 14, length + 14);
+        // Axes pointing away from the viewer first, so that the nearer ones are drawn over them.
+        foreach (var axis in TriadAxes.OrderBy(a => Tip(a).Depth))
+        {
+            var (tip, depth) = Tip(axis);
+            var pen = new Pen(axis.Brush, 2);
+            var along = tip - c;
+            var l = Math.Sqrt(along.X * along.X + along.Y * along.Y);
+            if (l > 4)
+            {
+                dc.DrawLine(pen, c, tip);
+                var u = along / l;
+                var n = new Vector(-u.Y, u.X);
+                var head = new StreamGeometry();
+                using (var ctx = head.Open())
+                {
+                    ctx.BeginFigure(tip + u * 2, true);
+                    ctx.LineTo(tip - u * 7 + n * 4);
+                    ctx.LineTo(tip - u * 7 - n * 4);
+                    ctx.EndFigure(true);
+                }
+                dc.DrawGeometry(axis.Brush, null, head);
+            }
+            else
+                // Pointing straight at the viewer or away: a dot, filled when towards the viewer.
+                dc.DrawEllipse(depth > 0 ? axis.Brush : null, pen, c, 4, 4);
+            var text = new FormattedText(axis.Label, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                new Typeface(Typeface.Default.FontFamily, FontStyle.Normal, FontWeight.Bold), 12, axis.Brush);
+            var at = l > 4 ? tip + along / l * 9 : c + new Vector(7, -7);
+            dc.DrawText(text, new Point(at.X - text.Width / 2, at.Y - text.Height / 2));
+        }
+        dc.DrawEllipse(Brushes.Gray, null, c, 3, 3);
     }
 
     private static int Argb(int r, int g, int b) => unchecked((int)0xFF000000) | (r << 16) | (g << 8) | b;
@@ -188,11 +292,11 @@ public sealed class SimulationView : Control
     /// Renders the height field into BGRA pixels with a depth buffer (own rasteriser: robust for any view, also
     /// with very large or degenerate triangles), and returns the outline of the tool as screen lines.
     /// </summary>
-    private (int[] Pixels, List<(Point, Point)> ToolLines) Draw(HeightField f, int width, int height)
+    private (int[] Pixels, List<(Point, Point)> ToolLines) Draw(HeightField f, int width, int height, int maxNodes)
     {
-        // Display grid: at most about 300 x 300 nodes; each node shows the lowest cell of its block, so that
+        // Display grid: at most about maxNodes x maxNodes nodes; each node shows the lowest cell of its block, so that
         // narrow grooves stay visible. The heights may change meanwhile (simulation thread): copied once here.
-        var step = Math.Max(1, (int)Math.Ceiling(Math.Max(f.Nx, f.Ny) / 300.0));
+        var step = Math.Max(1, (int)Math.Ceiling(Math.Max(f.Nx, f.Ny) / (double)maxNodes));
         var nx = (f.Nx - 1) / step + 1;
         var ny = (f.Ny - 1) / step + 1;
         var z = new float[nx * ny];
@@ -446,9 +550,9 @@ public sealed class SimulationView : Control
     }
 
     /// <summary>The workpiece on the rotary axis as triangles, turned to the angle of the axis.</summary>
-    private static TurnedModel RotaryModel(HeightField f, RotaryState rotary)
+    private static TurnedModel RotaryModel(HeightField f, RotaryState rotary, int maxNodes, bool alongX)
     {
-        var mesh = RotarySimulation.Mesh(f, rotary.Angle, 400);
+        var mesh = RotarySimulation.Mesh(f, rotary.Angle, maxNodes, alongX ? (x, y, z) => new Core.Geometry.Point3(y, x, z) : null);
         var tris = new float[mesh.Faces.Count * 3];
         for (var k = 0; k < mesh.Faces.Count; k++)
         {
@@ -457,13 +561,18 @@ public sealed class SimulationView : Control
         }
         // The box of the whole cylinder, so that the view does not move while it turns.
         var r = f.Top;
-        return new TurnedModel(tris, new Core.Geometry.Point3(-r, f.Y0, -r), new Core.Geometry.Point3(r, f.Y0 + f.Ny * f.Cell, r));
+        var (y0, y1) = (f.Y0, f.Y0 + f.Ny * f.Cell);
+        return alongX
+            ? new TurnedModel(tris, new Core.Geometry.Point3(y0, -r, -r), new Core.Geometry.Point3(y1, r, r))
+            : new TurnedModel(tris, new Core.Geometry.Point3(-r, y0, -r), new Core.Geometry.Point3(r, y1, r));
     }
 
     /// <summary>The tool upright above the workpiece on the rotary axis: its axis and its sides.</summary>
     private List<(Core.Geometry.Point3 From, Core.Geometry.Point3 To)>? RotaryTool(RotaryState rotary)
     {
         if (rotary.Tip is not { } tip || Tool is not { } tool) return null;
+        // The tip is across, along, up; the view shows the machine frame.
+        if (RotaryAlongX) tip = new Core.Geometry.Point3(tip.Y, tip.X, tip.Z);
         var r = tool.Tool.Radius;
         var length = Math.Max(4 * r, 10);
         var lines = new List<(Core.Geometry.Point3, Core.Geometry.Point3)>();
