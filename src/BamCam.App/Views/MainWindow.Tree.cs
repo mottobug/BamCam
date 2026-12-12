@@ -444,7 +444,7 @@ public partial class MainWindow
                 {
                     var part = doc.Parts.First(p => p.Operations.Contains(op));
                     var clone = op.CloneOp();
-                    clone.Name = UniqueOpName(op.DisplayType.Replace(" ", ""));
+                    clone.Name = UniqueOpName(op);
                     // A smaller tool chosen in the copy later makes it rest machining after this one.
                     _duplicatedTool.AddOrUpdate(clone, new System.Runtime.CompilerServices.StrongBox<double>(op.EffectiveToolDiameter(doc)));
                     _session.Execute(T("Duplicate MOP"), () => part.Operations.Insert(part.Operations.IndexOf(op) + 1, clone));

@@ -147,6 +147,7 @@ public sealed partial class GCodePoster
         {
             var line = MultiSpace().Replace(l, " ").Trim(' ', '\r');
             if (line.Trim().Length == 0) continue;
+            line = FlattenNestedComments(line);
             if (_post.UpperCase) line = line.ToUpperInvariant();
             if (_post.AddLineNumbers && (line.Length == 0 || !_post.LineNumberSkip.Contains(line[0])))
             {
@@ -156,6 +157,50 @@ public sealed partial class GCodePoster
             result.Add(line);
         }
         return result;
+    }
+
+    /// <summary>
+    /// With comments in round brackets, brackets inside a comment (an operation named "Profile (copy)", a tool comment)
+    /// become square ones: many controls do not take nested comments. A comment left open at the end of the line is
+    /// closed.
+    /// </summary>
+    private string FlattenNestedComments(string line)
+    {
+        if (_post.Comment.Trim() != "(" || _post.EndComment.Trim() != ")" || line.IndexOf('(') < 0) return line;
+        return SquareNestedBrackets(line);
+    }
+
+    /// <summary>Square brackets for round ones inside a comment in round brackets; an open comment is closed.</summary>
+    public static string SquareNestedBrackets(string line)
+    {
+        var sb = new StringBuilder(line.Length + 1);
+        var inComment = false;
+        var nested = 0;
+        foreach (var c in line)
+        {
+            if (!inComment)
+            {
+                if (c == '(') inComment = true;
+                sb.Append(c);
+            }
+            else if (c == '(')
+            {
+                nested++;
+                sb.Append('[');
+            }
+            else if (c == ')' && nested > 0)
+            {
+                nested--;
+                sb.Append(']');
+            }
+            else
+            {
+                if (c == ')') inComment = false;
+                sb.Append(c);
+            }
+        }
+        if (inComment) sb.Append(']', nested).Append(')');
+        return sb.ToString();
     }
 
     /// <summary>Expands all {$...} macros in a template, left to right.</summary>

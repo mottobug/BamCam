@@ -450,7 +450,9 @@ Everything can be undone with `Ctrl+Z`.
    from the options applies) and **produce G-code** (`Ctrl+W`). This posts the whole drawing, as in CamBam; the
    right-click menu of a part or operation posts just that one. With *G-code Follows Selection* (Tools ▸ Options,
    CAM) `Ctrl+W` and the toolbar button post the part or operation selected in the drawing tree instead. The title
-   of the save dialog always says what is being posted.
+   of the save dialog always says what is being posted. With comments in round brackets (the default), brackets
+   inside a comment, for example from an operation name or a tool comment, are written as square ones: many
+   controls do not take nested comments. New and duplicated operations get names without brackets.
 
 **Machining origin:** the point of the drawing that becomes X0 Y0 in the G-code, so that the part sits where it was
 drawn when the machine uses the matching zero point (e.g. the centre of the sheet or a corner). Right-click
@@ -620,7 +622,7 @@ Special operations:
   depth, `$h` Z of the drill point, `$r` retract height, `$c` clearance plane, `$s` stock surface, `$f` plunge
   feedrate, `$p` dwell, `$q` peck distance, `$d` hole diameter, `$t` tool diameter, `$n` tool number. After the
   script BamCam moves the tool up to the clearance plane before it goes to the next hole.
-- **Trochoidal pocket and profile (matmill)** (Machining ▸ Trochoidal Pocket (matmill) / Trochoidal Profile (matmill);
+- **Trochoidal pocket and profile** (Machining ▸ Trochoidal Pocket / Trochoidal Profile;
   the toolbar button with the loops inserts the pocket) for high speed clearing: a port of the CamBam plugin
   [matmill](https://github.com/jkmnt/matmill) by jkmnt (MIT License), which comes with BamCam.
   The pocket opens with a spiral at the widest place and clears the shape with slices along its centre lines; each slice
@@ -638,7 +640,7 @@ Special operations:
   matmill's names, so CamBam drawings with matmill operations open in BamCam, and drawings from BamCam open in CamBam
   with matmill installed. Example: `examples_to_test/Trochoidal pocket.cb`. BamCam's own earlier trochoidal pocket
   is gone; drawings with it keep it unchanged in the file, but it is no longer cut.
-  **Trochoidal 3D Rough (matmill)** (Machining menu; only in BamCam, neither matmill nor CamBam have it) roughs a 3D
+  **Trochoidal 3D Rough** (Machining menu; only in BamCam, neither matmill nor CamBam have it) roughs a 3D
   model like the 3D profile *Waterline Rough*, but clears each level with matmill's slices instead of offset rings:
   a large *Depth Increment* with a small *Step Over* (default 0.2), e.g. for the cavity of a mould. Select the surfaces
   as for a 3D profile; it is one, so boundary method, margin and taper, clip area, back face, *Mold*, *Roughing

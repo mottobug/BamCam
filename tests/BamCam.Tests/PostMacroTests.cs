@@ -131,3 +131,48 @@ public class PostMacroTests
         Assert.Contains("( speed S20000 )", lines);
     }
 }
+
+// ------------------------------------------------- reported in the cnc-aus-holz.at forum: brackets in comments
+
+public class NestedCommentTests
+{
+    [Theory]
+    [InlineData("(Profile1)", "(Profile1)")]
+    [InlineData("(TrochoidalPocket (copy)1)", "(TrochoidalPocket [copy]1)")]
+    [InlineData("G0 X1 (a (b (c)) d) Y2 (e)", "G0 X1 (a [b [c]] d) Y2 (e)")]
+    [InlineData("(open (end", "(open [end])")]
+    [InlineData("G1 X1 Y2", "G1 X1 Y2")]
+    public void Brackets_inside_a_comment_become_square(string line, string expected)
+    {
+        Assert.Equal(expected, GCodePoster.SquareNestedBrackets(line));
+    }
+
+    private static string PostedWithName(string name, PostProcessorDefinition post)
+    {
+        var doc = new CadDocument();
+        var shape = doc.AddEntity(new PolylineEntity(Path2.FromPoints([new(0, 0), new(40, 0), new(40, 30), new(0, 30)], closed: true)));
+        var op = new ProfileOp { Name = name };
+        op.PrimitiveIds.Add(shape.Id);
+        op.ToolDiameter.Set(4);
+        op.TargetDepth.Set(-1);
+        doc.ActivePart.Operations.Add(op);
+        return GCodePoster.Post(doc, new Dictionary<MachineOp, Toolpath> { [op] = ToolpathGenerator.Generate(doc, op) }, post).Text;
+    }
+
+    [Fact]
+    public void An_operation_name_with_brackets_gives_no_nested_comment()
+    {
+        var text = PostedWithName("Trochoidal Pocket (matmill)1", new PostProcessorDefinition());
+
+        Assert.Contains("Trochoidal Pocket [matmill]1", text);
+        Assert.DoesNotContain("(matmill)", text);
+    }
+
+    [Fact]
+    public void Comments_with_another_delimiter_keep_their_brackets()
+    {
+        var text = PostedWithName("Pocket (deep)", new PostProcessorDefinition { Comment = ";", EndComment = "" });
+
+        Assert.Contains("Pocket (deep)", text);
+    }
+}

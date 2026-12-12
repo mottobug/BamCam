@@ -706,7 +706,7 @@ public partial class MainWindow
         p.Children.Add(ToolButton("IconProfile", "Profile", () => CreateOp(new ProfileOp()), OperationIconBrush));
         p.Children.Add(ToolButton("IconPocket", "Pocket", () => CreateOp(new PocketOp()), OperationIconBrush));
         // The trochoidal pocket comes from the matmill plugin, which comes with BamCam but can be switched off.
-        p.Children.Add(ToolButton("IconTrochoidal", "Trochoidal Pocket (matmill)", () =>
+        p.Children.Add(ToolButton("IconTrochoidal", "Trochoidal Pocket", () =>
         {
             if (MachineOpFactory.Create("MOPTrochopock") is { } trochoidal and not UnsupportedOp) CreateOp(trochoidal);
             else Log(T("The trochoidal pocket comes from the plugin Trochoidal Milling (matmill); switch it on in Tools > Plugins."));

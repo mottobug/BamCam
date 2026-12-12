@@ -34,7 +34,7 @@ public sealed class Plugin : IBamCamPlugin
 public sealed class TrochoRough3DOp : Profile3DOp
 {
     public override string XmlName => "MOPTrochorough3d";
-    public override string DisplayType => "Trochoidal 3D Rough (matmill)";
+    public override string DisplayType => "Trochoidal 3D Rough";
 
     public TrochoRough3DOp()
     {
@@ -125,7 +125,7 @@ public abstract class TrochoOp : DepthOp
 public sealed class TrochoPocketOp : TrochoOp
 {
     public override string XmlName => "MOPTrochopock";
-    public override string DisplayType => "Trochoidal Pocket (matmill)";
+    public override string DisplayType => "Trochoidal Pocket";
 
     [Param(74, "Step Over", XmlName = "Min_stepover"), DisplayName("Minimum Stepover"),
      Description("Minimum allowed stepover as a share of the nominal stepover (0.05 - 0.95). Larger values may leave uncut corners.")]
@@ -136,7 +136,7 @@ public sealed class TrochoPocketOp : TrochoOp
 public sealed class TrochoProfileOp : TrochoOp
 {
     public override string XmlName => "MOPTrochoprof";
-    public override string DisplayType => "Trochoidal Profile (matmill)";
+    public override string DisplayType => "Trochoidal Profile";
 
     [Param(51, "Cutting"),
      Description("Whether to cut Inside or Outside the selected shapes. For open shapes the point order determines the side: Outside is to the right.")]

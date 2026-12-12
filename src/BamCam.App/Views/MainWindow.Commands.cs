@@ -684,8 +684,13 @@ public partial class MainWindow
 
     // ------------------------------------------------------------------ CAM
 
-    private string UniqueOpName(string type)
+    /// <summary>
+    /// A free name from the type of <paramref name="op"/> and a number: "Trochoidal Pocket" gives TrochoidalPocket1. A
+    /// note in brackets is no part of it (the name goes into comments of the G-code, where brackets would nest).
+    /// </summary>
+    private string UniqueOpName(MachineOp op)
     {
+        var type = op.DisplayType.Split(" (")[0].Replace(" ", "").Replace("(", "").Replace(")", "");
         var all = _session.Document.Parts.SelectMany(p => p.Operations).Select(o => o.Name).ToHashSet();
         for (var i = 1; ; i++)
             if (!all.Contains(type + i)) return type + i;
@@ -721,8 +726,7 @@ public partial class MainWindow
             Log(F("Select drawing objects before inserting a {0} operation.", T(op.DisplayType)));
             return;
         }
-        // "Trochoidal Pocket (matmill)" gives TrochoidalPocket1: a note in brackets is no part of the name.
-        op.Name = UniqueOpName(op.DisplayType.Split(" (")[0].Replace(" ", ""));
+        op.Name = UniqueOpName(op);
         op.PrimitiveIds.AddRange(sel.Select(e => e.Id));
         // Sketches of which single outlines were clicked: only those.
         foreach (var e in sel)
