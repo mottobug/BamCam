@@ -632,7 +632,9 @@ Special operations:
   Feedrate* and *Spiral Feedrate* set their own feed rates, and a *Lead In Move* of type Spiral goes down on a helix.
   Islands stay, there is no final pass along the walls. The profile cuts a slot of *Cut Width* (default twice the tool
   diameter) beside the shapes, on the side of *Inside Outside*; open shapes are cut to the right of their point order
-  for Outside. *Clear Inside Corners* cuts it like a pocket between the shape and an offset of it, which reaches into
+  for Outside. *Centre On Line* (only in BamCam) cuts the slot centred on the shapes instead, as wide as *Cut Width*,
+  for example a deep groove along a line; *Roughing Clearance* then leaves that much on both walls, and Inside Outside,
+  Clear Inside Corners and Previous Tool Diameter do not apply. *Clear Inside Corners* cuts it like a pocket between the shape and an offset of it, which reaches into
   inside corners (closed shapes only); *Corner Overcut* is not supported yet. *Previous Tool Diameter* (Rest Machining,
   0 = off; only in BamCam) makes both a rest machining after a larger tool, as for the pocket and the profile: the
   pocket clears only the places that tool left, the profile only the inner corners on its side (also beside open shapes, on the side of their point order), each

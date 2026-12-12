@@ -485,7 +485,7 @@ public class ExampleDrawingsTests
     /// <summary>Trochoidal pocket and profile (matmill plugin): a pocket with an island, slots outside and inside, inside corners cleared.</summary>
     private static CadDocument Trochoidal()
     {
-        var doc = New("Trochoidal milling (matmill)", new Point3(-25, -25, -12), new Point3(165, 85, 0));
+        var doc = New("Trochoidal milling", new Point3(-25, -25, -12), new Point3(165, 85, 0));
         var pocket = Rect(doc, 0, 0, 70, 60, 4);
         var island = Circle(doc, 35, 30, 20);
         var part = Rect(doc, 95, 5, 50, 50, 0);
@@ -806,7 +806,7 @@ public class ExampleDrawingsTests
     public static IEnumerable<object[]> Examples() =>
     [
         ["Profile"], ["Pocket"], ["Engrave"], ["V-Engrave"], ["Drilling"], ["Thread milling and tapping"], ["Drag knife"], ["Plasma"],
-        ["Turning"], ["Trochoidal milling (matmill)"], ["NC file"], ["Sketch (mounting plate)"], ["Helix profile"], ["Rotary axis"],
+        ["Turning"], ["Trochoidal milling"], ["NC file"], ["Sketch (mounting plate)"], ["Helix profile"], ["Rotary axis"],
     ];
 
     private static CadDocument Build(string name) => name switch
@@ -820,7 +820,7 @@ public class ExampleDrawingsTests
         "Drag knife" => DragKnife(),
         "Plasma" => Plasma(),
         "Turning" => Turning(),
-        "Trochoidal milling (matmill)" => Trochoidal(),
+        "Trochoidal milling" => Trochoidal(),
         "NC file" => NcFile(),
         "Sketch (mounting plate)" => Sketches(),
         "Helix profile" => HelixProfile(),

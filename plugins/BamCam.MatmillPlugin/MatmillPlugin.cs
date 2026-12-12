@@ -142,6 +142,10 @@ public sealed class TrochoProfileOp : TrochoOp
      Description("Whether to cut Inside or Outside the selected shapes. For open shapes the point order determines the side: Outside is to the right.")]
     public CamParam<InsideOutside> InsideOutside { get; set; } = new(BamCam.Core.Cam.InsideOutside.Outside);
 
+    [Param(78, "Cutting"), DisplayName("Centre On Line"),
+     Description("A slot centred on the shapes, as wide as the Cut Width, for example a deep groove along a line. Inside/Outside then do not apply. Only in BamCam; CamBam ignores it.")]
+    public CamParam<bool> CentreOnLine { get; set; } = new(false);
+
     [Param(53, "Step Over"), DisplayName("Cut Width"), Description("The total width of the sliced cut. If 0 the width of the cut is 2 * tool diameter.")]
     public CamParam<double> CutWidth { get; set; } = new(0);
 
@@ -208,6 +212,18 @@ internal static class TrochoGenerator
         var startpoint = StartPoint(op);
         var trajectories = new List<Sliced_path>();
         Point2 Next() => trajectories.Count > 0 && trajectories[^1].Count > 0 ? trajectories[^1][^1].LastPoint : startpoint;
+
+        // A slot centred on each shape (reported in the cnc-aus-holz.at forum): open or closed, each on its own.
+        if (op.CentreOnLine.Value)
+        {
+            if (op.PreviousToolDiameter.Value > 1e-9)
+                Logger.warn("rest machining does not apply to a slot centred on the line; the whole slot is cut");
+            if (op.ClearInsideCorners.Value)
+                Logger.warn("Clear Inside Corners does not apply to a slot centred on the line");
+            foreach (var path in paths)
+                trajectories.AddRange(CoarseProfile(ctx, op, path, isInside, Next(), centred: true));
+            return trajectories;
+        }
 
         // Rest machining: only the corners a larger tool left, each cleared like a small pocket.
         if (Previous(ctx, op) is { } previous)
@@ -387,8 +403,12 @@ internal static class TrochoGenerator
 
     private static double CutWidth(ToolpathContext ctx, TrochoProfileOp op) => op.CutWidth.Value == 0 ? ctx.ToolDiameter * 2 : op.CutWidth.Value;
 
-    /// <summary>The slot along the shape: slices of a fixed radius along an offset of it.</summary>
-    private static List<Sliced_path> CoarseProfile(ToolpathContext ctx, TrochoProfileOp op, Path2 poly, bool isInside, Point2 startpoint)
+    /// <summary>
+    /// The slot along the shape: slices of a fixed radius along an offset of it, or along the shape itself when
+    /// <paramref name="centred"/> (Roughing Clearance then narrows the slot on both sides).
+    /// </summary>
+    private static List<Sliced_path> CoarseProfile(ToolpathContext ctx, TrochoProfileOp op, Path2 poly, bool isInside, Point2 startpoint,
+        bool centred = false)
     {
         if (!startpoint.IsUndefined())
         {
@@ -404,8 +424,10 @@ internal static class TrochoGenerator
         }
 
         var cutWidth = CutWidth(ctx, op);
-        var offset = cutWidth / 2 + op.RoughingClearance.Value;
+        var offset = centred ? 0 : cutWidth / 2 + op.RoughingClearance.Value;
         if (isInside) offset = -offset;
+        var sliceRadius = (cutWidth - ctx.ToolDiameter) / 2 - (centred ? op.RoughingClearance.Value : 0);
+        if (sliceRadius < ctx.ToolDiameter * 0.025) throw new Problem("cut width is too small");
 
         List<Path2> array;
         if (Math.Abs(offset) < 1e-6)
@@ -425,7 +447,7 @@ internal static class TrochoGenerator
                 General_tolerance = Tolerance(ctx),
                 Tool_d = ctx.ToolDiameter,
                 Max_ted = ctx.ToolDiameter * op.StepOver.Value,
-                Slice_radius = (cutWidth - ctx.ToolDiameter) / 2,
+                Slice_radius = sliceRadius,
                 Spiral_tangent = startTangent,
                 Cancel = ctx.Cancel,
             };

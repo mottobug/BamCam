@@ -709,7 +709,7 @@ public partial class MainWindow
         p.Children.Add(ToolButton("IconTrochoidal", "Trochoidal Pocket", () =>
         {
             if (MachineOpFactory.Create("MOPTrochopock") is { } trochoidal and not UnsupportedOp) CreateOp(trochoidal);
-            else Log(T("The trochoidal pocket comes from the plugin Trochoidal Milling (matmill); switch it on in Tools > Plugins."));
+            else Log(T("The trochoidal pocket comes from the plugin Trochoidal Milling; switch it on in Tools > Plugins."));
         }, OperationIconBrush));
         p.Children.Add(ToolButton("IconDrill", "Drill", () => CreateOp(new DrillOp()), OperationIconBrush));
         p.Children.Add(ToolButton("IconEngrave", "Engrave", () => CreateOp(new EngraveOp()), OperationIconBrush));

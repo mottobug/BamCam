@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<CADFile xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" Version="0.9.8.0" Name="Trochoidal milling (matmill)">
+<CADFile xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" Version="0.9.8.0" Name="Trochoidal milling">
   <layers>
     <layer name="Default" color="127,255,0">
       <ModificationCount>0</ModificationCount>
@@ -56,7 +56,7 @@
     <ToolProfile>Unspecified</ToolProfile>
   </MachiningOptions>
   <parts>
-    <part Name="Trochoidal milling (matmill)">
+    <part Name="Trochoidal milling">
       <machineops>
         <mop xsi:type="MOPTrochopock">
           <StockSurface state="Value">0</StockSurface>
@@ -172,5 +172,5 @@
     </part>
   </parts>
   <ActiveLayer>Default</ActiveLayer>
-  <ActivePart>Trochoidal milling (matmill)</ActivePart>
+  <ActivePart>Trochoidal milling</ActivePart>
 </CADFile>

@@ -448,6 +448,9 @@ public partial class MainWindow
                     // A smaller tool chosen in the copy later makes it rest machining after this one.
                     _duplicatedTool.AddOrUpdate(clone, new System.Runtime.CompilerServices.StrongBox<double>(op.EffectiveToolDiameter(doc)));
                     _session.Execute(T("Duplicate MOP"), () => part.Operations.Insert(part.Operations.IndexOf(op) + 1, clone));
+                    // On to the copy at once, so that its values are the ones edited next (as after inserting one).
+                    _session.Inspect(clone);
+                    ShowInTree(clone);
                 });
                 Add(T("Move Up"), () => MoveOp(op, -1));
                 Add(T("Move Down"), () => MoveOp(op, 1));

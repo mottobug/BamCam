@@ -336,6 +336,69 @@ public class MatmillPluginTests
         Assert.Contains(cutting, m => Math.Abs(m.To.Y) > Tool);
     }
 
+    // ---------------------------------------- reported in the cnc-aus-holz.at forum: a slot centred on the line
+
+    [Theory]
+    [InlineData(10, 0)]
+    [InlineData(16, 0)]
+    [InlineData(16, 1)]
+    public void A_slot_centred_on_an_open_line_is_as_wide_as_the_cut_width(double width, double clearance)
+    {
+        // An S-shaped line, as for a deep groove.
+        var line = Path2.FromPoints([new(0, 0), new(10, 8), new(20, 10), new(30, 8), new(40, 0)], closed: false);
+        var (doc, op) = Operation<TrochoProfileOp>(line);
+        op.CentreOnLine.Set(true);
+        op.CutWidth.Set(width);
+        op.RoughingClearance.Set(clearance);
+
+        var tp = Generate(doc, op);
+        var f = Simulate(doc, op, tp, -20, -20, 60, 30);
+
+        var half = width / 2 - clearance;
+        foreach (var (centre, z) in Cells(f))
+        {
+            var d = line.DistanceTo(centre);
+            if (d > half + 0.15) Assert.True(Math.Abs(z) < 1e-3, $"cut wider than {2 * half} at {centre}");
+        }
+        // Both sides of the line are cut to depth, away from its ends.
+        foreach (var p in new[] { new Point2(20, 10), new(15, 9), new(25, 9) })
+        foreach (var side in new[] { 1.0, -1.0 })
+        {
+            var probe = p + new Point2(0, side * (half - 0.5));
+            Assert.True(f[(int)((probe.X + 20) / 0.1), (int)((probe.Y + 20) / 0.1)] < -2.99, $"not cut at {probe}");
+        }
+    }
+
+    [Fact]
+    public void A_slot_centred_on_a_closed_outline_runs_on_both_sides_of_it()
+    {
+        var shape = Rect(0, 0, 50, 30);
+        var (doc, op) = Operation<TrochoProfileOp>(shape);
+        op.CentreOnLine.Set(true);
+        op.CutWidth.Set(10);
+
+        var tp = Generate(doc, op);
+        var f = Simulate(doc, op, tp, -20, -20, 70, 50);
+
+        double At(double x, double y) => f[(int)((x + 20) / 0.1), (int)((y + 20) / 0.1)];
+        // Along the bottom edge: 4 mm outside and 4 mm inside are cut, 6 mm away on either side is not.
+        Assert.True(At(25, -4) < -2.99 && At(25, 4) < -2.99, "not cut on both sides");
+        Assert.True(Math.Abs(At(25, -6)) < 1e-3 && Math.Abs(At(25, 6)) < 1e-3, "cut wider than 10");
+    }
+
+    [Fact]
+    public void A_centred_slot_narrower_than_the_tool_is_refused()
+    {
+        var (doc, op) = Operation<TrochoProfileOp>(Path2.FromPoints([new(0, 0), new(40, 0)], closed: false));
+        op.CentreOnLine.Set(true);
+        op.CutWidth.Set(8);
+        op.RoughingClearance.Set(1);
+
+        var tp = ToolpathGenerator.Generate(doc, op);
+
+        Assert.Contains(tp.Warnings, w => w.Contains("cut width is too small"));
+    }
+
     [Fact]
     public void Clearing_inside_corners_reaches_into_the_corner()
     {
@@ -446,7 +509,7 @@ public class MatmillPluginTests
     {
         var manager = new PluginManager();
         var info = PluginManager.Inspect(typeof(Plugin).Assembly.Location)!;
-        Assert.Equal("Trochoidal Milling (matmill)", info.Name);
+        Assert.Equal("Trochoidal Milling", info.Name);
         manager.Plugins.Add(info);
 
         manager.Load(info, new Version(1, 0), _ => { });
