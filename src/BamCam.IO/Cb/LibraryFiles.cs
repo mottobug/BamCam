@@ -254,7 +254,9 @@ public static class LibraryFiles
         // The style may live in another library; if it is unknown on this computer (e.g. a drawing from
         // someone else's CamBam), keep the values stored in the drawing instead of silently using the
         // defaults of the root style (that changed feed rates and depths of edited operations).
-        if (lib != null && !string.IsNullOrEmpty(styleName) && lib.Find(styleName) == null)
+        // Also when no library goes with the drawing (none named after the units or the material and none chosen): a
+        // style chosen from another library is still found there (its values, the tool diameter too, were ignored).
+        if (!string.IsNullOrEmpty(styleName) && (lib == null || lib.Find(styleName) == null))
             lib = CamLibraries.StyleLibraries.FirstOrDefault(l => l.Find(styleName) != null);
 
         var resolved = new Dictionary<string, XElement>();
@@ -350,9 +352,10 @@ public static class LibraryFiles
         var typedProfile = part is { ToolProfile: not ToolProfile.Unspecified } ? part.ToolProfile : doc.Machining.ToolProfile;
         if (numberFromStyle) typedProfile = styleProfile;
         var tool = CamLibraries.FindTool(doc, part, number, op is TurningOp);
+        // A number not in the tool library takes the style's own diameter, if it has one (it gave 0).
         double? diameter = numberFromStyle ? (styleDiameter > 0 ? styleDiameter : tool?.Diameter ?? 0)
             : !numberOnOp && typedDiameter > 0 ? typedDiameter
-            : number > 0 ? tool?.Diameter ?? 0 : null;
+            : number > 0 ? tool?.Diameter ?? styleDiameter : null;
         ToolProfile? profile = numberFromStyle && styleProfile != ToolProfile.Unspecified ? styleProfile
             : tool is { ToolProfile: not ToolProfile.Unspecified } ? tool.ToolProfile
             : typedProfile != ToolProfile.Unspecified ? typedProfile
