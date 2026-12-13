@@ -27,7 +27,7 @@ public partial class MainWindow
     {
         DrawingTree.AddHandler(PointerPressedEvent, OnTreePointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         DrawingTree.AddHandler(PointerMovedEvent, OnTreePointerMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
-        DrawingTree.AddHandler(PointerReleasedEvent, (_, _) => _treeDragStart = null, RoutingStrategies.Tunnel, handledEventsToo: true);
+        DrawingTree.AddHandler(PointerReleasedEvent, OnTreePointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
         DragDrop.SetAllowDrop(DrawingTree, true);
         DrawingTree.AddHandler(DragDrop.DragOverEvent, OnTreeDragOver);
         DrawingTree.AddHandler(DragDrop.DragLeaveEvent, (_, _) => MarkDropTarget(null));
@@ -40,10 +40,35 @@ public partial class MainWindow
     private void OnTreePointerPressed(object? sender, PointerPressedEventArgs e)
     {
         _treeDragStart = null;
+        _treeClickedInSelection = null;
         if (!e.GetCurrentPoint(DrawingTree).Properties.IsLeftButtonPressed) return;
         if (ItemAt(e.Source) is not { Tag: Entity or MachineOp } item) return;
         _treeDragStart = e.GetPosition(DrawingTree);
         _treeDragItem = item;
+        // Pressed on one of several selected objects (not on the expander, without Ctrl or Shift): the selection stays,
+        // so that all of them can be dragged; a click without dragging selects that one object on release.
+        var selected = SelectedTags().ToList();
+        if (e.ClickCount == 1 && selected.Count > 1 && selected.Contains(item.Tag!)
+            && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Shift | KeyModifiers.Meta)) == 0
+            && (e.Source as Visual)?.FindAncestorOfType<Avalonia.Controls.Primitives.ToggleButton>(includeSelf: true) == null)
+        {
+            _treeClickedInSelection = item;
+            e.Handled = true;
+        }
+    }
+
+    // The selected item pressed without changing the selection (see OnTreePointerPressed), until released or dragged.
+    private TreeViewItem? _treeClickedInSelection;
+
+    private void OnTreePointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        _treeDragStart = null;
+        if (_treeClickedInSelection is not { } item) return;
+        _treeClickedInSelection = null;
+        // A click without dragging: as the tree does it, only this object.
+        DrawingTree.SelectedItems.Clear();
+        DrawingTree.SelectedItems.Add(item);
+        item.Focus();
     }
 
     private async void OnTreePointerMoved(object? sender, PointerEventArgs e)
@@ -57,6 +82,7 @@ public partial class MainWindow
         var d = e.GetPosition(DrawingTree) - start;
         if (Math.Abs(d.X) < 6 && Math.Abs(d.Y) < 6) return;
         _treeDragStart = null;
+        _treeClickedInSelection = null;
 
         // The pressed object, or all selected objects of the same kind when it is part of the selection.
         var tags = SelectedTags().ToList();
