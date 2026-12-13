@@ -494,10 +494,12 @@ where the tool cut below the target. Targets are the area of pockets, the cut ba
 surface of 3D profiles, each at its target depth. It shows what is selected in the drawing tree: one operation, all operations of a part, or (Machining, the drawing) all of them, and follows the tree while it is open; the check boxes on the left change the choice. With *Previous operations as cut* (on by default) a later operation starts on the material as the operations before it in the same part left it; these are cut first and not stepped through, so the counter and the start (Home) belong to the chosen operations. Without it the chosen ones start on the whole stock. The buttons below step through the moves one by one (◀ / ▶, or the
 arrow keys), jump to the start or end (Home / End) or play them (Space) at the speed chosen next to the buttons (1 to 1000 moves per second or as fast as possible); the counter shows the move and the total,
 with the operation and the G-code of the move, and the tool is drawn at its position with the shape it cuts with.
-*Cell size* is the edge length of the grid cells of the simulated material, which has one height per cell: smaller is
-finer and slower. At most 4000 cells fit along a side; a smaller size is enlarged to fit, and the window says so.
-*Tolerance* only decides what is shown as rest material (yellow to red) or as cut too deep (magenta), not the
-simulation itself; by default it is half a cell. **Add to Drawing** puts the material as it is at the move shown on a
+*Resolution* sets how fine the simulated material is, a grid with one height per cell: *Normal* has about 600 cells
+along the longer side of the stock (on a rotary axis round it), *Coarse* half as many, *Fine* and *Very fine* two and
+four times as many; finer shows small details such as an engraving but takes longer. *Own size* takes the edge length of
+a cell typed in. At most 4000 cells fit along a side; a smaller size is enlarged to fit, and the window says so.
+Material more than half a cell above the target is shown as rest material (yellow to red), more than half a cell below
+it as cut too deep (magenta); the legend gives the amount. **Add to Drawing** puts the material as it is at the move shown on a
 new layer as a surface (a closed mesh through the centres of the cells, with sides and bottom), for example for a 3D
 profile; **Save STL...** writes the same mesh as a binary STL file. Fields with more than a million triangles are
 thinned to every second or third cell. While the view moves it is drawn quickly, coarser and with fewer pixels; a moment

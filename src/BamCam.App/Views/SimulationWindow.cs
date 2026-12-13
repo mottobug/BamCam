@@ -36,8 +36,16 @@ public sealed class SimulationWindow : Window
     private readonly TextBlock _progress = new() { FontWeight = FontWeight.SemiBold };
     private readonly TextBlock _current = new() { FontSize = 11, Foreground = Brushes.DimGray };
     private readonly TextBlock _info = new() { TextWrapping = TextWrapping.Wrap, FontSize = 11, Margin = new Thickness(0, 8, 0, 0) };
-    private readonly TextBox _cell = new() { Width = 80 };
-    private readonly TextBox _tolerance = new() { Width = 80 };
+    private readonly TextBox _cell = new() { Width = 70 };
+
+    // How fine the material is simulated: cells of the normal size (about 600 along the longer side) times the factor,
+    // or an own cell size.
+    private static readonly (string Text, double Factor)[] Resolutions =
+        [("Coarse", 2), ("Normal", 1), ("Fine", 0.5), ("Very fine", 0.25), ("Own size", 0)];
+    private readonly ComboBox _resolution = new() { MinWidth = 100 };
+
+    // Above the target by more than this: rest material; below it: cut too deep (half a cell, set with the field).
+    private readonly TextBlock _restNote = new() { TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Brushes.DimGray };
     private readonly Button _play = new() { Content = "▷", MinWidth = 36 };
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(40) };
     private readonly ComboBox _speed = new() { MinWidth = 120, VerticalAlignment = VerticalAlignment.Center };
@@ -67,7 +75,7 @@ public sealed class SimulationWindow : Window
 
     private readonly Action<SurfaceEntity>? _addSurface;
     private string _cellNote = "";
-    private readonly Control _cellRow, _toleranceRow, _exports, _millLegend, _turnLegend;
+    private readonly Control _cellRow, _exports, _millLegend, _turnLegend;
 
     private int Count => _turning ? _turnMoves.Count : _moves.Count;
 
@@ -103,8 +111,18 @@ public sealed class SimulationWindow : Window
         left.Children.Add(_withPrevious);
         BuildOperations(doc.Parts.SelectMany(p => p.Operations).Where(o => o.Enabled).ToList());
 
-        left.Children.Add(_cellRow = Row(T("Cell size"), _cell));
-        left.Children.Add(_toleranceRow = Row(T("Tolerance"), _tolerance));
+        _resolution.ItemsSource = Resolutions.Select(r => T(r.Text)).ToList();
+        _resolution.SelectedIndex = 1;
+        _cell.IsVisible = false;
+        ToolTip.SetTip(_resolution, T("How fine the material is simulated: a grid with one height per cell. Normal: about 600 cells along the longer side of the stock (on a rotary axis: round it). Finer shows small details, such as an engraving or the marks of a ball end mill, but takes longer. Own size: the edge length of a cell typed in. At most 4000 cells along a side."));
+        ToolTip.SetTip(_cell, T("Edge length of a cell in drawing units (smaller is finer and slower)."));
+        _resolution.SelectionChanged += (_, _) =>
+        {
+            _cell.IsVisible = Resolutions[Math.Max(_resolution.SelectedIndex, 0)].Factor == 0;
+            if (!_building) Restart();
+        };
+        var resolution = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _resolution, _cell } };
+        left.Children.Add(_cellRow = Row(T("Resolution"), resolution));
         var apply = new Button { Content = T("Simulate"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
         apply.Click += (_, _) => Restart();
         left.Children.Add(apply);
@@ -122,7 +140,9 @@ public sealed class SimulationWindow : Window
         stl.Click += (_, _) => SaveStl();
         exports.Children.Add(stl);
         left.Children.Add(_exports = exports);
-        left.Children.Add(_millLegend = Legend(turning: false));
+        var millLegend = (StackPanel)Legend(turning: false);
+        millLegend.Children.Add(_restNote);
+        left.Children.Add(_millLegend = millLegend);
         left.Children.Add(_turnLegend = Legend(turning: true));
         left.Children.Add(_info);
         left.Children.Add(new TextBlock
@@ -332,7 +352,7 @@ public sealed class SimulationWindow : Window
     /// <summary>Cell size, tolerance, export and the colours of rest material belong to milling only.</summary>
     private void ShowMode()
     {
-        _cellRow.IsVisible = _toleranceRow.IsVisible = _exports.IsVisible = _millLegend.IsVisible = !_turning;
+        _cellRow.IsVisible = _exports.IsVisible = _millLegend.IsVisible = !_turning;
         _turnLegend.IsVisible = _turning;
     }
 
@@ -356,14 +376,18 @@ public sealed class SimulationWindow : Window
         }
         _frame = null;
         _turnMoves = [];
-        var requested = ParseOr(_cell, 0);
+        var factor = Resolutions[Math.Max(_resolution.SelectedIndex, 0)].Factor;
+        var requested = factor == 0 ? ParseOr(_cell, 0) : 0;
         // A workpiece on a rotary axis (issue 54): a cylinder round the axis, all parts using the axis as one.
         var part = jobs.Select(j => _doc.Parts.FirstOrDefault(p => p.Operations.Contains(j.Op))).FirstOrDefault(p => p != null);
         var rotary = part != null && RotarySimulation.IsRotary(part);
         // The operations before the checked ones, cut first when wanted.
         var prior = _withPrevious.IsChecked == true ? Prior(jobs.Select(j => j.Op).ToList(), rotary) : [];
         List<(MachineOp Op, Toolpath Toolpath)> all = [.. prior, .. jobs];
-        var field = rotary ? RotarySimulation.Create(_doc, all, _toolpaths, requested) : MillingSimulation.Create(_doc, all, requested);
+        HeightField Field(double cell) => rotary ? RotarySimulation.Create(_doc, all, _toolpaths, cell) : MillingSimulation.Create(_doc, all, cell);
+        var field = Field(requested);
+        // Coarse, fine, very fine: the normal cells scaled.
+        if (factor is > 0 and not 1) field = Field(requested = field.Cell * factor);
         _cellNote = requested > 0 && field.Cell > requested * 1.0001
             ? F("Cell size enlarged from {0} to {1}: at most {2} cells along a side.", requested.ToString("0.###", CultureInfo.CurrentCulture),
                 field.Cell.ToString("0.####", CultureInfo.CurrentCulture), MillingSimulation.MaxCells) + "\n"
@@ -372,9 +396,11 @@ public sealed class SimulationWindow : Window
             && wrap.CoverageHint(part, _toolpaths.Where(t => part.Operations.Contains(t.Key)).Select(t => t.Value)) is { } hint)
             _cellNote += hint + "\n";
         _cell.Text = field.Cell.ToString(field.Cell < 0.01 ? "0.####" : "0.###", CultureInfo.CurrentCulture);
-        var tolerance = ParseOr(_tolerance, Math.Max(0.02, field.Cell / 2));
-        _tolerance.Text = tolerance.ToString("0.###", CultureInfo.CurrentCulture);
+        // Within half a cell of the target counts as reached: the grid cannot show finer.
+        var tolerance = Math.Max(0.02, field.Cell / 2);
         _view.Tolerance = tolerance;
+        _restNote.Text = F("Rest material: more than {0} above the target; cut below: more than {0} below it.",
+            tolerance.ToString("0.###", CultureInfo.CurrentCulture));
         // Rest material and cuts too deep are shown on a block only.
         if (!rotary) MillingSimulation.SetTargets(field, _doc, jobs.Select(j => j.Op));
         _moves = rotary ? RotarySimulation.Moves(_doc, field, all, _toolpaths, field.Cell / 2) : MillingSimulation.Moves(_doc, all, field.Cell / 2);
