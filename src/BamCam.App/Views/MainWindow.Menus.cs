@@ -29,13 +29,30 @@ public partial class MainWindow
     /// <summary>True while the main menu is built: shortcuts and check items are registered only then (context menus reuse the same builders).</summary>
     private bool _registering;
 
+    /// <summary>On macOS the menu shortcuts use the command key (⌘) instead of Ctrl, as Mac programs do.</summary>
+    private static readonly bool CommandKey = OperatingSystem.IsMacOS();
+
+    /// <summary>The keys of a menu shortcut: Ctrl becomes the command key on macOS.</summary>
+    private static KeyModifiers MenuModifiers(KeyModifiers mods) =>
+        CommandKey && mods.HasFlag(KeyModifiers.Control) ? (mods & ~KeyModifiers.Control) | KeyModifiers.Meta : mods;
+
+    /// <summary>A menu shortcut written as on Windows ("Ctrl+S"), with the command key on macOS.</summary>
+    private static KeyGesture MenuGesture(string gesture)
+    {
+        var g = KeyGesture.Parse(gesture);
+        return new KeyGesture(g.Key, MenuModifiers(g.KeyModifiers));
+    }
+
+    /// <summary>Keys of a menu shortcut as shown: the command key for Ctrl on macOS.</summary>
+    private static string MenuKeys(string keys) => CommandKey ? keys.Replace("Ctrl+", "⌘") : keys;
+
     private MenuItem Item(string header, Action action, string? gesture = null)
     {
         var item = new MenuItem { Header = T(header) };
         item.Click += (_, _) => action();
         if (gesture != null)
         {
-            item.InputGesture = KeyGesture.Parse(gesture);
+            item.InputGesture = MenuGesture(gesture);
             var g = item.InputGesture;
             if (_registering) _shortcuts[(g.Key, g.KeyModifiers)] = action;
         }
@@ -49,7 +66,7 @@ public partial class MainWindow
     private MenuItem Item(string header, Action action, string keyText, params (Key Key, KeyModifiers Mods)[] keys)
     {
         var text = new AccessText { Text = T(header) };
-        var shown = new TextBlock { Text = keyText, Foreground = Brushes.Gray, Margin = new Thickness(24, 0, 0, 0) };
+        var shown = new TextBlock { Text = MenuKeys(keyText), Foreground = Brushes.Gray, Margin = new Thickness(24, 0, 0, 0) };
         var panel = new DockPanel();
         DockPanel.SetDock(shown, Dock.Right);
         panel.Children.Add(shown);
@@ -57,7 +74,7 @@ public partial class MainWindow
         var item = new MenuItem { Header = panel };
         item.Click += (_, _) => action();
         if (_registering)
-            foreach (var k in keys) _shortcuts[k] = action;
+            foreach (var (key, mods) in keys) _shortcuts[(key, MenuModifiers(mods))] = action;
         return item;
     }
 
@@ -77,7 +94,7 @@ public partial class MainWindow
         item.Click += (_, _) => Toggle();
         if (gesture != null && _registering)
         {
-            var g = KeyGesture.Parse(gesture);
+            var g = MenuGesture(gesture);
             _shortcuts[(g.Key, g.KeyModifiers)] = Toggle;
         }
         if (_registering) _checkItems.Add((item, get));
@@ -202,7 +219,7 @@ public partial class MainWindow
         _shortcuts[(Key.F2, KeyModifiers.None)] = () => _ = RenameSelected();
         // As in CamBam: F5 runs the scripts of the selected script objects, Ctrl+L aligns.
         _shortcuts[(Key.F5, KeyModifiers.None)] = RunSelectedScripts;
-        _shortcuts[(Key.L, KeyModifiers.Control)] = () =>
+        _shortcuts[(Key.L, MenuModifiers(KeyModifiers.Control))] = () =>
         {
             if (_alignButton != null) ShowAlignMenu(_alignButton);
         };

@@ -75,7 +75,7 @@ public partial class MainWindow
                     ("M", T("Midpoint")), ("F", T("Fix")), ("D", T("Dimension")),
                 ]),
                 (T("Edit"), [
-                    ("G", T("Fillet")), ("N", T("Chamfer")), (KeyName(Key.Delete), T("Delete")), ("Ctrl+Z", T("Undo")), ("Ctrl+Y", T("Redo")),
+                    ("G", T("Fillet")), ("N", T("Chamfer")), (KeyName(Key.Delete), T("Delete")), (MenuKeys("Ctrl+Z"), T("Undo")), (MenuKeys("Ctrl+Y"), T("Redo")),
                     ("Ctrl / Shift + " + T("Click"), T("Add to the selection")),
                     ("Enter", T("Finish")), ("Esc", T("End the tool, then clear the selection, then finish")),
                 ]),
@@ -100,7 +100,7 @@ public partial class MainWindow
         }
         groups.Add((T("Drawing view"), [
             ("P / A / C / R", T("Polyline, arc, circle, rectangle")), ("D / T", T("Points, text")), ("M", T("Measure")),
-            ("F2", T("Rename")), ("F5", T("Run script objects again")), ("Ctrl+L", T("Align")),
+            ("F2", T("Rename")), ("F5", T("Run script objects again")), (MenuKeys("Ctrl+L"), T("Align")),
             ("Esc", T("Cancel the tool")),
             (T("Arrow keys"), T("Pan the view")), (T("Space") + " + " + T("left drag"), T("Pan the view")),
             ("Page Down / +", T("Zoom in")), ("Page Up / −", T("Zoom out")), ("Home", T("Reset view (XY, zoom to fit)")),
@@ -130,7 +130,8 @@ public partial class MainWindow
         if (g.KeyModifiers.HasFlag(KeyModifiers.Shift)) parts.Add("Shift");
         if (g.KeyModifiers.HasFlag(KeyModifiers.Alt)) parts.Add("Alt");
         parts.Add(KeyName(g.Key));
-        return string.Join("+", parts);
+        // The command key (the menu shortcuts on macOS) is written in front without a plus, as on the Mac: ⌘S.
+        return (g.KeyModifiers.HasFlag(KeyModifiers.Meta) ? "⌘" : "") + string.Join("+", parts);
     }
 
     private Control ShortcutPanel(bool sketch)
