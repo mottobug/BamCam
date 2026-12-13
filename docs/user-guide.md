@@ -454,6 +454,22 @@ Everything can be undone with `Ctrl+Z`.
    inside a comment, for example from an operation name or a tool comment, are written as square ones: many
    controls do not take nested comments. New and duplicated operations get names without brackets.
 
+**Loading the G-code into the control automatically:** a post processor can run a program on the file it has
+just written (*Post Build Command* and *Post Build Command Args* in the System tab; `{$outfile}` stands for the
+G-code file). BamCam asks once before it runs a command.
+
+- **LinuxCNC with the AXIS screen**, BamCam on the same computer: *Post Build Command* `axis-remote`, *Post Build
+  Command Args* `"{$outfile}"`. Each time G-code is produced, the running AXIS loads it (no second LinuxCNC is
+  started). `axis-remote --ping` in a terminal tells whether AXIS is running. With BamCam on another computer, save
+  the G-code into a folder shared with the LinuxCNC computer, always under the same name, and load it over the
+  network, e.g. *Post Build Command* `ssh`, *Post Build Command Args* `cnc@machine axis-remote /home/cnc/shared/part.ngc`
+  (the path as the LinuxCNC computer sees it; with a key for `ssh`, so that it asks for no password). Other LinuxCNC
+  screens (Gmoccapy, QtDragon, ...) have no `axis-remote`.
+- **Beamicon2**: its manuals describe loading a file only through the menu (File ▸ Open NC file). Whether
+  `Beamicon2.exe` takes a file at its start is not documented; try it once with Beamicon2 closed and the machine
+  switched off before using it as the post build command, and check that it does not start a second Beamicon2 when
+  one is running (two programs would talk to the same controller).
+
 **Machining origin:** the point of the drawing that becomes X0 Y0 in the G-code, so that the part sits where it was
 drawn when the machine uses the matching zero point (e.g. the centre of the sheet or a corner). Right-click
 *Machining* in the drawing tree ▸ *Set Machining Origin* and click the point (snapping works); a part can have its own
