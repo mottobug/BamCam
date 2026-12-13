@@ -688,10 +688,10 @@ public partial class MainWindow
     /// A free name from the type of <paramref name="op"/> and a number: "Trochoidal Pocket" gives TrochoidalPocket1. A
     /// note in brackets is no part of it (the name goes into comments of the G-code, where brackets would nest).
     /// </summary>
-    private string UniqueOpName(MachineOp op)
+    private string UniqueOpName(MachineOp op, IEnumerable<string>? taken = null)
     {
         var type = op.DisplayType.Split(" (")[0].Replace(" ", "").Replace("(", "").Replace(")", "");
-        var all = _session.Document.Parts.SelectMany(p => p.Operations).Select(o => o.Name).ToHashSet();
+        var all = _session.Document.Parts.SelectMany(p => p.Operations).Select(o => o.Name).Concat(taken ?? []).ToHashSet();
         for (var i = 1; ; i++)
             if (!all.Contains(type + i)) return type + i;
     }
@@ -726,36 +726,69 @@ public partial class MainWindow
             Log(F("Select drawing objects before inserting a {0} operation.", T(op.DisplayType)));
             return;
         }
-        op.Name = UniqueOpName(op);
-        op.PrimitiveIds.AddRange(sel.Select(e => e.Id));
-        // Sketches of which single outlines were clicked: only those.
-        foreach (var e in sel)
-            if (_session.SelectedContours(e) is { } keys && e is SketchEntity sketch)
-                op.Contours.AddRange(ContourRefs(sketch, keys));
         var doc = _session.Document;
+        // A profile cuts inside where the objects are holes (inside other outlines of the drawing), else outside. Holes and
+        // outlines selected together give two profiles: the holes first, while the part is still held by its outline.
+        var groups = new List<(MachineOp Op, List<Entity> Objects, InsideOutside? Side)>();
+        if (op is ProfileOp)
+        {
+            var (holes, rest) = ProfileSides.Split(doc, sel);
+            if (holes.Count > 0 && rest.Count > 0)
+            {
+                groups.Add((op, holes, InsideOutside.Inside));
+                groups.Add((op.CloneOp(), rest, InsideOutside.Outside));
+            }
+            else groups.Add((op, sel.ToList(), holes.Count > 0 ? InsideOutside.Inside : InsideOutside.Outside));
+        }
+        else groups.Add((op, sel.ToList(), null));
+        var taken = new HashSet<string>();
+        foreach (var (o, objects, _) in groups)
+        {
+            o.Name = UniqueOpName(o, taken);
+            taken.Add(o.Name);
+            o.PrimitiveIds.AddRange(objects.Select(e => e.Id));
+            // Sketches of which single outlines were clicked: only those.
+            foreach (var e in objects)
+                if (_session.SelectedContours(e) is { } keys && e is SketchEntity sketch)
+                    o.Contours.AddRange(ContourRefs(sketch, keys));
+        }
         var part = doc.ActivePart;
         _session.Execute(F("Insert {0}", T(op.DisplayType)), () =>
         {
-            part.Operations.Add(op);
-            if (CamLibraries.FindStyleLibrary(doc, part) == null) ApplyUnitDefaults(op);
-            LibraryFiles.ApplyStyle(doc, op);
-            if (op is IInchDefaults inchOp && doc.Units == DrawingUnits.Inches) inchOp.UseInchDefaults();
-            var stockEmpty = (part.Stock.IsEmpty ? doc.Machining.Stock : part.Stock).IsEmpty;
-            if (op is Profile3DOp p3 && stockEmpty)
+            foreach (var (o, objects, side) in groups)
             {
-                // Without stock: machine from the top of the selected meshes down to their lowest point.
-                var b = Core.Cad.CadOps.Bounds(sel.OfType<SurfaceEntity>());
-                p3.StockSurface.Set(Math.Round(b.Max.Z, 3));
-                p3.TargetDepth.Set(Math.Round(b.Min.Z, 3));
+                part.Operations.Add(o);
+                if (CamLibraries.FindStyleLibrary(doc, part) == null) ApplyUnitDefaults(o);
+                LibraryFiles.ApplyStyle(doc, o);
+                if (o is IInchDefaults inchOp && doc.Units == DrawingUnits.Inches) inchOp.UseInchDefaults();
+                var stockEmpty = (part.Stock.IsEmpty ? doc.Machining.Stock : part.Stock).IsEmpty;
+                if (o is Profile3DOp p3 && stockEmpty)
+                {
+                    // Without stock: machine from the top of the selected meshes down to their lowest point.
+                    var b = Core.Cad.CadOps.Bounds(objects.OfType<SurfaceEntity>());
+                    p3.StockSurface.Set(Math.Round(b.Max.Z, 3));
+                    p3.TargetDepth.Set(Math.Round(b.Min.Z, 3));
+                }
+                if (o is DepthOp depth && (depth.TargetDepth.Value >= depth.StockSurface.Value && (stockEmpty || depth.TargetDepth.State != ParamState.Auto)))
+                    depth.TargetDepth.Set(doc.Units == DrawingUnits.Inches ? -0.04 : -1);
+                // The side found from the drawing, unless the style sets one.
+                if (o is ProfileOp profile && side is { } s && profile.InsideOutside.Value != s && !LibraryFiles.StyleSets(doc, o, "InsideOutside"))
+                    profile.InsideOutside.Set(s);
             }
-            if (op is DepthOp depth && (depth.TargetDepth.Value >= depth.StockSurface.Value && (stockEmpty || depth.TargetDepth.State != ParamState.Auto)))
-                depth.TargetDepth.Set(doc.Units == DrawingUnits.Inches ? -0.04 : -1);
         });
-        _session.Inspect(op);
-        ShowInTree(op);
-        Log(F("{0} added to {1} ({2} object(s)). Set Target Depth and tool, then generate toolpaths.", op.Name, part.Name, sel.Count));
-        if (op.Contours.Count > 0)
-            Log(F("{0}: only the {1} chosen outline(s) of the sketch. Primitive IDs [...] changes them; a sketch selected in the drawing tree is machined whole.", op.Name, op.Contours.Count));
+        var first = groups[0].Op;
+        _session.Inspect(first);
+        ShowInTree(first);
+        foreach (var (o, objects, _) in groups)
+        {
+            Log(F("{0} added to {1} ({2} object(s)). Set Target Depth and tool, then generate toolpaths.", o.Name, part.Name, objects.Count));
+            if (o.Contours.Count > 0)
+                Log(F("{0}: only the {1} chosen outline(s) of the sketch. Primitive IDs [...] changes them; a sketch selected in the drawing tree is machined whole.", o.Name, o.Contours.Count));
+        }
+        if (groups.Count == 2)
+            Log(F("{0} cuts the {1} hole(s) inside, {2} the outline(s) outside: the selection had both.", groups[0].Op.Name, groups[0].Objects.Count, groups[1].Op.Name));
+        else if (groups[0].Op is ProfileOp { InsideOutside.Value: InsideOutside.Inside } && groups[0].Side == InsideOutside.Inside)
+            Log(F("{0} cuts inside: the selected outlines lie inside others of the drawing.", groups[0].Op.Name));
     }
 
     private void NewPart()

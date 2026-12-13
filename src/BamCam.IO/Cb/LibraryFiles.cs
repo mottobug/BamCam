@@ -274,6 +274,20 @@ public static class LibraryFiles
         return temp.State == ParamState.Value && temp.RawXml == null ? temp.Value : null;
     }
 
+    /// <summary>Whether the style chain of an operation sets the parameter <paramref name="name"/> to a value of its own.</summary>
+    public static bool StyleSets(CadDocument doc, MachineOp op, string name)
+    {
+        if (!ResolveStyle(doc, op).Values.TryGetValue(name, out var el)) return false;
+        foreach (var (n, param, _) in op.Parameters())
+        {
+            if (n != name) continue;
+            var temp = param.CloneParam();
+            CbParams.Read(temp, el);
+            return temp.State == ParamState.Value;
+        }
+        return false;
+    }
+
     /// <summary>The tool diameter the style of an operation sets (0 = none).</summary>
     public static double StyleToolDiameter(CadDocument doc, MachineOp op) =>
         Math.Max(StyleValue(ResolveStyle(doc, op).Values, "ToolDiameter", op.ToolDiameter) ?? 0, 0);

@@ -669,6 +669,8 @@
   "Select drawing objects before inserting a {0} operation.": "Vor dem Einfügen einer Bearbeitung '{0}' Zeichnungsobjekte auswählen.",
   "Select surface (mesh) objects before inserting a 3D Profile operation. Import meshes with File > Open (.stl).": "Vor dem Einfügen eines 3D-Profils Flächen (Netze) auswählen. Netze über Datei > Öffnen (.stl) importieren.",
   "{0} added to {1} ({2} object(s)). Set Target Depth and tool, then generate toolpaths.": "{0} zu {1} hinzugefügt ({2} Objekt(e)). Zieltiefe und Werkzeug einstellen, dann Werkzeugwege erzeugen.",
+  "{0} cuts the {1} hole(s) inside, {2} the outline(s) outside: the selection had both.": "{0} fräst die {1} Loch/Löcher innen, {2} die Außenkontur(en) außen: die Auswahl enthielt beides.",
+  "{0} cuts inside: the selected outlines lie inside others of the drawing.": "{0} fräst innen: die gewählten Konturen liegen innerhalb anderer Konturen der Zeichnung.",
   "{0}: only the {1} chosen outline(s) of the sketch. Primitive IDs [...] changes them; a sketch selected in the drawing tree is machined whole.": "{0}: nur die {1} gewählte(n) Kontur(en) der Skizze. Primitive IDs [...] ändert sie; eine im Zeichnungsbaum gewählte Skizze wird ganz bearbeitet.",
   "Generating toolpaths: {0} ({1}/{2})…": "Werkzeugwege werden erzeugt: {0} ({1}/{2})…",
   "Toolpaths generated in {0} ms.": "Werkzeugwege in {0} ms erzeugt.",

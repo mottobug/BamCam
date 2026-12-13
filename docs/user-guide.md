@@ -419,7 +419,10 @@ Everything can be undone with `Ctrl+Z`.
 
 1. **Select** the objects to machine.
 2. **Add an operation** (Machining menu or toolbar): profile, pocket, drill, engrave, 3D profile, drag knife, plasma, or a
-   lathe operation (Machining ▸ Lathe).
+   lathe operation (Machining ▸ Lathe). A new **profile** takes its side from the drawing: closed outlines that lie
+   inside other outlines (holes, cut-outs) are cut *Inside*, the others *Outside* (an island in a hole counts as an
+   outline again; hidden objects and layers do not count). With holes and outlines selected together BamCam adds two
+   profiles, the holes first, while the part is still held by its outline. A side set in the CAM style wins.
 3. **Set it up** in the properties: tool diameter (or a tool number from the library), depths, feeds, spindle
    speed. Tools ▸ Speeds and Feeds suggests spindle speed and feeds and applies them to the selected operation. The cutting
    speed is in m/min, in inch drawings in ft/min (SFM).
