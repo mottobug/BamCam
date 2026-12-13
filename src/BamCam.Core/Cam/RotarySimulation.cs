@@ -9,7 +9,9 @@ namespace BamCam.Core.Simulation;
 /// and position along the axis in a <see cref="HeightField"/> (X the angle as an arc on the stock radius, from 0 to one
 /// turn; Y the position along the axis; Z the radius). Operations of wrapped parts cut it in angle and length;
 /// operations of indexed parts cut it with the tool upright while the part is turned by their index angle. All parts
-/// that use the rotary axis are one workpiece. Material behind a cut on a ray from the axis (an undercut) is not kept.
+/// that use the rotary axis are one workpiece. Indexed operations cut a height field of their own per index angle (in
+/// <see cref="HeightField.IndexFields"/>), as on a 3-axis machine: the workpiece is the cylinder and what lies under all
+/// of them (<see cref="Inside"/>), so the walls of a slot stand upright.
 /// <para>
 /// The machine frame of the simulation has its origin on the axis: X across it, Y along it, Z up. A point of the part at
 /// the angle θ lies at the machine angle θ + A (from Z towards X) while the rotary axis stands at A.
@@ -134,6 +136,7 @@ public static class RotarySimulation
                 }
                 else
                 {
+                    IndexField(field, angle);
                     foreach (var s in single.DisplaySegments(tolerance).Where(s => s.Kind != MoveKind.Rapid))
                         pieces.Add(new MillingSimulation.Step(frame.Machine(s.From), frame.Machine(s.To), tool, op) { IndexAngle = angle });
                     tip = frame.Machine(end);
@@ -157,11 +160,199 @@ public static class RotarySimulation
     }
 
     /// <summary>
+    /// The height field of the material at an index angle (made when first needed): over the cylinder across and along
+    /// the axis, in the machine frame with the axis at that angle, uncut above the cylinder.
+    /// </summary>
+    private static HeightField IndexField(HeightField f, double angle)
+    {
+        foreach (var (a, g) in f.IndexFields)
+            if (Math.Abs(a - angle) < 1e-9) return g;
+        var radius = RadiusOf(f);
+        var nx = Math.Clamp((int)Math.Ceiling(2 * radius / f.Cell) + 2, 2, MillingSimulation.MaxCells);
+        var field = new HeightField(-nx * f.Cell / 2, f.Y0, f.Cell, nx, f.Ny, radius + f.Cell, -radius);
+        f.IndexFields.Add((angle, field));
+        return field;
+    }
+
+    /// <summary>
     /// One step of an indexed operation (machine frame, the part at <see cref="MillingSimulation.Step.IndexAngle"/>):
-    /// the upright tool, sampled along the step, takes the material on every ray from the axis that runs into it and
-    /// stays in it up to the surface. The tool is taken as flat ended.
+    /// cut as on a 3-axis machine into the height field of that angle, with the shape of the tool. The workpiece is
+    /// what lies under all of them and inside the cylinder, so the walls of a slot or a hole stand upright.
     /// </summary>
     internal static void CutIndexed(HeightField f, MillingSimulation.Step step)
+    {
+        foreach (var (a, g) in f.IndexFields)
+            if (Math.Abs(a - step.IndexAngle) < 1e-9)
+            {
+                MillingSimulation.Cut(g, step with { IndexAngle = double.NaN });
+                return;
+            }
+        // Without its field (moves not made by Moves): along the rays, as before index fields.
+        CutAlongRays(f, step);
+    }
+
+    /// <summary>
+    /// Whether a point (machine frame with the rotary axis at <paramref name="angle"/> degrees) lies in the material:
+    /// inside the cylinder as the wrapped cuts left it and under the height field of every index angle. The part
+    /// <paramref name="skip"/> (−1 the cylinder, k the k-th index field) is not asked: a point on its surface. A point
+    /// up to <paramref name="slack"/> outside counts as inside.
+    /// </summary>
+    public static bool Inside(HeightField f, double angle, double x, double y, double z, int skip, double slack) =>
+        InsideTest(f, angle, slack)(x, y, z, skip);
+
+    /// <summary><see cref="Inside"/> for many points at one angle of the axis (the turns of the index fields worked out once).</summary>
+    public static Func<double, double, double, int, bool> InsideTest(HeightField f, double angle, double slack)
+    {
+        var radius = RadiusOf(f);
+        var a0 = Angles.ToRadians(angle);
+        var fields = f.IndexFields.Select(x =>
+        {
+            var d = Angles.ToRadians(x.Angle - angle);
+            return (Sin: Math.Sin(d), Cos: Math.Cos(d), x.Field);
+        }).ToArray();
+        return (x, y, z, skip) =>
+        {
+            var v = (y - f.Y0) / f.Cell - 0.5;
+            if (v < -slack / f.Cell || v > f.Ny - 1 + slack / f.Cell) return false;
+            if (skip != -1)
+            {
+                var u = (Math.Atan2(x, z) - a0) * radius / f.Cell - 0.5;
+                if (Math.Sqrt(x * x + z * z) > Sample(f, u, v, wrap: true) + slack) return false;
+            }
+            for (var k = 0; k < fields.Length; k++)
+            {
+                if (k == skip) continue;
+                var (s, c, g) = fields[k];
+                var (xk, zk) = (x * c + z * s, -x * s + z * c);
+                if (zk > Sample(g, (xk - g.X0) / g.Cell - 0.5, v, wrap: false) + slack) return false;
+            }
+            return true;
+        };
+    }
+
+    /// <summary>
+    /// Whether the triangle (machine frame with the axis at <paramref name="angle"/>) may reach into what the index
+    /// fields cut, so that its points have to be asked (<see cref="Inside"/>); false where it lies away from all cuts.
+    /// </summary>
+    public static Func<Point3, Point3, Point3, bool> NearCuts(HeightField f, double angle)
+    {
+        var boxes = new List<(double Sin, double Cos, double X0, double X1, double Y0, double Y1, double Z0)>();
+        var margin = 2 * f.Cell;
+        foreach (var (a, g) in f.IndexFields)
+        {
+            // The box of the cut cells in the frame of the index angle.
+            int i0 = int.MaxValue, i1 = -1, j0 = int.MaxValue, j1 = -1;
+            var low = double.MaxValue;
+            var uncut = g.Top - 1e-4;
+            for (var j = 0; j < g.Ny; j++)
+            for (var i = 0; i < g.Nx; i++)
+            {
+                var z = g[i, j];
+                if (z >= uncut) continue;
+                (i0, i1, j0, j1) = (Math.Min(i0, i), Math.Max(i1, i), Math.Min(j0, j), Math.Max(j1, j));
+                low = Math.Min(low, z);
+            }
+            if (i1 < 0) continue;
+            var d = Angles.ToRadians(a - angle);
+            boxes.Add((Math.Sin(d), Math.Cos(d), g.X0 + i0 * g.Cell - margin, g.X0 + (i1 + 1) * g.Cell + margin,
+                g.Y0 + j0 * g.Cell - margin, g.Y0 + (j1 + 1) * g.Cell + margin, low - margin));
+        }
+        return (p, q, r) =>
+        {
+            foreach (var b in boxes)
+            {
+                if (Math.Max(p.Y, Math.Max(q.Y, r.Y)) < b.Y0 || Math.Min(p.Y, Math.Min(q.Y, r.Y)) > b.Y1) continue;
+                double Xk(Point3 v) => v.X * b.Cos + v.Z * b.Sin;
+                double Zk(Point3 v) => -v.X * b.Sin + v.Z * b.Cos;
+                if (Math.Max(Zk(p), Math.Max(Zk(q), Zk(r))) < b.Z0) continue;
+                double xp = Xk(p), xq = Xk(q), xr = Xk(r);
+                if (Math.Max(xp, Math.Max(xq, xr)) < b.X0 || Math.Min(xp, Math.Min(xq, xr)) > b.X1) continue;
+                return true;
+            }
+            return false;
+        };
+    }
+
+    /// <summary>A point turned about the axis by <paramref name="degrees"/> (from Z towards X).</summary>
+    private static (double X, double Z) Turn(double x, double z, double degrees)
+    {
+        var d = Angles.ToRadians(degrees);
+        var (s, c) = (Math.Sin(d), Math.Cos(d));
+        return (x * c + z * s, -x * s + z * c);
+    }
+
+    /// <summary>The height between the cell centres (u, v in cells from the first centre); round the turn when wrapping.</summary>
+    private static double Sample(HeightField g, double u, double v, bool wrap)
+    {
+        v = Math.Clamp(v, 0, g.Ny - 1);
+        if (!wrap)
+        {
+            if (u < 0 || u > g.Nx - 1) return g.Top;
+        }
+        var i0 = (int)Math.Floor(u);
+        var j0 = Math.Min((int)Math.Floor(v), g.Ny - 2);
+        if (j0 < 0) j0 = 0;
+        var (fu, fv) = (u - i0, Math.Clamp(v - j0, 0, 1));
+        int I(int i) => wrap ? ((i % g.Nx) + g.Nx) % g.Nx : Math.Clamp(i, 0, g.Nx - 1);
+        var j1 = Math.Min(j0 + 1, g.Ny - 1);
+        double h00 = g[I(i0), j0], h10 = g[I(i0 + 1), j0], h01 = g[I(i0), j1], h11 = g[I(i0 + 1), j1];
+        return (h00 * (1 - fu) + h10 * fu) * (1 - fv) + (h01 * (1 - fu) + h11 * fu) * fv;
+    }
+
+    /// <summary>
+    /// The surfaces of the workpiece in the machine frame with the axis at <paramref name="angle"/>: the cylinder (id
+    /// −1) and the cut part of each index field (id k). Each is shown only where it lies in all the others
+    /// (<see cref="Inside"/>). At most about <paramref name="maxNodes"/> nodes round (across) and along.
+    /// </summary>
+    public static List<(SurfaceEntity Mesh, int Id)> Parts(HeightField f, double angle, int maxNodes)
+    {
+        var parts = new List<(SurfaceEntity, int)> { (Mesh(f, angle, maxNodes), -1) };
+        for (var k = 0; k < f.IndexFields.Count; k++)
+            if (IndexMesh(f.IndexFields[k].Field, f.IndexFields[k].Angle, angle, maxNodes) is { Faces.Count: > 0 } mesh) parts.Add((mesh, k));
+        return parts;
+    }
+
+    /// <summary>The cut part of an index field as a mesh, turned from its angle to <paramref name="angle"/>.</summary>
+    private static SurfaceEntity IndexMesh(HeightField g, double fieldAngle, double angle, int maxNodes)
+    {
+        var step = Math.Max(1, (int)Math.Ceiling(Math.Max(g.Nx, g.Ny) / (double)maxNodes));
+        List<int> Nodes(int n)
+        {
+            var list = Enumerable.Range(0, (n - 1) / step + 1).Select(i => Math.Min(i * step, n - 1)).ToList();
+            if (list[^1] != n - 1) list.Add(n - 1);
+            return list;
+        }
+        var (xs, ys) = (Nodes(g.Nx), Nodes(g.Ny));
+        var (nx, ny) = (xs.Count, ys.Count);
+        var s = new SurfaceEntity();
+        var h = new double[nx * ny];
+        for (var j = 0; j < ny; j++)
+        for (var i = 0; i < nx; i++)
+        {
+            // The lowest height of the block, so that narrow cuts stay visible.
+            var z = float.MaxValue;
+            for (var bj = ys[j]; bj < Math.Min(g.Ny, ys[j] + step); bj++)
+            for (var bi = xs[i]; bi < Math.Min(g.Nx, xs[i] + step); bi++)
+                z = Math.Min(z, g[bi, bj]);
+            h[j * nx + i] = z;
+            var (x, zz) = Turn(g.X0 + (xs[i] + 0.5) * g.Cell, z, angle - fieldAngle);
+            s.Vertices.Add(new Point3(x, g.Y0 + (ys[j] + 0.5) * g.Cell, zz));
+        }
+        var uncut = g.Top - 1e-4;
+        for (var j = 0; j + 1 < ny; j++)
+        for (var i = 0; i + 1 < nx; i++)
+        {
+            var (p, q) = (j * nx + i, j * nx + i + 1);
+            // Only where the tool has been: the rest lies above the cylinder.
+            if (h[p] >= uncut && h[q] >= uncut && h[p + nx] >= uncut && h[q + nx] >= uncut) continue;
+            s.Faces.AddRange([p, q, q + nx]);
+            s.Faces.AddRange([p, q + nx, p + nx]);
+        }
+        return s;
+    }
+
+    /// <summary>Indexed cut along the rays from the axis (for moves without an index field): material behind a cut is lost.</summary>
+    private static void CutAlongRays(HeightField f, MillingSimulation.Step step)
     {
         var radius = RadiusOf(f);
         var a = Angles.ToRadians(step.IndexAngle);
@@ -227,16 +418,41 @@ public static class RotarySimulation
     /// <summary>
     /// The material as a closed triangle mesh in the drawing frame of <paramref name="part"/> (the axis where the part has
     /// it), with the rotary axis at <paramref name="angle"/>: the surface round the axis and the two ends. At most about
-    /// <paramref name="maxNodes"/> nodes round and along.
+    /// <paramref name="maxNodes"/> nodes round and along. With indexed cuts: the pieces of the cylinder and of the cut
+    /// surfaces that lie in all the others, cut at their triangles (along the edges between them it is not closed).
     /// </summary>
     public static SurfaceEntity ToSurface(HeightField f, CadDocument doc, Part part, double angle = 0, int maxNodes = 400)
     {
         var origin = part.MachiningOrigin.Point?.XY ?? doc.Machining.MachiningOrigin.Point?.XY ?? Point2.Zero;
         var alongY = part.Rotary.WrappedAxis == WrappedAxis.X;
         var axisZ = part.Rotary.AxisZ;
-        return Mesh(f, angle, maxNodes, (x, y, z) => alongY
+        Point3 Place(double x, double y, double z) => alongY
             ? new Point3(origin.X + x, origin.Y + y, axisZ + z)
-            : new Point3(origin.X + y, origin.Y + x, axisZ + z));
+            : new Point3(origin.X + y, origin.Y + x, axisZ + z);
+        if (f.IndexFields.Count == 0) return Mesh(f, angle, maxNodes, Place);
+        var result = new SurfaceEntity();
+        var inside = InsideTest(f, angle, f.Cell * 0.25);
+        foreach (var (mesh, id) in Parts(f, angle, maxNodes))
+        {
+            var used = new Dictionary<int, int>();
+            for (var k = 0; k + 2 < mesh.Faces.Count; k += 3)
+            {
+                var (a, b, c) = (mesh.Vertices[mesh.Faces[k]], mesh.Vertices[mesh.Faces[k + 1]], mesh.Vertices[mesh.Faces[k + 2]]);
+                if (!inside((a.X + b.X + c.X) / 3, (a.Y + b.Y + c.Y) / 3, (a.Z + b.Z + c.Z) / 3, id)) continue;
+                for (var e = 0; e < 3; e++)
+                {
+                    var v = mesh.Faces[k + e];
+                    if (!used.TryGetValue(v, out var n))
+                    {
+                        used[v] = n = result.Vertices.Count;
+                        var p = mesh.Vertices[v];
+                        result.Vertices.Add(Place(p.X, p.Y, p.Z));
+                    }
+                    result.Faces.Add(n);
+                }
+            }
+        }
+        return result;
     }
 
     /// <summary>The mesh in the machine frame on the axis, with the rotary axis at <paramref name="angle"/> (for showing it).</summary>

@@ -217,11 +217,88 @@ public class RotaryAxisTests
         Assert.True(RotarySimulation.IsRotary(doc.ActivePart));
         var f = Simulate(doc, face);
         // On top of the machine (φ = 0) lies the part angle θ = φ − A = −90°: there the flat, 16 from the axis.
-        Assert.Equal(16, RadiusAt(f, -90, 10), 1);
+        Assert.Equal(16, Outer(f, -90, 10), 1);
         // 20° beside it the flat is farther from the axis (16 / cos 20°), opposite it nothing is cut.
-        Assert.Equal(16 / Math.Cos(Angles.ToRadians(20)), RadiusAt(f, -70, 10), 1);
-        Assert.Equal(20, RadiusAt(f, 90, 10), 6);
-        Assert.Equal(20, RadiusAt(f, 0, 10), 6);
+        Assert.Equal(16 / Math.Cos(Angles.ToRadians(20)), Outer(f, -70, 10), 1);
+        Assert.Equal(20, Outer(f, 90, 10), 6);
+        Assert.Equal(20, Outer(f, 0, 10), 6);
+    }
+
+    /// <summary>Whether the point of the part at the angle θ (degrees), this far from the axis and along it is material.</summary>
+    private static bool Material(HeightField f, double theta, double r, double along)
+    {
+        var t = Angles.ToRadians(theta);
+        return RotarySimulation.Inside(f, 0, r * Math.Sin(t), along, r * Math.Cos(t), skip: -2, slack: 1e-6);
+    }
+
+    /// <summary>The outermost material on the ray at the angle θ (degrees), from the surface of the stock inwards.</summary>
+    private static double Outer(HeightField f, double theta, double along)
+    {
+        for (var r = f.Top; r > 0; r -= 0.01)
+            if (Material(f, theta, r, along)) return r;
+        return 0;
+    }
+
+    /// <summary>
+    /// A slot 6 wide and 10 deep across a shaft of radius 20 (axis along Y at the origin), pocketed with the part at 0°:
+    /// its walls stand upright at X ±3, its floor at Z 10.
+    /// </summary>
+    private static (CadDocument Doc, HeightField Field) IndexedSlot()
+    {
+        var doc = CadDocument.CreateNew();
+        doc.ActivePart.Stock = new Stock { PMin = new Point3(-20, 0, -20), PMax = new Point3(20, 20, 20) };
+        var rect = doc.AddEntity(RectEntity.FromCorners(new Point2(-3, 5), new Point2(3, 15), 0));
+        var pocket = new PocketOp { Name = "slot" };
+        pocket.PrimitiveIds.Add(rect.Id);
+        pocket.ToolDiameter.Set(3);
+        pocket.StockSurface.Set(20);
+        pocket.TargetDepth.Set(10);
+        pocket.DepthIncrement.Set(2.5);
+        pocket.ClearancePlane.Set(25);
+        pocket.RotaryIndex.Set(true);
+        pocket.IndexAngle.Set(0);
+        doc.ActivePart.Operations.Add(pocket);
+        return (doc, Simulate(doc, pocket));
+    }
+
+    [Fact]
+    public void An_indexed_slot_keeps_its_upright_walls()
+    {
+        // Reported in issue 54: the walls were shown running out from the axis (a V) instead of upright.
+        var (_, f) = IndexedSlot();
+        // In the slot: empty, also near the floor and near the walls, where the rays from the axis run into the wall.
+        Assert.False(Material(f, 0, 15, 10));
+        foreach (var side in new[] { 1.0, -1.0 })
+        {
+            var t = Math.Atan2(side * 2.6, 11) * 180 / Math.PI;
+            Assert.False(Material(f, t, Math.Sqrt(2.6 * 2.6 + 11 * 11), 10), $"{side}: corner at the floor not cut");
+            // Beside the slot, outside its wall at X ±3.4 high up: still material, on a ray that crosses the slot lower down.
+            t = Math.Atan2(side * 3.4, 18) * 180 / Math.PI;
+            Assert.True(Material(f, t, Math.Sqrt(3.4 * 3.4 + 18 * 18), 10), $"{side}: wall lost");
+        }
+        // Under the floor and beyond the slot along the axis: material.
+        Assert.True(Material(f, 0, 9.6, 10));
+        Assert.True(Material(f, 0, 19.9, 2));
+    }
+
+    [Fact]
+    public void The_surface_of_an_indexed_slot_has_its_walls_upright()
+    {
+        var (doc, f) = IndexedSlot();
+        var mesh = RotarySimulation.ToSurface(f, doc, doc.ActivePart, 0, 2000);
+        Assert.Equal(0, mesh.Faces.Count % 3);
+        var centres = Enumerable.Range(0, mesh.Faces.Count / 3).Select(k =>
+        {
+            var (a, b, c) = (mesh.Vertices[mesh.Faces[3 * k]], mesh.Vertices[mesh.Faces[3 * k + 1]], mesh.Vertices[mesh.Faces[3 * k + 2]]);
+            return new Point3((a.X + b.X + c.X) / 3, (a.Y + b.Y + c.Y) / 3, (a.Z + b.Z + c.Z) / 3);
+        }).ToList();
+        // Nothing in the slot (between the walls, above the floor), away from its edges.
+        Assert.DoesNotContain(centres, c => Math.Abs(c.X) < 2.6 && c.Z > 10.4 && c.Z < 19.5 && c.Y > 6 && c.Y < 14);
+        // The walls: upright surfaces close to X ±3, high up in the slot; and the floor.
+        foreach (var side in new[] { 3.0, -3.0 })
+            Assert.Contains(centres, c => Math.Abs(c.X - side) < 0.3 && c.Z > 15 && c.Z < 19 && c.Y > 6 && c.Y < 14);
+        Assert.Contains(centres, c => Math.Abs(c.X) < 2 && Math.Abs(c.Z - 10) < 0.2 && c.Y > 6 && c.Y < 14);
+        Assert.All(mesh.Vertices, v => Assert.True(Math.Sqrt(v.X * v.X + v.Z * v.Z) <= 20 + 0.5));
     }
 
     [Fact]

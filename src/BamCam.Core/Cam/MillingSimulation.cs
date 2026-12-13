@@ -51,7 +51,35 @@ public sealed class HeightField
     {
         Array.Fill(Z, (float)Top);
         Array.Fill(Low, (float)Bottom);
+        foreach (var (_, field) in IndexFields) field.Reset();
+        Version++;
     }
+
+    /// <summary>
+    /// On a rotary axis (this field the radius round it): the material as the indexed operations cut it, one height
+    /// field per index angle in the machine frame with the axis at that angle (X across the axis, Y along it, Z up). The
+    /// workpiece is what lies inside all of them (see <see cref="RotarySimulation"/>). Empty elsewhere.
+    /// </summary>
+    public List<(double Angle, HeightField Field)> IndexFields { get; } = [];
+
+    /// <summary>A copy of the heights (with those of the index fields), for <see cref="Restore"/>.</summary>
+    public object Snapshot() => new[] { (float[])Z.Clone() }.Concat(IndexFields.Select(x => (float[])x.Field.Z.Clone())).ToArray();
+
+    /// <summary>Back to a copy made by <see cref="Snapshot"/>.</summary>
+    public void Restore(object snapshot)
+    {
+        var copies = (float[][])snapshot;
+        Array.Copy(copies[0], Z, Z.Length);
+        for (var k = 0; k < IndexFields.Count && k + 1 < copies.Length; k++)
+            Array.Copy(copies[k + 1], IndexFields[k].Field.Z, IndexFields[k].Field.Z.Length);
+        Version++;
+    }
+
+    /// <summary>Counts the changes of the material (moves cut, reset, restored), so that a view can keep what it made of it.</summary>
+    public int Version { get; set; }
+
+    /// <summary>Number of heights, with those of the index fields (for the size of copies).</summary>
+    public long Size => Z.Length + IndexFields.Sum(x => (long)x.Field.Z.Length);
 
     /// <summary>Centre of cell (i, j).</summary>
     public Point2 CellCentre(int i, int j) => new(X0 + (i + 0.5) * Cell, Y0 + (j + 0.5) * Cell);
@@ -338,6 +366,7 @@ public static class MillingSimulation
     public static void Cut(HeightField f, SimMove move)
     {
         foreach (var piece in move.Pieces) Cut(f, piece);
+        f.Version++;
     }
 
     /// <summary>Lowers the heights under the tool moving along one straight step (raises the underside from below).</summary>

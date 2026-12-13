@@ -385,7 +385,7 @@ public sealed class SimulationWindow : Window
         _view.Rotary =rotary ? new SimulationView.RotaryState(_pre > 0 ? _moves[_pre - 1].Angle ?? 0 : 0, null) : null;
         _field = field;
         // About 40 copies, at most ~200 MB in all.
-        var maxCopies = (int)Math.Clamp(200_000_000L / (4L * field.Z.Length), 0, 40);
+        var maxCopies = (int)Math.Clamp(200_000_000L / (4L * field.Size), 0, 40);
         _checkpointEvery = maxCopies == 0 ? int.MaxValue : Math.Max(20, _moves.Count / maxCopies);
         _view.Field = field;
         StartAtEnd();
@@ -458,7 +458,7 @@ public sealed class SimulationWindow : Window
     private void Restore(object copy)
     {
         if (_turning) _section = (List<Path2>)copy;
-        else Array.Copy((float[])copy, _field!.Z, _field.Z.Length);
+        else _field!.Restore(copy);
     }
 
     /// <summary>
@@ -509,7 +509,7 @@ public sealed class SimulationWindow : Window
                     if (turning) section = TurningSimulation.Cut(section, turnMoves[i]);
                     else MillingSimulation.Cut(field!, moves[i]);
                     i++;
-                    if (i % every == 0) copies.Add((i, turning ? section : field!.Z.Clone()));
+                    if (i % every == 0) copies.Add((i, turning ? section : field!.Snapshot()));
                 }
                 return i;
             });

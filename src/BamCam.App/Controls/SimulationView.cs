@@ -25,6 +25,8 @@ public sealed class SimulationView : Control
     private (double Yaw, double Pitch, Vector Pan) _dragFrom;
     private bool _rotating, _panning;
     private WriteableBitmap? _bitmap;
+    private WriteableBitmap? _quickBitmap;
+    private double _renderScale = 1; // pixels drawn per pixel of the view (0.5 while it moves)
 
     public SimulationView()
     {
@@ -55,7 +57,20 @@ public sealed class SimulationView : Control
     }
 
     /// <summary>A turned part: triangles in drawing coordinates (nine floats each) inside a box that sets the view.</summary>
-    public sealed record TurnedModel(float[] Triangles, Core.Geometry.Point3 Min, Core.Geometry.Point3 Max);
+    public sealed record TurnedModel(float[] Triangles, Core.Geometry.Point3 Min, Core.Geometry.Point3 Max)
+    {
+        /// <summary>The surface each triangle belongs to (with <see cref="Inside"/>); <see cref="NoTest"/>: drawn whole.</summary>
+        public int[]? Owners { get; init; }
+
+        /// <summary>A triangle far from where the others cut: drawn without asking <see cref="Inside"/>.</summary>
+        public const int NoTest = int.MinValue;
+
+        /// <summary>
+        /// Whether a point (x, y, z) on the surface given lies in all the other surfaces: only those points are drawn (the
+        /// workpiece on a rotary axis with indexed cuts: the cylinder and the cut surfaces of each index angle).
+        /// </summary>
+        public Func<double, double, double, int, bool>? Inside { get; init; }
+    }
 
     private TurnedModel? _turned;
 
@@ -89,8 +104,9 @@ public sealed class SimulationView : Control
     /// </summary>
     public bool RotaryAlongX { get; set; }
 
-    // Moving the view or playing renders a coarse grid at once; once it rests, the full grid follows.
-    private const int CoarseNodes = 300, CoarseRotaryNodes = 400, FineNodes = 1500;
+    // Moving the view or playing renders a coarse grid at half the pixels at once; once it rests, the full grid at all
+    // pixels follows.
+    private const int QuickNodes = 250, FineNodes = 1500;
     private bool _fine;
     private DispatcherTimer? _fineTimer;
 
@@ -195,27 +211,31 @@ public sealed class SimulationView : Control
         var w = (int)Bounds.Width;
         var h = (int)Bounds.Height;
         if ((_field == null && _turned == null) || w < 2 || h < 2) return;
-        if (_bitmap == null || _bitmap.PixelSize.Width != w || _bitmap.PixelSize.Height != h)
-        {
-            _bitmap?.Dispose();
-            _bitmap = new WriteableBitmap(new PixelSize(w, h), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
-        }
         int[] pixels;
         List<(Point, Point)> toolLines;
         var fine = _fine;
         _fine = false;
+        // While the view moves or the simulation plays: half the pixels each way, drawn larger; once it rests, the full
+        // picture follows.
+        var quick = !fine && _turned == null;
+        _renderScale = quick ? 0.5 : 1;
+        var (rw, rh) = quick ? (Math.Max(2, w / 2), Math.Max(2, h / 2)) : (w, h);
+        ref var bitmap = ref quick ? ref _quickBitmap : ref _bitmap;
+        if (bitmap == null || bitmap.PixelSize.Width != rw || bitmap.PixelSize.Height != rh)
+        {
+            bitmap?.Dispose();
+            bitmap = new WriteableBitmap(new PixelSize(rw, rh), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+        }
         try
         {
             if (_turned is { } turned) (pixels, toolLines) = DrawTurned(turned, w, h);
             else
             {
-                var coarse = Rotary != null ? CoarseRotaryNodes : CoarseNodes;
-                var finer = Math.Max(_field!.Nx, _field.Ny) > coarse;
-                var nodes = fine && finer ? FineNodes : coarse;
+                var nodes = quick ? QuickNodes : FineNodes;
                 (pixels, toolLines) = Rotary is { } rotary
-                    ? DrawTurned(RotaryModel(_field, rotary, nodes, RotaryAlongX), w, h, RotaryTool(rotary))
-                    : Draw(_field, w, h, nodes);
-                if (!fine && finer) FineLater();
+                    ? DrawTurned(CachedRotaryModel(_field!, rotary, nodes), rw, rh, RotaryTool(rotary))
+                    : Draw(_field!, rw, rh, nodes);
+                if (quick) FineLater();
             }
         }
         catch (Exception ex)
@@ -225,12 +245,13 @@ public sealed class SimulationView : Control
                 Typeface.Default, 12, Brushes.OrangeRed), new Point(10, 10));
             return;
         }
-        using (var buffer = _bitmap.Lock())
-            for (var y = 0; y < h; y++)
-                Marshal.Copy(pixels, y * w, buffer.Address + y * buffer.RowBytes, w);
-        context.DrawImage(_bitmap, new Rect(0, 0, w, h));
+        using (var buffer = bitmap.Lock())
+            for (var y = 0; y < rh; y++)
+                Marshal.Copy(pixels, y * rw, buffer.Address + y * buffer.RowBytes, rw);
+        context.DrawImage(bitmap, new Rect(0, 0, w, h));
         var pen = new Pen(new SolidColorBrush(Color.FromRgb(0, 220, 255)), 1.5);
-        foreach (var (a, b) in toolLines) context.DrawLine(pen, a, b);
+        var up = (double)w / rw;
+        foreach (var (a, b) in toolLines) context.DrawLine(pen, a * up, b * up);
         DrawTriad(context);
     }
 
@@ -345,7 +366,7 @@ public sealed class SimulationView : Control
             var ry = sy * x + cy * y;
             var up = ry * cp + zz * sp;
             var depth = -ry * sp + zz * cp;
-            return (width / 2.0 + _pan.X + rx * scale, height / 2.0 + _pan.Y - up * scale, depth);
+            return (width / 2.0 + _pan.X * _renderScale + rx * scale, height / 2.0 + _pan.Y * _renderScale - up * scale, depth);
         }
         // Light from the viewer, a little from the upper left (world coordinates of the view axes).
         (double X, double Y, double Z) toViewer = (-sy * sp, -cy * sp, cp), up = (sy * cp, cy * cp, sp), right = (cy, -sy, 0);
@@ -462,9 +483,15 @@ public sealed class SimulationView : Control
         return (pixels, lines);
     }
 
-    /// <summary>Flat shaded triangle into the pixels; the nearer surface (larger depth) wins.</summary>
+    /// <summary>
+    /// Flat shaded triangle into the pixels; the nearer surface (larger depth) wins. With <paramref name="inside"/> only
+    /// the pixels whose point (between the corners <paramref name="a"/>, <paramref name="b"/>, <paramref name="c"/>) it keeps,
+    /// asked once the pixel is nearer.
+    /// </summary>
     private static void Raster(int[] pixels, float[] depthBuffer, int width, int height,
-        (double X, double Y, double Depth) p0, (double X, double Y, double Depth) p1, (double X, double Y, double Depth) p2, int color)
+        (double X, double Y, double Depth) p0, (double X, double Y, double Depth) p1, (double X, double Y, double Depth) p2, int color,
+        Func<double, double, double, int, bool>? inside = null, int owner = 0, (double X, double Y, double Z) a = default,
+        (double X, double Y, double Z) b = default, (double X, double Y, double Z) c = default)
     {
         if (!double.IsFinite(p0.X + p0.Y + p1.X + p1.Y + p2.X + p2.Y + p0.Depth + p1.Depth + p2.Depth)) return;
         var area = (p1.X - p0.X) * (p2.Y - p0.Y) - (p1.Y - p0.Y) * (p2.X - p0.X);
@@ -488,6 +515,8 @@ public sealed class SimulationView : Control
                 var d = (float)(w0 * p0.Depth + w1 * p1.Depth + w2 * p2.Depth);
                 var idx = y * width + x;
                 if (d <= depthBuffer[idx]) continue;
+                if (inside != null && !inside(w0 * a.X + w1 * b.X + w2 * c.X, w0 * a.Y + w1 * b.Y + w2 * c.Y, w0 * a.Z + w1 * b.Z + w2 * c.Z, owner))
+                    continue;
                 depthBuffer[idx] = d;
                 pixels[idx] = color;
             }
@@ -514,7 +543,7 @@ public sealed class SimulationView : Control
             var ry = sy * x + cy * y;
             var up = ry * cp + zz * sp;
             var depth = -ry * sp + zz * cp;
-            return (width / 2.0 + _pan.X + rx * scale, height / 2.0 + _pan.Y - up * scale, depth);
+            return (width / 2.0 + _pan.X * _renderScale + rx * scale, height / 2.0 + _pan.Y * _renderScale - up * scale, depth);
         }
         (double X, double Y, double Z) toViewer = (-sy * sp, -cy * sp, cp), upV = (sy * cp, cy * cp, sp), right = (cy, -sy, 0);
         var light = Normalize(0.8 * toViewer.X + 0.4 * upV.X - 0.3 * right.X, 0.8 * toViewer.Y + 0.4 * upV.Y - 0.3 * right.Y,
@@ -535,7 +564,10 @@ public sealed class SimulationView : Control
             if (n.X * toViewer.X + n.Y * toViewer.Y + n.Z * toViewer.Z < 0) n = (-n.X, -n.Y, -n.Z);
             var lambert = 0.35 + 0.65 * Math.Max(0, n.X * light.X + n.Y * light.Y + n.Z * light.Z);
             var color = Argb((int)(205 * lambert), (int)(200 * lambert), (int)(190 * lambert));
-            Raster(pixels, depthBuffer, width, height, Project(ax, ay, az), Project(bx, by, bz), Project(qx, qy, qz), color);
+            if (model.Inside is { } inside && model.Owners is { } owners && owners[i / 9] != TurnedModel.NoTest)
+                Raster(pixels, depthBuffer, width, height, Project(ax, ay, az), Project(bx, by, bz), Project(qx, qy, qz), color,
+                    inside, owners[i / 9], (ax, ay, az), (bx, by, bz), (qx, qy, qz));
+            else Raster(pixels, depthBuffer, width, height, Project(ax, ay, az), Project(bx, by, bz), Project(qx, qy, qz), color);
         }
 
         var lines = new List<(Point, Point)>();
@@ -549,22 +581,55 @@ public sealed class SimulationView : Control
         return (pixels, lines);
     }
 
-    /// <summary>The workpiece on the rotary axis as triangles, turned to the angle of the axis.</summary>
+    // The last workpiece made for the view: turning or moving the view draws it again without making it anew.
+    private (HeightField Field, int Version, double Angle, int Nodes, bool AlongX, TurnedModel Model)? _rotaryModel;
+
+    private TurnedModel CachedRotaryModel(HeightField f, RotaryState rotary, int nodes)
+    {
+        if (_rotaryModel is { } c && c.Field == f && c.Version == f.Version && c.Angle == rotary.Angle && c.Nodes == nodes && c.AlongX == RotaryAlongX)
+            return c.Model;
+        // The version before making it: a move cut meanwhile makes it anew next time.
+        var version = f.Version;
+        var model = RotaryModel(f, rotary, nodes, RotaryAlongX);
+        _rotaryModel = (f, version, rotary.Angle, nodes, RotaryAlongX, model);
+        return model;
+    }
+
+    /// <summary>
+    /// The workpiece on the rotary axis as triangles, turned to the angle of the axis. With indexed cuts: the cylinder
+    /// and the cut surface of each index angle, each drawn only where it lies in all the others.
+    /// </summary>
     private static TurnedModel RotaryModel(HeightField f, RotaryState rotary, int maxNodes, bool alongX)
     {
-        var mesh = RotarySimulation.Mesh(f, rotary.Angle, maxNodes, alongX ? (x, y, z) => new Core.Geometry.Point3(y, x, z) : null);
-        var tris = new float[mesh.Faces.Count * 3];
-        for (var k = 0; k < mesh.Faces.Count; k++)
-        {
-            var v = mesh.Vertices[mesh.Faces[k]];
-            (tris[3 * k], tris[3 * k + 1], tris[3 * k + 2]) = ((float)v.X, (float)v.Y, (float)v.Z);
-        }
+        var parts = f.IndexFields.Count == 0
+            ? new List<(Core.Model.SurfaceEntity Mesh, int Id)> { (RotarySimulation.Mesh(f, rotary.Angle, maxNodes), -1) }
+            : RotarySimulation.Parts(f, rotary.Angle, maxNodes);
+        var tris = new float[parts.Sum(p => p.Mesh.Faces.Count) * 3];
+        var owners = new int[tris.Length / 9];
+        var t = 0;
+        // The cylinder away from the indexed cuts is drawn whole, without asking each pixel.
+        var near = f.IndexFields.Count == 0 ? null : RotarySimulation.NearCuts(f, rotary.Angle);
+        foreach (var (mesh, id) in parts)
+            for (var k = 0; k < mesh.Faces.Count; k++, t++)
+            {
+                var v = mesh.Vertices[mesh.Faces[k]];
+                // The machine frame shown: across and along swapped when the axis lies along X.
+                (tris[3 * t], tris[3 * t + 1], tris[3 * t + 2]) = alongX ? ((float)v.Y, (float)v.X, (float)v.Z) : ((float)v.X, (float)v.Y, (float)v.Z);
+                if (k % 3 == 2)
+                    owners[t / 3] = id == -1 && near != null
+                        && !near(mesh.Vertices[mesh.Faces[k - 2]], mesh.Vertices[mesh.Faces[k - 1]], v) ? TurnedModel.NoTest : id;
+            }
         // The box of the whole cylinder, so that the view does not move while it turns.
         var r = f.Top;
         var (y0, y1) = (f.Y0, f.Y0 + f.Ny * f.Cell);
-        return alongX
+        var model = alongX
             ? new TurnedModel(tris, new Core.Geometry.Point3(y0, -r, -r), new Core.Geometry.Point3(y1, r, r))
             : new TurnedModel(tris, new Core.Geometry.Point3(-r, y0, -r), new Core.Geometry.Point3(r, y1, r));
+        if (f.IndexFields.Count == 0) return model;
+        // Thinned meshes lie a little lower than the cells they stand for: that much slack in the test.
+        var slack = f.Cell * (0.3 + Math.Ceiling(Math.Max(f.Nx, f.Ny) / (double)maxNodes) / 2);
+        var inside = RotarySimulation.InsideTest(f, rotary.Angle, slack);
+        return model with { Owners = owners, Inside = alongX ? (x, y, z, id) => inside(y, x, z, id) : inside };
     }
 
     /// <summary>The tool upright above the workpiece on the rotary axis: its axis and its sides.</summary>

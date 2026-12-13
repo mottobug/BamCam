@@ -479,7 +479,7 @@ finer and slower. At most 4000 cells fit along a side; a smaller size is enlarge
 simulation itself; by default it is half a cell. **Add to Drawing** puts the material as it is at the move shown on a
 new layer as a surface (a closed mesh through the centres of the cells, with sides and bottom), for example for a 3D
 profile; **Save STL...** writes the same mesh as a binary STL file. Fields with more than a million triangles are
-thinned to every second or third cell. While the view moves it shows a coarser grid (every few cells); a moment
+thinned to every second or third cell. While the view moves it is drawn quickly, coarser and with fewer pixels; a moment
 after it rests, it is drawn again with up to 1500 cells along a side, so a smaller cell size shows finer detail. The
 axes in the lower left corner turn with the view. Left drag rotates, right drag moves, the wheel zooms; dragged down past the
 side view, it looks at the stock from below. The simulation is 3-axis (no undercuts). Plasma cuts through the stock
@@ -611,10 +611,12 @@ Special operations:
     axis, turned to the angle of the move with the tool upright above it. Wrapped operations cut it in angle and length,
     operations with an index angle cut it with the part turned. All parts that use the rotary axis are one workpiece:
     with *Previous operations as cut* a later operation starts on what the operations of all of them before it left.
-    Material behind a cut on a ray from the axis (an undercut) is not kept, an operation with an index angle is cut
-    with a flat end, and rest material is not coloured. The cylinder tilts all round, without a stop, and is shown in
-    the machine frame (X, Y, Z as on the machine). *Add to Drawing* and *Save STL* give the cylinder in the
-    frame of the first chosen part. CamBam keeps the settings in the file but does not use them. Example:
+    Operations with an index angle are cut as on a 3-axis machine with the part turned, with the shape of the tool:
+    slots and holes keep their upright walls. Rest material is not coloured. The cylinder tilts all round, without a
+    stop, and is shown in the machine frame (X, Y, Z as on the machine). *Add to Drawing* and *Save STL* give the
+    cylinder in the frame of the first chosen part; with indexed cuts the mesh is put together from the cylinder and
+    the cut surfaces and may have fine gaps along the edges where they meet. CamBam keeps the settings in the file
+    but does not use them. Example:
     `examples/Rotary axis.cb` (a shaft with both: wrapped features and indexed flats, holes and a keyway).
 - **Drilling with a custom script**: with *Drilling Method* Custom Script the drill operation writes the text of
   *Custom Script* at every hole instead of a canned cycle, as in CamBam, e.g. `G84 X$x Y$y Z$z R$r F$f P$p` for
