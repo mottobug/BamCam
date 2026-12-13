@@ -223,6 +223,18 @@ public sealed class PostProcessorDefinition
         };
         yield return new PostProcessorDefinition
         {
+            // Beamicon controls: as the default post, the program starting with % and without G98 before the
+            // drilling cycles.
+            Name = "Beamicon",
+            PostFile = "%{$comment} Beamicon Controller {$endcomment}\r\n{$header}\r\n{$mops}\r\n{$footer}",
+            Header = "{$comment} {$cbfile.name} {$date} {$endcomment}\r\n{$comment} Post processor: Beamicon {$endcomment}\r\n" +
+                     "{$tooltable}\r\n{$cbfile.header}\r\n{$units} {$distancemode} {$velocitymode} {$cuttercomp(off)}\r\n" +
+                     "{$toolchange(first)}\r\n{$clearance}",
+            CannedCycleStart = "",
+            MaximumArcRadius = 10000,
+        };
+        yield return new PostProcessorDefinition
+        {
             Name = "GRBL",
             ToolChange = "",
             CannedCycleStart = "",

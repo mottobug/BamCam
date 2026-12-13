@@ -176,3 +176,31 @@ public class NestedCommentTests
         Assert.Contains("Pocket (deep)", text);
     }
 }
+
+// ------------------------------------------------------------------- the built-in post for Beamicon controls
+
+public class BeamiconPostTests
+{
+    [Fact]
+    public void The_beamicon_post_starts_with_a_percent_sign_and_drills_without_G98()
+    {
+        var doc = new CadDocument();
+        var points = new PointListEntity();
+        points.Points.AddRange([new Point3(5, 5, 0), new Point3(35, 5, 0)]);
+        var drill = new DrillOp { Name = "Drill1" };
+        drill.PrimitiveIds.Add(doc.AddEntity(points).Id);
+        drill.ToolDiameter.Set(3);
+        drill.TargetDepth.Set(-5);
+        doc.ActivePart.Operations.Add(drill);
+        var post = PostProcessorDefinition.BuiltIn().Single(p => p.Name == "Beamicon");
+
+        var lines = GCodePoster.Post(doc, new Dictionary<MachineOp, Toolpath> { [drill] = ToolpathGenerator.Generate(doc, drill) }, post).Text.Split("\r\n");
+
+        Assert.Equal("%( Beamicon Controller )", lines[0]);
+        Assert.Contains("( Post processor: Beamicon )", lines);
+        Assert.Contains(lines, l => l.StartsWith("G81 ", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, l => l.Contains("G98"));
+        Assert.Contains("M30", lines);
+        Assert.Equal(10000, post.MaximumArcRadius);
+    }
+}
