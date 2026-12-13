@@ -195,7 +195,7 @@ explode, union/subtract/intersection, convert to polyline/region, reverse/clean 
 fillet / chamfer / corner overcut at polyline corners, trim / extend lines and arcs against boundaries,
 break objects at their intersections or at points, intersection points, set the start point of a closed polyline,
 arc fit, remove overlaps,
-align objects (left, centre, right, top, middle, bottom) to the last or first selected object, the selection,
+align objects in X, Y and Z (each on its own or as one block) to the last or first selected object, the selection,
 the drawing, the origin or the stock, text along a polyline (Draw ▸ Text on Polyline, start point clicked on the guide),
 ellipse, tangent lines, flat spiral, spiral and trochoidal paths along a shape,
 point lists by divide / step around / fill / offset fill geometry, centres and extents, cut/copy/paste (also between instances), undo/redo.

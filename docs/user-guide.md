@@ -114,10 +114,10 @@ quadrants (diamond) and intersections (cross).
   centre, else it is the centre of the selection; positive angles turn counter-clockwise looking at the axis from its
   positive end. As in the numeric transform, objects with circles or arcs are left out with a warning when the turn
   would take them out of the XY plane), resize (`Ctrl+E`),
-  mirror, array copies, align (toolbar button with the arrow: left / centre / right / top / middle / bottom, to the
-  last or first selected object, the selection, the drawing, the origin or the stock). *Align...* in the same menu
-  (also Edit ▸ Transform ▸ Align) does X, Y and Z in one step, as CamBam's align dialog: for example left and bottom
-  to the origin, or the top of a model onto the top of the stock; it keeps the last choice. Each object is aligned on
+  mirror, array copies, align (Edit ▸ Transform ▸ Align..., `Ctrl+L`, or the align button of the toolbar): X, Y and Z
+  in one step, as CamBam's align dialog, to the last or first selected object, the selection, the drawing, the origin
+  or the stock: for example left and bottom to the origin, or the top of a model onto the top of the stock; it keeps
+  the last choice. Each object is aligned on
   its own; with *As One Block* the box round all of them is aligned instead and they keep their places to each other,
   e.g. a whole drawing with its lower left corner to the origin. *Distance X*, *Y* and *Z*
   move the objects that much further: away from the edge or centre lined up, or, on an axis set to None, from where

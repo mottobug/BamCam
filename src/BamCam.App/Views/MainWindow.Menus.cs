@@ -217,12 +217,8 @@ public partial class MainWindow
         _shortcuts[(Key.T, KeyModifiers.None)] = DrawText;
         _shortcuts[(Key.M, KeyModifiers.None)] = () => View.SetTool(new MeasureTool(Log));
         _shortcuts[(Key.F2, KeyModifiers.None)] = () => _ = RenameSelected();
-        // As in CamBam: F5 runs the scripts of the selected script objects, Ctrl+L aligns.
+        // As in CamBam: F5 runs the scripts of the selected script objects (Ctrl+L aligns: Edit > Transform > Align...).
         _shortcuts[(Key.F5, KeyModifiers.None)] = RunSelectedScripts;
-        _shortcuts[(Key.L, MenuModifiers(KeyModifiers.Control))] = () =>
-        {
-            if (_alignButton != null) ShowAlignMenu(_alignButton);
-        };
         _registering = false;
     }
 
@@ -292,7 +288,7 @@ public partial class MainWindow
         Item("_Polar Array Copy...", PolarArrayCopy),
         Item("_Center (Extents)", CenterExtents),
         Item("Center (Of _Points)", CenterOfPoints),
-        AlignSubmenu(),
+        Item("A_lign...", () => _ = AlignDialog(), "Ctrl+L"),
         Item("Apply Transformations", ApplyTransformations),
     ];
 
@@ -553,49 +549,6 @@ public partial class MainWindow
         Stretch = Stretch.Uniform, StrokeJoin = PenLineJoin.Round, StrokeLineCap = PenLineCap.Round,
     };
 
-    /// <summary>The six align commands and the choice of the reference (toolbar menu and Transform submenu).</summary>
-    private object[] AlignMenuItems()
-    {
-        MenuItem Edge(string header, string icon, Core.Cad.AlignEdge edge)
-        {
-            var item = Item(header, () => AlignSelection(edge));
-            item.Icon = IconPath(icon);
-            return item;
-        }
-        var items = new List<object>
-        {
-            Item("_Align...", () => _ = AlignDialog()),
-            new Separator(),
-            Edge("_Left", "IconAlignLeft", Core.Cad.AlignEdge.Left),
-            Edge("_Center (Horizontal)", "IconAlignCenterX", Core.Cad.AlignEdge.CenterX),
-            Edge("_Right", "IconAlignRight", Core.Cad.AlignEdge.Right),
-            Edge("_Top", "IconAlignTop", Core.Cad.AlignEdge.Top),
-            Edge("_Middle (Vertical)", "IconAlignCenterY", Core.Cad.AlignEdge.CenterY),
-            Edge("_Bottom", "IconAlignBottom", Core.Cad.AlignEdge.Bottom),
-            new Separator(),
-            new MenuItem { Header = T("Align to") + ":", IsEnabled = false },
-        };
-        foreach (var (value, text) in AlignReferences)
-        {
-            var item = Item(text, () => AlignTo = value);
-            item.ToggleType = MenuItemToggleType.Radio;
-            item.IsChecked = AlignTo == value;
-            items.Add(item);
-        }
-        return items.ToArray();
-    }
-
-    private Button? _alignButton;
-
-    /// <summary>Opens the align menu below the toolbar button, built fresh so that the reference check is current.</summary>
-    private MenuFlyout ShowAlignMenu(Control anchor)
-    {
-        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-        foreach (var item in AlignMenuItems()) menu.Items.Add(item);
-        menu.ShowAt(anchor);
-        return menu;
-    }
-
     /// <summary>Toolbar buttons that open a menu of plugin commands (for diagnostics).</summary>
     private readonly List<(Button Button, List<Services.PluginCommandEntry> Commands)> _pluginMenuButtons = [];
 
@@ -628,18 +581,6 @@ public partial class MainWindow
         }
         menu.ShowAt(anchor);
         return menu;
-    }
-
-    private MenuItem AlignSubmenu()
-    {
-        var sub = Sub("A_lign");
-        sub.SubmenuOpened += (_, _) =>
-        {
-            sub.Items.Clear();
-            foreach (var i in AlignMenuItems()) sub.Items.Add(i);
-        };
-        foreach (var i in AlignMenuItems()) sub.Items.Add(i);
-        return sub;
     }
 
     private ComboBox? _unitsCombo;
@@ -704,21 +645,8 @@ public partial class MainWindow
         _notInSketch.Remove(sketchButton);
         p.Children.Add(sketchButton);
         p.Children.Add(ToolSeparator());
-        // One button for aligning: a menu with the six edges and the reference.
-        // A plain toolbar button (same look and height as the others) with a small arrow and a menu.
-        var arrow = new Path
-        {
-            Data = Geometry.Parse("M0,0 L6,0 L3,3.5 Z"), Fill = Brushes.Black, Width = 6, Height = 4,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0),
-        };
-        var align = new Button
-        {
-            Content = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Children = { IconPath("IconAlignLeft"), arrow } },
-        };
-        align.Click += (_, _) => ShowAlignMenu(align);
-        ToolTip.SetTip(align, T("Align (Ctrl+L)"));
-        _alignButton = align;
-        p.Children.Add(align);
+        // Aligning: the Align dialog (X, Y and Z, the reference, distances, as one block).
+        p.Children.Add(ToolButton("IconAlignLeft", "Align (Ctrl+L)", () => _ = AlignDialog()));
         p.Children.Add(ToolSeparator());
         p.Children.Add(ToolButton("IconProfile", "Profile", () => CreateOp(new ProfileOp()), OperationIconBrush));
         p.Children.Add(ToolButton("IconPocket", "Pocket", () => CreateOp(new PocketOp()), OperationIconBrush));

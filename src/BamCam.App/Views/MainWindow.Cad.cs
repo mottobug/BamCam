@@ -208,22 +208,6 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>Aligns the selected objects (as CamBam's Align Toolbar plugin).</summary>
-    private void AlignSelection(AlignEdge edge)
-    {
-        var selected = Selected;
-        if (selected.Count == 0)
-        {
-            Log(T("Align: select the objects first (in order: the last or first selected one can be the reference)."));
-            return;
-        }
-        var ok = false;
-        _session.Execute(T("Align"), () => ok = Align.Apply(_session.Document, selected, edge, AlignTo));
-        if (!ok)
-            Log(AlignTo == AlignReference.Stock ? T("Align: there is no stock.")
-                : T("Align: select at least two objects to align them to the first or last one."));
-    }
-
     /// <summary>The values of Align... (X, Y and Z in one step); the last ones are kept in the settings.</summary>
     private sealed class AlignValues
     {
@@ -271,14 +255,4 @@ public partial class MainWindow
             Log(values.Reference == AlignReference.Stock ? T("Align: there is no stock.")
                 : T("Align: select at least two objects to align them to the first or last one."));
     }
-
-    private static readonly (AlignReference Value, string Text)[] AlignReferences =
-    [
-        (AlignReference.LastSelected, "To last selected"),
-        (AlignReference.FirstSelected, "To first selected"),
-        (AlignReference.Selection, "To selection"),
-        (AlignReference.Drawing, "To drawing"),
-        (AlignReference.Origin, "To origin"),
-        (AlignReference.Stock, "To stock"),
-    ];
 }

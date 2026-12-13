@@ -451,13 +451,6 @@ public partial class MainWindow : Window
                             $"(effective {mop.EffectiveToolDiameter(_session.Document)}), profile {mop.ToolProfile.Value} [{mop.ToolProfile.State}], cut feed {mop.CutFeedrate.Value} [{mop.CutFeedrate.State}]");
                 }
             }
-            // --align-menu: opens the align menu of the toolbar and logs whether it is open.
-            if (options.ContainsKey("--align-menu") && _alignButton != null)
-            {
-                var menu = ShowAlignMenu(_alignButton);
-                await Task.Delay(300);
-                Log($"--align-menu: open={menu.IsOpen}, items={menu.Items.Count}");
-            }
             // --plugin-menu 1: opens the menu of the first plugin toolbar button with several commands and logs its entries.
             if (options.ContainsKey("--plugin-menu"))
             {

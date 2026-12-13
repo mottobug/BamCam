@@ -100,7 +100,7 @@ public partial class MainWindow
         }
         groups.Add((T("Drawing view"), [
             ("P / A / C / R", T("Polyline, arc, circle, rectangle")), ("D / T", T("Points, text")), ("M", T("Measure")),
-            ("F2", T("Rename")), ("F5", T("Run script objects again")), (MenuKeys("Ctrl+L"), T("Align")),
+            ("F2", T("Rename")), ("F5", T("Run script objects again")),
             ("Esc", T("Cancel the tool")),
             (T("Arrow keys"), T("Pan the view")), (T("Space") + " + " + T("left drag"), T("Pan the view")),
             ("Page Down / +", T("Zoom in")), ("Page Up / −", T("Zoom out")), ("Home", T("Reset view (XY, zoom to fit)")),
