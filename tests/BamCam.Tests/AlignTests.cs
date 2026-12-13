@@ -102,4 +102,21 @@ public class AlignTests
         Assert.True(Align.Apply(doc, [small], AlignX.Left, AlignY.None, AlignZ.None, AlignReference.Origin, new Point3(1.5, 0, 0)));
         Assert.Equal((1.5, 20.0, 5.5, 24.0), Box(small));
     }
+
+    [Fact]
+    public void As_one_block_the_objects_keep_their_places_to_each_other()
+    {
+        // Reported in the cnc-aus-holz.at forum: a whole drawing with its lower left corner to the origin.
+        var (doc, small, big) = Drawing();
+        Assert.True(Align.Apply(doc, [small, big], AlignX.Left, AlignY.Bottom, AlignZ.None, AlignReference.Origin, together: true));
+        // The box round both (3..40 × 3..30) moved by −3, −3: both moved alike.
+        Assert.Equal((0.0, 0.0, 4.0, 4.0), Box(small));
+        Assert.Equal((17.0, 7.0, 37.0, 27.0), Box(big));
+
+        // Each on its own (as before) puts both into the corner.
+        (doc, small, big) = Drawing();
+        Assert.True(Align.Apply(doc, [small, big], AlignX.Left, AlignY.Bottom, AlignZ.None, AlignReference.Origin));
+        Assert.Equal((0.0, 0.0, 4.0, 4.0), Box(small));
+        Assert.Equal((0.0, 0.0, 20.0, 20.0), Box(big));
+    }
 }

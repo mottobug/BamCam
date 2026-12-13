@@ -99,15 +99,27 @@ public static class Align
     /// moved so that its bounding box lines up with the reference in X, Y and Z as chosen (None leaves that axis).
     /// Returns false (nothing moved) when the reference is missing. <paramref name="distance"/> (reported in the
     /// cnc-aus-holz.at forum, as in CamBam's Align dialog) moves them that much further along each axis: away from the
-    /// edge or centre lined up, or, on an axis left as it is, from where they are.
+    /// edge or centre lined up, or, on an axis left as it is, from where they are. <paramref name="together"/> moves the
+    /// objects as one block instead: the box round all of them (but the anchor) is lined up, and they keep their places
+    /// to each other (e.g. a whole drawing with its lower left corner to the origin).
     /// </summary>
     public static bool Apply(CadDocument doc, IReadOnlyList<Entity> selected, AlignX x, AlignY y, AlignZ z, AlignReference reference,
-        Point3 distance = default)
+        Point3 distance = default, bool together = false)
     {
         if (selected.Count == 0) return false;
         var anchor = Anchor(selected, reference);
         if (anchor != null && selected.Count < 2) return false;
         if (Target(doc, selected, reference, anchor) is not { } target) return false;
+        if (together)
+        {
+            var moving = selected.Where(e => e != anchor).ToList();
+            var box = CadOps.Bounds(moving);
+            if (box.IsEmpty) return true;
+            var d = Offset(box, target, x, y, z) + distance;
+            if (d.Length > 1e-12)
+                foreach (var e in moving) e.ApplyTransform(Matrix4.Translation(d.X, d.Y, d.Z));
+            return true;
+        }
         foreach (var e in selected)
         {
             if (e == anchor) continue;

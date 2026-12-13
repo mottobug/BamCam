@@ -954,6 +954,8 @@
   "Line up the lowest points, the middles or the highest points; None leaves Z.": "Tiefste Punkte, Mitten oder höchste Punkte auf eine Höhe bringen; Keine lässt Z, wie es ist.",
   "What the objects are aligned to: the last or first one selected stays where it is.": "Woran die Objekte ausgerichtet werden: das zuletzt bzw. zuerst gewählte bleibt, wo es ist.",
   "Distance Z": "Abstand Z",
+  "As One Block": "Als Ganzes",
+  "Moves the objects together: the box round all of them is aligned and they keep their places to each other (e.g. a drawing to the origin). Off: each object on its own.": "Verschiebt die Objekte gemeinsam: Ausgerichtet wird der Umriss um alle, ihre Lage zueinander bleibt (z. B. eine Zeichnung zum Nullpunkt). Aus: jedes Objekt für sich.",
   "Moves the objects this much further along X: away from the edge or centre lined up, or, with None, from where they are.": "Verschiebt die Objekte um so viel weiter in X: weg von der ausgerichteten Kante oder Mitte, oder bei Keine von dort, wo sie sind.",
   "Moves the objects this much further along Y: away from the edge or centre lined up, or, with None, from where they are.": "Verschiebt die Objekte um so viel weiter in Y: weg von der ausgerichteten Kante oder Mitte, oder bei Keine von dort, wo sie sind.",
   "Moves the objects this much further along Z: away from the edge or centre lined up, or, with None, from where they are.": "Verschiebt die Objekte um so viel weiter in Z: weg von der ausgerichteten Kante oder Mitte, oder bei Keine von dort, wo sie sind.",

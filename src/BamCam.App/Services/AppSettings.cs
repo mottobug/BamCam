@@ -153,6 +153,8 @@ public sealed class AppSettings
     [Browsable(false)] public BamCam.Core.Cad.AlignX AlignX { get; set; } = BamCam.Core.Cad.AlignX.Left;
     [Browsable(false)] public BamCam.Core.Cad.AlignY AlignY { get; set; } = BamCam.Core.Cad.AlignY.Bottom;
     [Browsable(false)] public BamCam.Core.Cad.AlignZ AlignZ { get; set; } = BamCam.Core.Cad.AlignZ.None;
+    /// <summary>Align dialog: the objects moved as one block (their places to each other kept).</summary>
+    [Browsable(false)] public bool AlignTogether { get; set; }
 
     /// <summary>Last inputs of Tools ▸ Speeds and Feeds.</summary>
     [Browsable(false)] public SpeedsFeedsSettings SpeedsFeeds { get; set; } = new();
