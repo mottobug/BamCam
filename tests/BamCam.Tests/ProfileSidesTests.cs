@@ -42,4 +42,22 @@ public class ProfileSidesTests
         var beside = doc.AddEntity(new CircleEntity { Center = new Point3(150, 30, 0), Diameter = 10 });
         Assert.Empty(ProfileSides.Split(doc, [beside]).Holes);
     }
+
+    [Fact]
+    public void A_frame_round_the_part_does_not_turn_its_outline_into_a_hole()
+    {
+        // Holes and outline selected together, with a sheet drawn round the part: the outline stays the outline.
+        var doc = new CadDocument();
+        Rect(doc, -50, -50, 200, 150);
+        var plate = Rect(doc, 0, 0, 100, 60);
+        var hole = doc.AddEntity(new CircleEntity { Center = new Point3(20, 30, 0), Diameter = 10 });
+        var window = Rect(doc, 50, 10, 90, 50);
+
+        var (holes, others) = ProfileSides.Split(doc, [plate, hole, window]);
+
+        Assert.Equal([hole, window], holes);
+        Assert.Equal([plate], others);
+        // Selected on their own, the drawing round them counts: here plate and sheet round the holes (an even number).
+        Assert.Empty(ProfileSides.Split(doc, [hole, window]).Holes);
+    }
 }
