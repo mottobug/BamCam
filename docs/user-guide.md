@@ -816,6 +816,11 @@ see-through (10 to 100 %), for example to trace a picture shown by another progr
 Machining ▸ *Browse Gcode Folder* (also in the right-click menu of Machining) opens the folder of the G-code file in
 the file manager.
 
+**DXF** (File ▸ Open, File ▸ Insert File or drag and drop): when the file gives its units (`$INSUNITS` in the
+header), BamCam uses them: File ▸ Open makes a drawing in inches or millimetres (feet and mils become inches,
+centimetres and metres millimetres), and File ▸ Insert File scales the objects into the units of the open drawing. The
+message window says which units the file gives. A file without units is taken in the units of the drawing.
+
 **SVG** (from Inkscape, Illustrator, Affinity and others; File ▸ Open, File ▸ Insert File or drag and drop): the drawing
 keeps its real size (plain numbers are pixels at 96 per inch) and its place on the page, whose lower left corner
 becomes the origin. Inkscape layers become layers (in files of other programs the named top-level groups); objects

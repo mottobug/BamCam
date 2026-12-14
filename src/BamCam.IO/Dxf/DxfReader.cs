@@ -18,6 +18,14 @@ public sealed class DxfReader
 
     public List<string> Warnings { get; } = [];
 
+    /// <summary>
+    /// Whether the file says its units ($INSUNITS in the header): the drawing is then in inches or millimetres, other
+    /// units (feet, centimetres, metres, mils) scaled into those. Without it the numbers are taken as they are.
+    /// </summary>
+    public bool UnitsFromFile { get; private set; }
+
+    private int _insUnits;
+
     private sealed class RawEntity
     {
         public required string Type { get; init; }
@@ -33,12 +41,16 @@ public sealed class DxfReader
             .Select(d => double.TryParse(d.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var x) ? x : 0);
     }
 
-    public static CadDocument Load(string path, out List<string> warnings)
+    public static CadDocument Load(string path, out List<string> warnings) => Load(path, out warnings, out _);
+
+    /// <summary>Reads a DXF file; <paramref name="unitsFromFile"/>: it says its units (see <see cref="UnitsFromFile"/>).</summary>
+    public static CadDocument Load(string path, out List<string> warnings, out bool unitsFromFile)
     {
         var reader = new DxfReader();
         var doc = reader.Read(File.ReadAllLines(path));
         doc.Name = Path.GetFileNameWithoutExtension(path);
         warnings = reader.Warnings;
+        unitsFromFile = reader.UnitsFromFile;
         return doc;
     }
 
@@ -61,6 +73,7 @@ public sealed class DxfReader
                 _pos += 2;
                 switch (name)
                 {
+                    case "HEADER": ReadHeader(); break;
                     case "TABLES": ReadTables(); break;
                     case "BLOCKS": ReadBlocks(); break;
                     case "ENTITIES": entities = ReadEntityList("ENDSEC"); break;
@@ -72,12 +85,49 @@ public sealed class DxfReader
         }
 
         foreach (var raw in entities) AddEntity(doc, raw, Matrix4.Identity, 0);
+        ApplyUnits(doc);
         if (doc.Layers.Count == 0) doc.Layers.Add(new Layer("Default"));
         doc.ActiveLayerName = doc.Layers[0].Name;
         doc.Parts.Add(new Core.Cam.Part { Name = "Part1" });
         doc.ActivePartName = "Part1";
         doc.IsModified = false;
         return doc;
+    }
+
+    /// <summary>The header variables BamCam uses: $INSUNITS, the units of the drawing.</summary>
+    private void ReadHeader()
+    {
+        while (_pos < _pairs.Count && !(_pairs[_pos].Code == 0 && _pairs[_pos].Value == "ENDSEC"))
+        {
+            if (_pairs[_pos] is (9, "$INSUNITS") && _pos + 1 < _pairs.Count && _pairs[_pos + 1].Code == 70
+                && int.TryParse(_pairs[_pos + 1].Value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var units))
+                _insUnits = units;
+            _pos++;
+        }
+        _pos++;
+    }
+
+    /// <summary>
+    /// The drawing in the units of the file: inches or millimetres as they are; feet and mils into inches, centimetres
+    /// and metres into millimetres. Unitless (0) and other units leave the numbers as they are.
+    /// </summary>
+    private void ApplyUnits(CadDocument doc)
+    {
+        (DrawingUnits Units, double Scale)? map = _insUnits switch
+        {
+            1 => (DrawingUnits.Inches, 1),
+            2 => (DrawingUnits.Inches, 12),
+            9 => (DrawingUnits.Inches, 0.001),
+            4 => (DrawingUnits.Millimeters, 1),
+            5 => (DrawingUnits.Millimeters, 10),
+            6 => (DrawingUnits.Millimeters, 1000),
+            _ => null,
+        };
+        if (map is not { } m) return;
+        doc.Units = m.Units;
+        UnitsFromFile = true;
+        if (m.Scale != 1)
+            foreach (var e in doc.AllEntities().ToList()) e.ApplyTransform(Matrix4.Scale(m.Scale, m.Scale, m.Scale));
     }
 
     private void SkipTo(string marker)

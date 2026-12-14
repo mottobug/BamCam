@@ -469,6 +469,7 @@
   "Inserted {0}: {1} triangles.": "{0} eingefügt: {1} Dreiecke.",
   "Insert NC file": "NC-Datei einfügen",
   "DXF: {0}": "DXF: {0}",
+  "DXF: the file is drawn in {0} ($INSUNITS).": "DXF: Die Datei ist in {0} gezeichnet ($INSUNITS).",
   "SVG drawing": "SVG-Zeichnung",
   "A scale of 0 flattens the operation: use 1 for no scaling, -1 to mirror.": "Skalierung 0 drückt die Bearbeitung flach: 1 für keine Skalierung, -1 zum Spiegeln.",
   "Changes the sign of Scale X: mirrors about the Y axis.": "Kehrt das Vorzeichen von Skalierung X um: spiegelt an der Y-Achse.",

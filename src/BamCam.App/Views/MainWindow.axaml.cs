@@ -697,10 +697,12 @@ public partial class MainWindow : Window
                     source = CbReader.Load(path);
                     break;
                 case ".dxf":
-                    source = DxfReader.Load(path, out var warnings);
+                    source = DxfReader.Load(path, out var warnings, out var unitsFromFile);
                     foreach (var w in warnings.Distinct()) Log(F("DXF: {0}", w));
-                    // The reader takes no units from the file: the numbers are meant in the units of this drawing.
-                    source.Units = _session.Document.Units;
+                    // Units from the file ($INSUNITS): converted to those of this drawing when they differ (reported in
+                    // issue 58). Without them the numbers are meant in the units of this drawing.
+                    if (unitsFromFile) LogDxfUnits(source.Units);
+                    else source.Units = _session.Document.Units;
                     break;
                 case ".svg":
                     // SVG has real sizes: read straight into the units of this drawing.
@@ -719,6 +721,10 @@ public partial class MainWindow : Window
         }
         await InsertDrawing(path, source);
     }
+
+    /// <summary>Says the units a DXF file gives, so that a file with wrong units shows at once.</summary>
+    private void LogDxfUnits(DrawingUnits units) =>
+        Log(F("DXF: the file is drawn in {0} ($INSUNITS).", units == DrawingUnits.Inches ? T("Inches") : T("Millimeters")));
 
     /// <summary>
     /// Adds a read drawing to the open one (File ▸ Insert File, and File ▸ Open of formats that add, e.g. STEP): its
@@ -826,8 +832,9 @@ public partial class MainWindow : Window
             }
             else if (ext == ".dxf")
             {
-                doc = DxfReader.Load(path, out var warnings);
+                doc = DxfReader.Load(path, out var warnings, out var unitsFromFile);
                 foreach (var w in warnings.Distinct()) Log(F("DXF: {0}", w));
+                if (unitsFromFile) LogDxfUnits(doc.Units);
             }
             else if (ext == ".svg")
             {
