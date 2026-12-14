@@ -423,7 +423,10 @@ Everything can be undone with `Ctrl+Z`.
    inside other outlines (holes, cut-outs) are cut *Inside*, the others *Outside* (an island in a hole counts as an
    outline again; hidden objects and layers do not count). With holes and outlines selected together BamCam adds two
    profiles, the holes first, while the part is still held by its outline; then only the selection counts, so a sheet
-   or stock outline drawn round the part does not matter. A side set in the CAM style wins.
+   or stock outline drawn round the part does not matter. A side set in the CAM style wins. A new **plasma** operation
+   does the same with its *Kerf Side*: holes alone get *Inside* (direction and lead-in inside the hole), holes and
+   outlines together give two operations (holes *Inside* first, then the outlines *Outside*), outlines alone keep
+   *Automatic*.
 3. **Set it up** in the properties: tool diameter (or a tool number from the library), depths, feeds, spindle
    speed. Tools ▸ Speeds and Feeds suggests spindle speed and feeds and applies them to the selected operation. The cutting
    speed is in m/min, in inch drawings in ft/min (SFM).

@@ -98,7 +98,7 @@ public sealed class PlasmaOp : MachineOp, IInchDefaults
     public CamParam<double> KerfWidth { get; set; } = new(1.5);
 
     [Param(61, "Plasma"), DisplayName("Kerf Side"),
-     Description("Side of the drawn line the kerf lies on. Automatic: outlines outside, holes inside (shapes inside an outline are holes, shapes inside a hole are parts again). Open shapes are always cut on the line.")]
+     Description("Side of the drawn line the kerf lies on. Automatic: outlines outside, holes inside (shapes inside an outline are holes, shapes inside a hole are parts again). Inside: every shape is cut as a hole, with its direction and lead moves inside it; Outside: as an outline. Open shapes are always cut on the line.")]
     public CamParam<PlasmaKerfSide> KerfSide { get; set; } = new(PlasmaKerfSide.Automatic);
 
     [Param(62, "Plasma"), DisplayName("Cut Direction"),
@@ -271,6 +271,10 @@ internal static class PlasmaGenerator
         foreach (var (entity, src) in sourcesWithEntity)
         {
             var depth = src.Closed ? closed.Count(o => !ReferenceEquals(o, src) && Encloses(o, src)) : 0;
+            // Kerf side Inside or Outside says what the shape is: a hole cut on its own (without its outline in the
+            // operation) is cut as a hole, with its direction and lead moves inside it. Automatic: by how the shapes nest.
+            if (src.Closed && op.KerfSide.Value == PlasmaKerfSide.Inside && depth % 2 == 0) depth++;
+            else if (src.Closed && op.KerfSide.Value == PlasmaKerfSide.Outside && depth % 2 == 1) depth++;
             var hole = depth % 2 == 1;
             var small = hole && op.SmallHoleSize.Value > 0 && Math.Max(src.Bounds().Width, src.Bounds().Height) <= op.SmallHoleSize.Value + 1e-9;
             var made = 0;

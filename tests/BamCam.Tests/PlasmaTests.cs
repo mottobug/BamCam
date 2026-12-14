@@ -90,6 +90,26 @@ public class PlasmaTests
     }
 
     [Fact]
+    public void A_hole_cut_on_its_own_with_kerf_side_inside_has_its_lead_in_inside()
+    {
+        // A hole in an operation of its own (without its outline): with Kerf Side Inside its direction and lead-in are
+        // those of a hole, the pierce in the hole, not in the part.
+        var (doc, op) = Plate(o =>
+        {
+            o.LeadInLength.Set(3);
+            o.KerfSide.Set(PlasmaKerfSide.Inside);
+        });
+        op.PrimitiveIds.RemoveAt(0);
+        var tp = ToolpathGenerator.Generate(doc, op);
+        var hole = Path2.FromPoints([new(15, 15), new(25, 15), new(25, 25), new(15, 25)], closed: true);
+        var pierce = tp.Moves.Select((m, i) => (m, i)).Where(x => x.m is { Kind: MoveKind.Torch, Torch: TorchAction.On })
+            .Select(x => tp.Moves.Take(x.i).Last(m => m.IsMotion).To.XY).Single();
+        Assert.True(hole.Contains(pierce) && hole.DistanceTo(pierce) > 1, $"pierce {pierce}");
+        var cut = Cuts(tp).Single();
+        Assert.True(Path2.FromPoints(cut.Select(m => m.To.XY), closed: true).SignedArea() > 0, "a hole runs counter-clockwise");
+    }
+
+    [Fact]
     public void Probe_or_fixed_heights_before_each_pierce()
     {
         var (doc, op) = Plate(o => o.SwitchOffset.Set(1.2));

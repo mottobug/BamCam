@@ -729,8 +729,9 @@ public partial class MainWindow
         var doc = _session.Document;
         // A profile cuts inside where the objects are holes (inside other outlines of the drawing), else outside. Holes and
         // outlines selected together give two profiles: the holes first, while the part is still held by its outline.
+        // Plasma likewise (its holes on their own are cut inside, with the lead moves in the hole).
         var groups = new List<(MachineOp Op, List<Entity> Objects, InsideOutside? Side)>();
-        if (op is ProfileOp)
+        if (op is ProfileOp or PlasmaOp)
         {
             var (holes, rest) = ProfileSides.Split(doc, sel);
             if (holes.Count > 0 && rest.Count > 0)
@@ -738,7 +739,8 @@ public partial class MainWindow
                 groups.Add((op, holes, InsideOutside.Inside));
                 groups.Add((op.CloneOp(), rest, InsideOutside.Outside));
             }
-            else groups.Add((op, sel.ToList(), holes.Count > 0 ? InsideOutside.Inside : InsideOutside.Outside));
+            // Outlines alone: a profile cuts outside; a plasma cut keeps Automatic (an island in them is cut as a hole).
+            else groups.Add((op, sel.ToList(), holes.Count > 0 ? InsideOutside.Inside : op is ProfileOp ? InsideOutside.Outside : null));
         }
         else groups.Add((op, sel.ToList(), null));
         var taken = new HashSet<string>();
@@ -774,6 +776,8 @@ public partial class MainWindow
                 // The side found from the drawing, unless the style sets one.
                 if (o is ProfileOp profile && side is { } s && profile.InsideOutside.Value != s && !LibraryFiles.StyleSets(doc, o, "InsideOutside"))
                     profile.InsideOutside.Set(s);
+                if (o is PlasmaOp plasma && side is { } k && !LibraryFiles.StyleSets(doc, o, "KerfSide"))
+                    plasma.KerfSide.Set(k == InsideOutside.Inside ? PlasmaKerfSide.Inside : PlasmaKerfSide.Outside);
             }
         });
         var first = groups[0].Op;
@@ -787,7 +791,7 @@ public partial class MainWindow
         }
         if (groups.Count == 2)
             Log(F("{0} cuts the {1} hole(s) inside, {2} the outline(s) outside: the selection had both.", groups[0].Op.Name, groups[0].Objects.Count, groups[1].Op.Name));
-        else if (groups[0].Op is ProfileOp { InsideOutside.Value: InsideOutside.Inside } && groups[0].Side == InsideOutside.Inside)
+        else if (groups[0].Side == InsideOutside.Inside && groups[0].Op is ProfileOp { InsideOutside.Value: InsideOutside.Inside } or PlasmaOp { KerfSide.Value: PlasmaKerfSide.Inside })
             Log(F("{0} cuts inside: the selected outlines lie inside others of the drawing.", groups[0].Op.Name));
     }
 
