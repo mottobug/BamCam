@@ -22,10 +22,19 @@ namespace BamCam.App.Drawing;
 /// </summary>
 public sealed class MeasureTool(Action<string> log) : DrawTool
 {
-    /// <summary>A click: a point, or an object with the segment clicked on.</summary>
-    private sealed record Pick(Point2 At, Entity? Entity, Path2? Path, Segment? Segment);
+    /// <summary>A click: a point, or an object with the segment clicked on; <paramref name="Space"/>: a point of an object in space (with its Z).</summary>
+    private sealed record Pick(Point2 At, Entity? Entity, Path2? Path, Segment? Segment, Point3? Space = null);
 
     private Pick? _first;
+
+    /// <summary>The point of an object in space under the cursor (shown, and taken by a click), or null.</summary>
+    private Point3? _hover;
+
+    /// <summary>The last distance measured in space, drawn until the next click.</summary>
+    private (Point3 A, Point3 B)? _shown3;
+
+    // Measures in every view, also seeing the XY plane edge-on: it takes points of objects in space (issue 61).
+    public override bool PicksInSpace => true;
 
     // An angle from three points (the first click with Ctrl): the vertex, then a point on each leg.
     private Point2? _vertex;
@@ -49,6 +58,7 @@ public sealed class MeasureTool(Action<string> log) : DrawTool
     {
         _first = null;
         _shown = null;
+        _shown3 = null;
         _vertex = null;
         _leg = null;
         _shownAngle = null;
@@ -62,6 +72,7 @@ public sealed class MeasureTool(Action<string> log) : DrawTool
         if (!props.IsLeftButtonPressed) return;
         var pick = PickAt(screen, world);
         _shown = null;
+        _shown3 = null;
         _shownAngle = null;
         if (_vertex is { } vertex)
         {
@@ -87,6 +98,7 @@ public sealed class MeasureTool(Action<string> log) : DrawTool
         {
             _first = pick;
             if (pick.Entity != null) Describe(pick);
+            else if (pick.Space is { } p) log(F("Measure: point X {0}  Y {1}  Z {2}", N(p.X), N(p.Y), N(p.Z)));
             Host.SetPrompt(Prompt);
             Host.Invalidate();
             return;
@@ -97,14 +109,75 @@ public sealed class MeasureTool(Action<string> log) : DrawTool
         Host.Invalidate();
     }
 
-    /// <summary>A snapped point of an object is a point; else the object under the cursor; else the (grid) point.</summary>
+    /// <summary>
+    /// A point of an object in space under the cursor (outside the top view, or where the object snap caught a point in
+    /// the top view: then with its Z); else a snapped point of an object; else the object under the cursor; else the
+    /// (grid) point.
+    /// </summary>
     private Pick PickAt(Point screen, Point2 world)
     {
+        if ((!Host.View.IsTopView || Host.SnappedToObject) && SpacePoint(screen) is { } p)
+            return new Pick(p.XY, null, null, null, p);
         if (Host.SnappedToObject) return new Pick(world, null, null, null);
         var hit = Host.HitTest(screen).FirstOrDefault(e => e is not SurfaceEntity);
         if (hit != null && Measure.NearestSegment(hit, Host.View.ToWorld(screen)) is var (path, segment))
             return new Pick(Measure.Closest(segment, Host.View.ToWorld(screen)), hit, path, segment);
         return new Pick(world, null, null, null);
+    }
+
+    /// <summary>
+    /// The point of an object nearest the cursor on the screen, within a few pixels, with its height: corners and ends of
+    /// the outlines, centres of arcs and circles, corners of meshes. Of points alike near, the one nearest the viewer.
+    /// While the pointer only moves (<paramref name="hover"/>) large meshes are left out, so that it stays quick; a click
+    /// takes them.
+    /// </summary>
+    private Point3? SpacePoint(Point screen, bool hover = false)
+    {
+        const double catchPixels = 8;
+        var view = Host.View;
+        Point3? best = null;
+        double bestDistance = catchPixels, bestDepth = double.NegativeInfinity;
+        void Try(Point3 p)
+        {
+            var s = view.ToScreen(p);
+            var d = Math.Sqrt((s.X - screen.X) * (s.X - screen.X) + (s.Y - screen.Y) * (s.Y - screen.Y));
+            if (d > catchPixels) return;
+            var depth = view.Rotate(p).Z;
+            if (d < bestDistance - 0.5 || (Math.Abs(d - bestDistance) <= 0.5 && depth > bestDepth))
+                (best, bestDistance, bestDepth) = (p, d, depth);
+        }
+        foreach (var e in Host.Session.Document.Layers.Where(l => l.Visible).SelectMany(l => l.Entities).Where(e => !e.Hidden))
+        {
+            if (e is SurfaceEntity surface)
+            {
+                if (hover && surface.Vertices.Count > 100_000) continue;
+                foreach (var v in surface.WorldVertices()) Try(v);
+                continue;
+            }
+            if (e is PointListEntity points)
+            {
+                foreach (var v in points.Points) Try(points.Transform.IsIdentity ? v : points.Transform.Transform(v));
+                continue;
+            }
+            if (e is CircleEntity circle) Try(circle.Transform.Transform(circle.Center));
+            foreach (var path in e.ToPaths())
+            {
+                foreach (var v in path.Vertices) Try(v.Point);
+                foreach (var s in path.Segments().Where(s => s.IsArc)) Try(s.ToArc().Center.ToPoint3(s.Start.Z));
+            }
+        }
+        return best;
+    }
+
+    public override void PointerMoved(Point screen, Point2 world, KeyModifiers mods)
+    {
+        base.PointerMoved(screen, world, mods);
+        var hover = Host.View.IsTopView ? null : SpacePoint(screen, hover: true);
+        if (hover != _hover)
+        {
+            _hover = hover;
+            Host.Invalidate();
+        }
     }
 
     private static string Name(Entity e) => T(e.TypeName);
@@ -159,6 +232,16 @@ public sealed class MeasureTool(Action<string> log) : DrawTool
     /// <summary>Two picks: points, objects or one of each.</summary>
     private void Compare(Pick a, Pick b)
     {
+        // Two points of objects in space: the distance between them in space.
+        if (a.Space is { } pa && b.Space is { } pb)
+        {
+            var d3 = pb - pa;
+            log(F("Measure: distance {0}  dX {1}  dY {2}  dZ {3}", N(Point3.Distance(pa, pb)), N(d3.X), N(d3.Y), N(d3.Z)));
+            log(F("  from {0}, {1}, {2} to {3}, {4}, {5}", N(pa.X), N(pa.Y), N(pa.Z), N(pb.X), N(pb.Y), N(pb.Z)));
+            if (Math.Abs(d3.Z) > 1e-9) log(F("  in the XY plane {0}", N(Math.Sqrt(d3.X * d3.X + d3.Y * d3.Y))));
+            _shown3 = (pa, pb);
+            return;
+        }
         if (a.Entity == null && b.Entity == null)
         {
             var d = b.At - a.At;
@@ -255,10 +338,23 @@ public sealed class MeasureTool(Action<string> log) : DrawTool
             dc.DrawLine(pen, view.ToScreen(a), view.ToScreen(b));
             foreach (var p in new[] { a, b }) dc.DrawEllipse(pen.Brush, null, view.ToScreen(p), 3, 3);
         }
+        if (_shown3 is var (a3, b3))
+        {
+            dc.DrawLine(pen, view.ToScreen(a3), view.ToScreen(b3));
+            foreach (var p in new[] { a3, b3 }) dc.DrawEllipse(pen.Brush, null, view.ToScreen(p), 3, 3);
+        }
+        // The point in space a click would take: a small square, as the object snap shows its points.
+        if (_hover is { } hover)
+        {
+            var h = view.ToScreen(hover);
+            dc.DrawRectangle(null, pen, new Rect(h.X - 5, h.Y - 5, 10, 10));
+        }
         if (_first is { } first)
         {
-            dc.DrawEllipse(pen.Brush, null, view.ToScreen(first.At), 3.5, 3.5);
-            if (first.Entity == null) dc.DrawLine(PreviewPen, view.ToScreen(first.At), view.ToScreen(Cursor));
+            var at = first.Space is { } s ? view.ToScreen(s) : view.ToScreen(first.At);
+            dc.DrawEllipse(pen.Brush, null, at, 3.5, 3.5);
+            if (first.Entity == null)
+                dc.DrawLine(PreviewPen, at, _hover is { } to ? view.ToScreen(to) : view.ToScreen(Cursor));
         }
     }
 }

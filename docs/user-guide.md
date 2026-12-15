@@ -291,7 +291,11 @@ depth), tapping (pitch, tap diameter) or drilling operation (tapping drill). Als
 - then a second object or a point: the shortest distance (drawn in the drawing), centre to centre for circles and arcs,
   the angle between two lines or the distance of two parallel ones;
 - `Ctrl` + click: an angle from three points, the vertex first, then a point on each leg (e.g. the angle between two
-  holes about a centre), and the other way round.
+  holes about a centre), and the other way round;
+- in space: in a turned view (and in the top view on a point caught by the object snaps) a click takes the point of an
+  object nearest it, with its height (corners and ends of outlines, centres of arcs and circles, corners of meshes; a
+  small square shows it): a single point gives X, Y and Z, two points the distance in space with dX, dY and dZ, and
+  the distance in the XY plane. This also works in the side views.
 **Mass properties** (Tools ▸ Mass Properties), as in SolidWorks, of the selected objects:
 - closed outlines (nested ones are holes, as pockets see them): area, perimeter, centroid, the second moments of area
   at the centroid (Ix = ∫y² dA, Iy = ∫x² dA, Ixy, the polar moment) and the principal moments with the angles of

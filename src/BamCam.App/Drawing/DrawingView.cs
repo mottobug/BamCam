@@ -145,7 +145,7 @@ public sealed partial class DrawingView : Control, IToolHost
     /// </summary>
     private bool EdgeOnBlocksTool()
     {
-        var blocked = _tool.PicksPoints && _view.SeesXYEdgeOn;
+        var blocked = _tool.PicksPoints && !_tool.PicksInSpace && _view.SeesXYEdgeOn;
         if (blocked != _edgeOnHint)
         {
             _edgeOnHint = blocked;

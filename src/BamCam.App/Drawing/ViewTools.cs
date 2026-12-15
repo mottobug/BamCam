@@ -39,6 +39,9 @@ public abstract class ViewTool
     /// </summary>
     public virtual bool PicksPoints => false;
 
+    /// <summary>Takes points of objects in space (the measure tool): not blocked in a view that sees the XY plane edge-on.</summary>
+    public virtual bool PicksInSpace => false;
+
     public void Attach(IToolHost host)
     {
         Host = host;

@@ -199,4 +199,25 @@ public class DrawToolTests
         var box = rect.Bounds();
         Assert.Equal((-30.0, -10.0, 10.0, 10.0), (box.Min.X, box.Min.Y, box.Max.X, box.Max.Y));
     }
+
+    [Fact]
+    public void Measure_takes_points_of_objects_in_space_and_gives_the_distance_with_dZ()
+    {
+        // Reported in issue 61: two corners of a polyline at different heights, picked in a turned view.
+        var log = new List<string>();
+        var (host, tool) = Start(new MeasureTool(log.Add));
+        var line = new PolylineEntity(Path2.FromPoints([new(0, 0), new(10, 0), new(10, 10)], closed: false));
+        line.Points[1] = new Vertex(new Point3(10, 0, 5));
+        line.Points[2] = new Vertex(new Point3(10, 10, 5));
+        host.Session.Document.AddEntity(line);
+        host.View.SetRotation(0.4, 0.9);
+        foreach (var p in new[] { new Point3(0, 0, 0), new Point3(10, 10, 5) })
+        {
+            var screen = host.View.ToScreen(p);
+            tool.PointerMoved(screen, default, KeyModifiers.None);
+            tool.PointerPressed(screen, default, Left, KeyModifiers.None);
+        }
+        Assert.Contains(log, l => l.StartsWith("Measure: point X 0", StringComparison.Ordinal) && l.EndsWith("Z 0", StringComparison.Ordinal));
+        Assert.Contains(log, l => l.StartsWith("Measure: distance 15  dX 10  dY 10  dZ 5", StringComparison.Ordinal));
+    }
 }
