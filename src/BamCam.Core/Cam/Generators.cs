@@ -186,17 +186,20 @@ internal static class ProfileGenerator
         var tabMap = ordered.ToDictionary(l => l, l => ComputeTabs(op, l, dia, tabsSettings, tp));
 
         // Spiral entry with angle 0: the helix laps of one loop run on from level to level; only the final depth
-        // gets a flat lap. Needs the loop's levels in a row (depth first, or a single loop) and one direction.
-        bool HelixContinues(Loop loop, int li) =>
-            !mixed && li < levels.Count - 1 && (op.CutOrdering.Value != CutOrdering.LevelFirst || ordered.Count == 1) &&
-            cutter.ContinuesAsHelix(loop, levels[li]);
+        // gets a flat lap. Needs the loop's levels in a row (depth first, or a single loop). The helix keeps one
+        // direction: Mixed does not turn it round (as CamBam), it only alternates the levels of loops cut flat.
+        bool Helix(Loop loop) =>
+            levels.Count > 1 && (op.CutOrdering.Value != CutOrdering.LevelFirst || ordered.Count == 1) &&
+            cutter.ContinuesAsHelix(loop, levels[0]);
+        bool HelixContinues(Loop loop, int li) => li < levels.Count - 1 && Helix(loop);
+        bool Reverse(Loop loop, int li) => mixed && li % 2 == 1 && !Helix(loop);
 
         if (op.CutOrdering.Value == CutOrdering.LevelFirst)
         {
             var prev = ctx.StockSurface;
             for (var li = 0; li < levels.Count; li++)
             {
-                foreach (var loop in ordered) CutDirected(cutter, mb, loop, levels[li], prev, tabMap[loop], mixed && li % 2 == 1, HelixContinues(loop, li));
+                foreach (var loop in ordered) CutDirected(cutter, mb, loop, levels[li], prev, tabMap[loop], Reverse(loop, li), HelixContinues(loop, li));
                 prev = levels[li];
             }
         }
@@ -208,8 +211,7 @@ internal static class ProfileGenerator
                 for (var li = 0; li < levels.Count; li++)
                 {
                     var z = levels[li];
-                    var reverse = mixed && li % 2 == 1;
-                    CutDirected(cutter, mb, loop, z, prev, tabMap[loop], reverse, HelixContinues(loop, li));
+                    CutDirected(cutter, mb, loop, z, prev, tabMap[loop], Reverse(loop, li), HelixContinues(loop, li));
                     prev = z;
                 }
             }

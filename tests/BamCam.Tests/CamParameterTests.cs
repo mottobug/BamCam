@@ -318,6 +318,25 @@ public class CamParameterTests
     }
 
     [Fact]
+    public void Spiral_lead_with_angle_0_keeps_one_helix_with_mixed_direction()
+    {
+        // As CamBam: Mixed does not turn the helix round level by level (that would need a flat lap at every level).
+        // Reported in the CamBam forum (issue 59): the flat laps made the job half as long again.
+        var op = Profile(-18, 6);
+        op.MillingDirection.Set(MillingDirection.Mixed);
+        op.LeadInMove.Set(new LeadMove(LeadMoveType.Spiral, 0));
+        var (doc, _) = Setup(op, RectEntity.FromCorners(new(0, 0), new(30, 20)));
+        var tp = Generate(doc, op);
+        Assert.Equal(0, FlatLengthAt(tp, -6), 6);
+        Assert.Equal(0, FlatLengthAt(tp, -12), 6);
+        Assert.InRange(FlatLengthAt(tp, -18), 100, 130);
+        var below = tp.Moves.Where(m => m.IsMotion).SkipWhile(m => m.To.Z > -1e-9).TakeWhile(m => m.Kind != MoveKind.Rapid).ToList();
+        Assert.All(below.Zip(below.Skip(1)), p => Assert.True(p.Second.To.Z <= p.First.To.Z + 1e-9));
+        // One direction all the way down: the lap at the target depth turns as the first ramp.
+        Assert.True(SignedAreaAt(tp, -18) > 0);
+    }
+
+    [Fact]
     public void Spiral_lead_with_an_angle_keeps_the_lap_at_every_level()
     {
         // A steeper ramp is shorter than one lap: each level is finished at its depth.

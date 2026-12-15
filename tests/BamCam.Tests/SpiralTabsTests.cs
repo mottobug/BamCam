@@ -56,4 +56,29 @@ public class SpiralTabsTests
             Assert.True(crossings >= 3, $"{crossings} passes over the tab");
         }
     }
+
+    [Fact]
+    public void The_ramp_over_tabs_keeps_the_arcs()
+    {
+        // Issue 59: the ramp over the tabs ran along the dense polygon, hundreds of short lines round each arc.
+        var doc = CadDocument.CreateNew();
+        var circle = doc.AddEntity(new CircleEntity { Center = new Point3(0, 0, 0), Diameter = 40 });
+        var op = new ProfileOp { Name = "Profile1" };
+        op.PrimitiveIds.Add(circle.Id);
+        op.InsideOutside.Set(InsideOutside.Outside);
+        op.TargetDepth.Set(-4);
+        op.DepthIncrement.Set(2);
+        op.ToolDiameter.Set(2);
+        op.LeadInMove.Set(new LeadMove(LeadMoveType.Spiral, 0));
+        op.HoldingTabs.Set(new HoldingTabSettings(TabMethod.Manual, 4, 1.5, 4, 4, 0, 0, false, TabStyle.Triangle));
+        op.Tabs.Add(HoldingTabTools.CreateTab(circle.Id, circle.ToPaths().First(), new Point2(21, 0)));
+        op.Tabs.Add(HoldingTabTools.CreateTab(circle.Id, circle.ToPaths().First(), new Point2(-21, 0)));
+        doc.ActivePart.Operations.Add(op);
+        var tp = ToolpathGenerator.Generate(doc, op);
+        Assert.Empty(tp.Warnings);
+        // The ramp from -2 to -4 passes the tab top (-2.5): its moves going down below -2 are few and mostly helical arcs.
+        var ramp = tp.Moves.Where(m => m.To.Z < -2 - 1e-6 && m.To.Z > -4 + 1e-6).ToList();
+        Assert.True(ramp.Count is >= 1 and <= 30, string.Join("\n", ramp.Select(m => $"{m.Kind} {m.To}")));
+        Assert.Contains(ramp, m => m.Kind is MoveKind.ArcCW or MoveKind.ArcCCW);
+    }
 }

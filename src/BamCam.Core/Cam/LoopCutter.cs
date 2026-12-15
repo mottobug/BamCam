@@ -191,15 +191,22 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
     }
 
     /// <summary>
-    /// The spiral entry of a loop with holding tabs that ramps below their top: along the points of the loop, lifted
-    /// to the top of each tab where it passes one (straight up before it, down again after it), as the flat laps do.
-    /// Like <see cref="Ramp"/> it ends at the start of the loop, the rest of the lap after the ramp at depth.
+    /// The spiral entry of a loop with holding tabs that ramps below their top: along the fitted geometry of the loop
+    /// (lines and arcs, as <see cref="Ramp"/>), lifted to the top of each tab where it passes one (straight up before
+    /// it, down again after it), as the flat laps do. Like <see cref="Ramp"/> it ends at the start of the loop, the
+    /// rest of the lap after the ramp at depth.
     /// </summary>
     private void RampOverTabs(Loop loop, double fromZ, double toZ, IReadOnlyList<TabInterval> tabs)
     {
-        var pts = new List<Point2>(loop.Points) { loop.Points[0] };
-        var len = loop.Length;
-        if (len < 1e-9) return;
+        var polygonLen = loop.Length;
+        if (polygonLen < 1e-9) return;
+        _loop = loop;
+        var segments = Fitted(new List<Point2>(loop.Points) { loop.Points[0] }).Segments().ToList();
+        var len = segments.Sum(s => s.Length);
+        if (segments.Count == 0 || len < 1e-9) return;
+        // The tabs are placed along the polygon; the fitted geometry is a little longer: scale them onto it.
+        var scale = len / polygonLen;
+        var scaled = tabs.Select(t => new TabInterval(t.Start * scale, t.End * scale)).ToList();
         var angle = LeadIn.SpiralAngle;
         var rampFeed = LeadIn.LeadMoveFeedrate > 0 ? LeadIn.LeadMoveFeedrate : ctx.CutFeed;
         var rampLen = angle > 0.01 ? (fromZ - toZ) / Math.Tan(Angles.ToRadians(angle)) : len;
@@ -207,7 +214,7 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
         bool InTab(double s)
         {
             var m = s - Math.Floor(s / len) * len;
-            return tabs.Any(t => m > t.Start + 1e-9 && m < t.End - 1e-9);
+            return scaled.Any(t => m > t.Start + 1e-9 && m < t.End - 1e-9);
         }
         // Whole laps until the ramp has reached the depth, so that it ends at the start of the loop.
         var laps = Math.Max(1, (int)Math.Ceiling(rampLen / len - 1e-9));
@@ -215,15 +222,13 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
         double walked = 0;
         for (var lap = 0; lap < laps; lap++)
         {
-            for (var i = 1; i < pts.Count; i++)
+            foreach (var seg in segments)
             {
-                var a = pts[i - 1];
-                var b = pts[i];
-                var segLen = Point2.Distance(a, b);
+                var segLen = seg.Length;
                 if (segLen < 1e-12) continue;
                 // Pieces between the ends of the tabs and the end of the ramp.
                 var cuts = new List<double> { walked, walked + segLen };
-                foreach (var t in tabs)
+                foreach (var t in scaled)
                     foreach (var edge in new[] { t.Start, t.End })
                     {
                         var at = lap * len + edge;
@@ -239,17 +244,26 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
                     var tab = InTab((s0 + s1) / 2);
                     var z0 = tab ? Math.Max(RampZ(s0), TabTop) : RampZ(s0);
                     var z1 = tab ? Math.Max(RampZ(s1), TabTop) : RampZ(s1);
-                    var p0 = Point2.Lerp(a, b, (s0 - walked) / segLen);
-                    var p1 = Point2.Lerp(a, b, (s1 - walked) / segLen);
+                    var piece = Piece(seg, (s0 - walked) / segLen, (s1 - walked) / segLen);
+                    var p0 = piece.Start.XY;
                     // Straight up onto a tab, straight down after it.
                     if (z0 > z + 1e-9) mb.Rapid(p0.ToPoint3(z0));
                     else if (z0 < z - 1e-9) mb.Line(p0.ToPoint3(z0), ctx.PlungeFeed);
-                    mb.Line(p1.ToPoint3(z1), s0 < rampLen - 1e-9 ? rampFeed : ctx.CutFeed);
+                    mb.Segment(piece with { Start = piece.Start with { Z = z0 }, End = piece.End with { Z = z1 } },
+                        s0 < rampLen - 1e-9 ? rampFeed : ctx.CutFeed);
                     z = z1;
                 }
                 walked += segLen;
             }
         }
+    }
+
+    /// <summary>The part of a line or arc segment between the fractions <paramref name="t0"/> and <paramref name="t1"/> of its length.</summary>
+    private static Segment Piece(Segment seg, double t0, double t1)
+    {
+        var tail = t1 < 1 - 1e-12 ? Split(seg, t1).First : seg;
+        if (t0 <= 1e-12) return tail;
+        return Split(tail, t0 / t1).Remainder ?? tail;
     }
 
     /// <summary>Splits a line or arc segment at fraction <paramref name="t"/> of its length.</summary>
@@ -360,15 +374,27 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
             samples.Add((b, ZAt(acc)));
         }
 
-        // Emit: runs of constant Z are arc-fitted; vertical steps become rapid-up / plunge-down.
+        // Emit: runs of constant Z are arc-fitted; vertical steps become rapid-up / plunge-down. The flanks of a
+        // triangle tab (Z rising or falling evenly) are arc-fitted too, as lines and helical arcs.
         var run = new List<Point2> { samples[0].P };
         var runZ = samples[0].Z;
+        List<Point2>? slope = null;
+        double slopeZ0 = 0;
+        var slopeSign = 0;
+        void FlushSlope()
+        {
+            if (slope == null) return;
+            EmitSloped(slope, slopeZ0, runZ);
+            slope = null;
+            slopeSign = 0;
+        }
         for (var i = 1; i < samples.Count; i++)
         {
             var (p, sz) = samples[i];
             var samePos = p.AlmostEquals(samples[i - 1].P, 1e-9);
             if (samePos && Math.Abs(sz - runZ) > 1e-9)
             {
+                FlushSlope();
                 EmitRun(run, runZ);
                 if (sz > runZ) mb.Rapid(p.ToPoint3(sz));
                 else mb.PlungeTo(sz, ctx.PlungeFeed, prevZ);
@@ -377,18 +403,43 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
             }
             else if (Math.Abs(sz - runZ) > 1e-9)
             {
-                // Sloped (triangle tab) segment.
-                EmitRun(run, runZ);
-                mb.Line(p.ToPoint3(sz), ctx.CutFeed);
+                // Sloped (triangle tab) segment: one flank collects its points.
+                var sign = Math.Sign(sz - runZ);
+                if (slope == null || sign != slopeSign)
+                {
+                    FlushSlope();
+                    EmitRun(run, runZ);
+                    slope = [samples[i - 1].P];
+                    slopeZ0 = runZ;
+                    slopeSign = sign;
+                }
+                slope.Add(p);
                 run = [p];
                 runZ = sz;
             }
             else
             {
+                FlushSlope();
                 run.Add(p);
             }
         }
+        FlushSlope();
         EmitRun(run, runZ);
+    }
+
+    /// <summary>A run whose Z goes evenly from <paramref name="z0"/> to <paramref name="z1"/> along it, arc-fitted.</summary>
+    private void EmitSloped(List<Point2> run, double z0, double z1)
+    {
+        if (run.Count < 2) return;
+        var segments = Fitted(run).Segments().ToList();
+        var total = segments.Sum(s => s.Length);
+        double walked = 0;
+        foreach (var seg in segments)
+        {
+            walked += seg.Length;
+            var z = total < 1e-12 ? z1 : z0 + (z1 - z0) * walked / total;
+            mb.Segment(seg with { End = seg.End with { Z = z } }, ctx.CutFeed);
+        }
     }
 
     private Loop? _loop;

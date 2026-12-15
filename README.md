@@ -204,7 +204,7 @@ point lists by divide / step around / fill / offset fill geometry, centres and e
 - **Profile:** inside/outside (open shapes are cut beside the line: outside to the right of its point order, inside to
   the left), cut width with several passes, collision detection, corner overcut,
   holding tabs (automatic/manual, square/triangle), tangent and spiral lead-ins (spiral angle 0: one continuous
-  helix, one lap per depth increment, with a flat lap only at the target depth).
+  helix, one lap per depth increment, with a flat lap only at the target depth; it keeps one direction with Mixed too).
 - **Pocket:** offset and hatch fills, islands.
 - **Trochoidal pocket and profile** (high speed clearing): a port of the CamBam plugin
   [matmill](https://github.com/jkmnt/matmill) by jkmnt (MIT License), shipped as a plugin; slices along the centre lines
