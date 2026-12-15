@@ -32,7 +32,11 @@ public enum StepoverFeedrate
     [EnumMember(Value = "Cut Feedrate")] CutFeedrate,
 }
 
-public enum LeadMoveType { None, Spiral, Tangent }
+/// <summary>
+/// Kind of lead move. Tangent (the name in the files, as CamBam has it) is a quarter circle onto the cut: shown as "Arc"
+/// (reported in the cnc-aus-holz.at forum).
+/// </summary>
+public enum LeadMoveType { None, Spiral, [System.ComponentModel.Description("Arc")] Tangent }
 
 public enum TabMethod
 {

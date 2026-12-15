@@ -603,6 +603,14 @@ Special operations:
   nearest to it, the spiral at the point nearest to it. The area is the selected closed shapes (holes in them are faced
   too); with nothing selected it is the stock, and it follows the stock when that changes. CamBam opens a drawing
   without this operation.
+- **Profile on the line** (*On The Line*, Cutting; only in BamCam): the tool centre runs on the drawn line, as in an
+  engraving, one pass per depth: a slot as wide as the tool. Inside/Outside, Cut Width, Roughing Clearance, the side
+  profile and rest machining do not apply; holding tabs, lead moves and the extensions below do. CamBam ignores the
+  switch and cuts beside the line.
+- **Going down beside the material** (profile, Lead Moves; only in BamCam): *Extend Start* starts each pass that far
+  before its start point and *Extend End* ends it that far beyond its end, straight along the direction of the path,
+  e.g. for slots in the end of a tube. They work with the lead-in *None* and *Arc* (the quarter circle that CamBam
+  calls Tangent; the arc then leads onto the extension), not with *Spiral*.
 - **Rest machining for pockets and profiles** (*Previous Tool Diameter*, Rest Machining): after a pocket or profile
   with a larger tool, a copy with a smaller tool and the larger one's diameter here cuts only what the larger tool
   could not reach: the corners it left round, narrow places, the inner corners of an outside profile, also beside open

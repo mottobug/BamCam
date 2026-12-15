@@ -333,6 +333,12 @@ public abstract class MachineOp
     private static readonly HashSet<string> NoHiddenParameters = [];
 
     /// <summary>
+    /// Why a parameter has no effect with the other settings as they are (shown greyed out with this reason), or null
+    /// when it is in effect.
+    /// </summary>
+    public virtual string? InactiveReason(string parameter) => null;
+
+    /// <summary>
     /// True when no toolpath can be made without a tool diameter (a plugin operation such as a trochoidal pocket):
     /// BamCam then says so (no tool, or a tool number not in the libraries) and does not call the generator.
     /// </summary>

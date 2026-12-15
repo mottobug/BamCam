@@ -7,12 +7,14 @@ namespace BamCam.Core.Cam;
 public sealed record LeadMove(
     LeadMoveType LeadMoveType = LeadMoveType.None,
     double SpiralAngle = 0,
-    double TangentRadius = 0,
+    [property: System.ComponentModel.DisplayName("Arc Radius")] double TangentRadius = 0,
     double LeadMoveFeedrate = 0)
 {
     public static readonly LeadMove None = new();
-    public bool IsNone => LeadMoveType == LeadMoveType.None;
-    public override string ToString() => IsNone ? "None" : $"{LeadMoveType}";
+    // Worked out from the type, not a setting: not shown in the properties (it showed as "Is None").
+    [System.ComponentModel.Browsable(false)] public bool IsNone => LeadMoveType == LeadMoveType.None;
+    // The type as shown: the quarter circle (Tangent in the files, as in CamBam) is an arc.
+    public override string ToString() => IsNone ? "None" : LeadMoveType == LeadMoveType.Tangent ? "Arc" : $"{LeadMoveType}";
 }
 
 public sealed record HoldingTabSettings(
@@ -62,6 +64,6 @@ public sealed class HoldingTab
 public sealed record OptionalPoint(Point3? Point)
 {
     public static readonly OptionalPoint None = new((Point3?)null);
-    public bool IsSet => Point.HasValue;
+    [System.ComponentModel.Browsable(false)] public bool IsSet => Point.HasValue;
     public override string ToString() => Point?.ToString() ?? "";
 }

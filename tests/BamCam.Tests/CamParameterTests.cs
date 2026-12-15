@@ -442,6 +442,72 @@ public class CamParameterTests
     }
 
     [Fact]
+    public void On_the_line_the_tool_centre_follows_the_drawn_line()
+    {
+        // An open line and a closed square: the tool runs on them, one pass, whatever Cut Width and clearance say.
+        var op = Profile(-1, 1);
+        Assert.Null(op.InactiveReason(nameof(ProfileOp.InsideOutside)));
+        op.OnTheLine.Set(true);
+        // The settings it overrides are shown as without effect, the others not.
+        Assert.NotNull(op.InactiveReason(nameof(ProfileOp.InsideOutside)));
+        Assert.NotNull(op.InactiveReason(nameof(ProfileOp.CutWidth)));
+        Assert.Null(op.InactiveReason(nameof(ProfileOp.LeadInMove)));
+        op.CutWidth.Set(20);
+        op.RoughingClearance.Set(1);
+        var line = new LineEntity();
+        line.Points.AddRange([new Point3(0, 0, 0), new Point3(50, 0, 0)]);
+        var square = RectEntity.FromCorners(new(0, 10), new(20, 30));
+        var (doc, _) = Setup(op, line, square);
+        var cuts = Cuts(Generate(doc, op)).Where(m => Math.Abs(m.To.Z + 1) < 1e-9).ToList();
+        Assert.NotEmpty(cuts);
+        // Every point lies on the line (y = 0, x 0..50) or on the square's sides.
+        static bool OnSquare(Point3 p) =>
+            (Math.Abs(p.X) < 1e-6 || Math.Abs(p.X - 20) < 1e-6) && p.Y > 10 - 1e-6 && p.Y < 30 + 1e-6 ||
+            (Math.Abs(p.Y - 10) < 1e-6 || Math.Abs(p.Y - 30) < 1e-6) && p.X > -1e-6 && p.X < 20 + 1e-6;
+        Assert.All(cuts, m => Assert.True(Math.Abs(m.To.Y) < 1e-6 && m.To.X > -1e-6 && m.To.X < 50 + 1e-6 || OnSquare(m.To), $"{m.To}"));
+        Assert.Contains(cuts, m => Math.Abs(m.To.X - 50) < 1e-6 && Math.Abs(m.To.Y) < 1e-6);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Open_profile_is_extended_straight_at_its_start_and_end(bool withArcs)
+    {
+        // Reported in the cnc-aus-holz.at forum (slots in the end of a tube): the tool goes down beside the material,
+        // 5 before the start, and runs on 3 beyond the end, straight along the line; lead arcs lead onto the extensions.
+        var op = Profile(-1, 1);
+        op.ExtendStart.Set(5);
+        op.ExtendEnd.Set(3);
+        if (withArcs)
+        {
+            op.LeadInMove.Set(new LeadMove(LeadMoveType.Tangent, 0, 2));
+            op.LeadOutMove.Set(new LeadMove(LeadMoveType.Tangent, 0, 2));
+        }
+        var line = new LineEntity();
+        line.Points.AddRange([new Point3(0, 0, 0), new Point3(50, 0, 0)]);
+        var (doc, _) = Setup(op, line);
+        var tp = Generate(doc, op);
+        // Straight moves along the line at depth (not the plunge, nor the arcs).
+        var motion = tp.Moves.Where(m => m.IsMotion).ToList();
+        var straight = motion.Skip(1).Select((m, i) => (From: motion[i].To, m))
+            .Where(x => x.m.Kind == MoveKind.Feed && Math.Abs(x.m.To.Z + 1) < 1e-9 && Math.Abs(x.From.Z + 1) < 1e-9)
+            .SelectMany(x => new[] { x.From.X, x.m.To.X }).ToList();
+        var (lo, hi) = (straight.Min(), straight.Max());
+        // The pass runs one way or the other: 5 before its start, 3 beyond its end.
+        Assert.True((Math.Abs(lo + 5) < 1e-6 && Math.Abs(hi - 53) < 1e-6) || (Math.Abs(lo + 3) < 1e-6 && Math.Abs(hi - 55) < 1e-6), $"{lo} .. {hi}");
+        // Down at the extended start (or the start of its lead arc), not on the line.
+        var down = tp.Moves.First(m => m.Kind == MoveKind.Feed && m.To.Z < -0.5);
+        Assert.True(down.To.X < -1 || down.To.X > 51, $"plunge at {down.To}");
+        if (withArcs)
+        {
+            var arcs = tp.Moves.Where(m => m.IsArc).ToList();
+            Assert.Equal(2, arcs.Count);
+            Assert.Contains(arcs, a => Math.Abs(a.Center.X - lo) < 1e-6);
+            Assert.Contains(arcs, a => Math.Abs(a.Center.X - hi) < 1e-6);
+        }
+    }
+
+    [Fact]
     public void Open_profile_tangent_lead_on_a_bent_line_stays_on_the_tool_side()
     {
         // An L: along X, then up. Climbing outside, the path runs backwards; both leads lie outside the L.

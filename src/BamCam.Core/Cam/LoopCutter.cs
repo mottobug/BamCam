@@ -44,17 +44,30 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
         _loop = loop;
         var start = loop.Start.ToPoint3(z);
         var leadInStart = TangentLeadStart(loop, LeadIn);
+        // Extend Start: the pass begins this far before its start, straight along its first direction (not with a spiral
+        // entry, which ramps along the loop); a lead-in arc leads onto the extension.
+        var before = ExtendStart > 1e-9 && LeadIn.LeadMoveType != LeadMoveType.Spiral && loop.Points.Count > 1
+            ? (loop.Points[1] - loop.Start).Normalized() * ExtendStart : Point2.Zero;
+        var startAt = (loop.Start - before).ToPoint3(z);
+        var extended = before != Point2.Zero;
 
         if (linkFeed is { } lf && mb.Position is { } pos && Math.Abs(pos.Z - z) < 1e-9)
         {
             // Stepover move at the current level.
-            mb.Line(start, lf);
+            mb.Line(startAt, lf);
+            if (extended) mb.Line(start, ctx.CutFeed);
         }
         else if (leadInStart is { } ls && LeadIn.LeadMoveType == LeadMoveType.Tangent)
         {
-            mb.MoveToAndPlunge(ls.Start.ToPoint3(z), ctx.PlungeFeed, prevZ);
+            mb.MoveToAndPlunge((ls.Start - before).ToPoint3(z), ctx.PlungeFeed, prevZ);
             var feed = LeadIn.LeadMoveFeedrate > 0 ? LeadIn.LeadMoveFeedrate : ctx.CutFeed;
-            mb.Arc(start, ls.Center, ls.Clockwise, feed);
+            mb.Arc(startAt, ls.Center - before, ls.Clockwise, feed);
+            if (extended) mb.Line(start, ctx.CutFeed);
+        }
+        else if (extended)
+        {
+            mb.MoveToAndPlunge(startAt, ctx.PlungeFeed, prevZ);
+            mb.Line(start, ctx.CutFeed);
         }
         else if (LeadIn.LeadMoveType == LeadMoveType.Spiral && loop.Closed && z < prevZ - 1e-9)
         {
@@ -78,13 +91,27 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
 
         FollowWithTabs(loop, z, prevZ, z < TabTop - 1e-9 ? tabs : []);
 
+        // Extend End: on beyond the end, straight along the last direction, then the lead-out arc from there.
+        var after = Point2.Zero;
+        if (ExtendEnd > 1e-9 && loop.Points.Count > 1)
+        {
+            var prev = loop.Closed ? loop.Points[^1] : loop.Points[^2];
+            after = (loop.End - prev).Normalized() * ExtendEnd;
+            mb.Line((loop.End + after).ToPoint3(z), ctx.CutFeed);
+        }
         var leadOut = TangentLeadEnd(loop, LeadOut);
         if (leadOut is { } lo && LeadOut.LeadMoveType == LeadMoveType.Tangent)
         {
             var feed = LeadOut.LeadMoveFeedrate > 0 ? LeadOut.LeadMoveFeedrate : ctx.CutFeed;
-            mb.Arc(lo.End.ToPoint3(z), lo.Center, lo.Clockwise, feed);
+            mb.Arc((lo.End + after).ToPoint3(z), lo.Center + after, lo.Clockwise, feed);
         }
     }
+
+    /// <summary>Length of the straight extension before each pass (0: none).</summary>
+    public double ExtendStart { get; init; }
+
+    /// <summary>Length of the straight extension after each pass (0: none).</summary>
+    public double ExtendEnd { get; init; }
 
     /// <summary>
     /// Ramped entry on an open path, as the reference output: enter at the ramp length along the path (its far end

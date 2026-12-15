@@ -71,6 +71,25 @@ public sealed class ProfileOp : AreaOp
     [Param(65, "Rest Machining"), DisplayName("Rest Overlap"), Description(ProfileOp.RestOverlapText)]
     public CamParam<double> RestOverlap { get; set; } = new(0.25);
 
+    [Param(68, "Cutting"), DisplayName("On The Line"),
+     Description("The tool centre runs on the drawn line, as in an engraving: a slot as wide as the tool. Inside/Outside, Cut Width, Roughing Clearance, the side profile and rest machining then do not apply; the milling direction keeps the point order of open shapes. Only in BamCam; CamBam ignores it and cuts beside the line.")]
+    public CamParam<bool> OnTheLine { get; set; } = new(false);
+
+    private static readonly HashSet<string> NotOnTheLine =
+        [nameof(InsideOutside), nameof(CutWidth), nameof(RoughingClearance), nameof(SideProfile), nameof(CornerOvercut), nameof(PreviousToolDiameter), nameof(RestOverlap)];
+
+    public override string? InactiveReason(string parameter) =>
+        OnTheLine.Value && NotOnTheLine.Contains(parameter) ? "No effect: On The Line is switched on." : null;
+
+    // Reported in the cnc-aus-holz.at forum: going down beside the material, e.g. for slots in the end of a tube.
+    [Param(66, "Lead Moves"), DisplayName("Extend Start"),
+     Description("Each pass starts this far before its start point, straight along the direction it starts in, so that the tool goes down beside the material. Works with the lead-in None and Arc (the arc then leads onto the extension). Only in BamCam; CamBam ignores it.")]
+    public CamParam<double> ExtendStart { get; set; } = new(0);
+
+    [Param(67, "Lead Moves"), DisplayName("Extend End"),
+     Description("Each pass ends this far beyond its end point, straight along the direction it ends in (before a lead-out arc). Only in BamCam; CamBam ignores it.")]
+    public CamParam<double> ExtendEnd { get; set; } = new(0);
+
     /// <summary>Holding tab positions (the "Tabs" list; not a stateful parameter).</summary>
     public List<HoldingTab> Tabs { get; } = [];
 

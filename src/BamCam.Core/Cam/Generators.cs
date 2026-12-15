@@ -9,7 +9,9 @@ internal static class ProfileGenerator
 {
     public static void Generate(GenContext ctx, ProfileOp op, Toolpath tp)
     {
-        if (RestMachining2D.Previous(ctx, op, op.PreviousToolDiameter.Value) is { } previousTool)
+        // On The Line: the tool centre on the drawn line, one pass, no offset (as an engraving).
+        var onLine = op.OnTheLine.Value;
+        if (!onLine && RestMachining2D.Previous(ctx, op, op.PreviousToolDiameter.Value) is { } previousTool)
         {
             RestMachining2D.Profile(ctx, op, previousTool, tp);
             return;
@@ -18,10 +20,10 @@ internal static class ProfileGenerator
         var r = dia / 2;
         var outside = op.InsideOutside.Value == InsideOutside.Outside;
         var sign = outside ? 1 : -1;
-        var baseOffset = r + op.RoughingClearance.Value;
+        var baseOffset = onLine ? 0 : r + op.RoughingClearance.Value;
         var cutWidth = Math.Max(op.CutWidth.Value, dia);
         var stepOver = Math.Max(op.StepOver.Value, 0.01) * dia;
-        var passes = cutWidth > dia + 1e-9 ? (int)Math.Ceiling((cutWidth - dia) / stepOver - 1e-9) + 1 : 1;
+        var passes = !onLine && cutWidth > dia + 1e-9 ? (int)Math.Ceiling((cutWidth - dia) / stepOver - 1e-9) + 1 : 1;
         // Conventional milling with a CW spindle: outside profiles travel CCW, inside profiles CW.
         var climb = op.MillingDirection.Value == MillingDirection.Climb;
         var ccw = outside ^ climb;
@@ -74,7 +76,7 @@ internal static class ProfileGenerator
         }
 
         var wallExtras = new HashSet<double> { 0 };
-        if (op.SideProfile.Value.Method != SideProfileMethod.None)
+        if (!onLine && op.SideProfile.Value.Method != SideProfileMethod.None)
             foreach (var z in ctx.Levels(op))
                 wallExtras.Add(SideProfileExtra(op.SideProfile.Value, z, ctx.StockSurface, ctx.TargetDepth, baseOffset));
 
@@ -88,6 +90,16 @@ internal static class ProfileGenerator
                 if (src.Count < 2) continue;
                 var startTarget = op.StartXY
                                   ?? (src.Closed ? DefaultStart(src, CcwOf(si), SignOf(si) * (baseOffset + extra)) : src.StartPoint.XY);
+                if (!src.Closed && onLine)
+                {
+                    // On the line: along the drawn line in its point order.
+                    passLoops.Add(new Loop
+                    {
+                        Points = LoopTools.Clean(src.Flatten()),
+                        Closed = false, SourceId = entity.Id, Source = src, IsOutside = outside, SnapSources = [src], SnapOffset = 0,
+                    });
+                    continue;
+                }
                 if (!src.Closed)
                 {
                     // As in the reference output, an open shape is cut beside the line: Outside is to the right of its
@@ -102,6 +114,7 @@ internal static class ProfileGenerator
                     });
                     continue;
                 }
+                if (onLine) offsetCache[(si, extra)] = [src];
                 if (!offsetCache.TryGetValue((si, extra), out var offsets))
                     offsets = offsetCache[(si, extra)] = Polygons.Offset([src], SignOf(si) * (baseOffset + extra), JoinStyle.Round, ToolpathGenerator.ChordTolerance);
                 foreach (var o in offsets)
@@ -117,11 +130,11 @@ internal static class ProfileGenerator
                 }
             }
 
-            if (op.CollisionDetection.Value && passLoops.Count(l => l.Closed) > 1)
+            if (!onLine && op.CollisionDetection.Value && passLoops.Count(l => l.Closed) > 1)
                 passLoops = MergeOverlapping(passLoops, climb);
 
             // Only the wall has corners of the part to reach.
-            if (op.CornerOvercut.Value && wallExtras.Contains(extra))
+            if (!onLine && op.CornerOvercut.Value && wallExtras.Contains(extra))
                 passLoops = passLoops.Select(l => l.Closed && l.Source != null ? CornerOvercut(l, r) : l).ToList();
             return passLoops;
         }
@@ -137,10 +150,12 @@ internal static class ProfileGenerator
             LeadIn = op.LeadInMove.Value,
             LeadOut = op.LeadOutMove.Value,
             AwayNormal = AwayNormal,
+            ExtendStart = Math.Max(0, op.ExtendStart.Value),
+            ExtendEnd = Math.Max(0, op.ExtendEnd.Value),
         };
         var mixed = op.MillingDirection.Value == MillingDirection.Mixed;
 
-        if (op.SideProfile.Value.Method != SideProfileMethod.None)
+        if (!onLine && op.SideProfile.Value.Method != SideProfileMethod.None)
         {
             SideProfileCut(ctx, op, tp, mb, cutter, levels, BuildLoops, PrepareOffsets, passes > 1 ? cutWidth - dia : 0, stepOver, mixed, baseOffset);
             mb.Retract();
@@ -148,7 +163,7 @@ internal static class ProfileGenerator
             return;
         }
 
-        var passExtras = PassOffsets(cutWidth - dia, 0, stepOver);
+        var passExtras = onLine ? [0.0] : PassOffsets(cutWidth - dia, 0, stepOver);
         if (passes > 1) PrepareOffsets(passExtras);
         var loops = new List<Loop>();
         foreach (var extra in passExtras) loops.AddRange(BuildLoops(extra));
@@ -279,7 +294,7 @@ internal static class ProfileGenerator
                 if (loop.Closed && mb.Position is { } p && Point2.Distance(p.XY, loop.Start) <= maxCross + 1e-9)
                 {
                     if (Math.Abs(p.Z - z) < 1e-9) link = stepFeed;
-                    else if (!mixed && li > 0 && Math.Abs(p.Z - prev) < 1e-9 && cutter.LeadIn.LeadMoveType != LeadMoveType.Tangent && !p.XY.AlmostEquals(loop.Start, 1e-7))
+                    else if (!mixed && li > 0 && Math.Abs(p.Z - prev) < 1e-9 && cutter.LeadIn.LeadMoveType != LeadMoveType.Tangent && cutter.ExtendStart <= 0 && !p.XY.AlmostEquals(loop.Start, 1e-7))
                         mb.Line(loop.Start.ToPoint3(p.Z), stepFeed);
                 }
                 // With several passes a spiral entry has no flat lap before the next one, except at the final depth.

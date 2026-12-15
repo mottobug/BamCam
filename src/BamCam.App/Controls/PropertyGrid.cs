@@ -142,6 +142,8 @@ public sealed partial class PropertyGrid : DockPanel
         public Action? Browse { get; init; }
         /// <summary>Values to pick from a ▾ button next to a text field that still takes any typed value (tool numbers).</summary>
         public IReadOnlyList<KeyValuePair<object, string>>? Suggestions { get; init; }
+        /// <summary>Why the value has no effect with the other settings as they are (shown greyed out), or null.</summary>
+        public string? Inactive { get; init; }
         public bool IsComposite => IsCompositeType(Type);
     }
 
@@ -196,6 +198,7 @@ public sealed partial class PropertyGrid : DockPanel
             var dynamicChoices = DynamicChoices?.Invoke(target, prop.Name);
             var suggestions = DynamicSuggestions?.Invoke(target, prop.Name);
             var key = prefix + prop.Name;
+            var inactive = target is MachineOp inactiveOp && inactiveOp.InactiveReason(prop.Name) is { } why ? Tr.T(why) : null;
 
             if (typeof(ICamParam).IsAssignableFrom(prop.PropertyType))
             {
@@ -212,7 +215,7 @@ public sealed partial class PropertyGrid : DockPanel
                     },
                     Param = param, Depth = depth, Choices = dynamicChoices ?? choices?.GetChoices(target.GetType()),
                     Browse = choices is { Browse: true } ? BrowseAction(target, prop) : null,
-                    Suggestions = suggestions,
+                    Suggestions = suggestions, Inactive = inactive,
                 };
                 continue;
             }
@@ -281,7 +284,7 @@ public sealed partial class PropertyGrid : DockPanel
                 Get = () => prop.GetValue(target), Set = setter, Depth = depth,
                 Choices = dynamicChoices ?? choices?.GetChoices(target.GetType()),
                 IsFontName = prop.GetCustomAttribute<FontNameAttribute>() != null,
-                Suggestions = suggestions,
+                Suggestions = suggestions, Inactive = inactive,
             };
         }
     }
@@ -409,8 +412,10 @@ public sealed partial class PropertyGrid : DockPanel
         return 1_000 + appearance;
     }
 
-    private void AddNode(Node node)
+    /// <summary>Adds the row of a node (and of its parts when expanded); <paramref name="inactive"/>: the reason of a parent that has no effect.</summary>
+    private void AddNode(Node node, string? inactive = null)
     {
+        inactive = node.Inactive ?? inactive;
         var row = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions($"{NameColumnWidth},*"),
@@ -450,9 +455,9 @@ public sealed partial class PropertyGrid : DockPanel
             Text = node.Display, Margin = new Thickness(indent, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
-        ToolTip.SetTip(name, node.Description ?? node.Display);
+        ToolTip.SetTip(name, inactive is null ? node.Description ?? node.Display : $"{inactive}\n\n{node.Description ?? node.Display}");
         nameCell.Children.Add(name);
-        nameCell.PointerPressed += (_, _) => _help.Text = $"{node.Display}\n{node.Description}";
+        nameCell.PointerPressed += (_, _) => _help.Text = inactive is null ? $"{node.Display}\n{node.Description}" : $"{node.Display}\n{inactive}\n{node.Description}";
 
         var editor = CreateEditor(node);
         var editorCell = new Border
@@ -464,6 +469,13 @@ public sealed partial class PropertyGrid : DockPanel
         Grid.SetColumn(editorCell, 1);
         row.Children.Add(nameCell);
         row.Children.Add(editorCell);
+        if (inactive != null)
+        {
+            // No effect with the other settings as they are: greyed out and in italics, the reason in the tooltip.
+            row.Opacity = 0.45;
+            name.FontStyle = FontStyle.Italic;
+            ToolTip.SetTip(editorCell, inactive);
+        }
 
         _rows.Children.Add(new Border
         {
@@ -475,7 +487,7 @@ public sealed partial class PropertyGrid : DockPanel
         if (node.IsComposite && _expanded.Contains(node.Key) && node.Get() is { } value)
         {
             Action<object>? replace = node.Set == null ? null : v => Apply(node, v);
-            foreach (var child in NodesFor(value, node.Depth + 1, node.Key + ".", replace)) AddNode(child);
+            foreach (var child in NodesFor(value, node.Depth + 1, node.Key + ".", replace)) AddNode(child, inactive);
         }
     }
 
