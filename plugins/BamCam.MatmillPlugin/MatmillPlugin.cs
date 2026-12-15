@@ -146,6 +146,14 @@ public sealed class TrochoProfileOp : TrochoOp
      Description("A slot centred on the shapes, as wide as the Cut Width, for example a deep groove along a line. Inside/Outside then do not apply. Only in BamCam; CamBam ignores it.")]
     public CamParam<bool> CentreOnLine { get; set; } = new(false);
 
+    [Param(66, "Lead Moves"), DisplayName("Extend Start"),
+     Description("The slot starts this far before its start point, straight along the direction it starts in. On a closed shape it then overlaps its end. Not with Clear Inside Corners or rest machining. Only in BamCam; CamBam ignores it.")]
+    public CamParam<double> ExtendStart { get; set; } = new(0);
+
+    [Param(67, "Lead Moves"), DisplayName("Extend End"),
+     Description("The slot ends this far beyond its end point, straight along the direction it ends in. On a closed shape it then overlaps its start. Not with Clear Inside Corners or rest machining. Only in BamCam; CamBam ignores it.")]
+    public CamParam<double> ExtendEnd { get; set; } = new(0);
+
     [Param(53, "Step Over"), DisplayName("Cut Width"), Description("The total width of the sliced cut. If 0 the width of the cut is 2 * tool diameter.")]
     public CamParam<double> CutWidth { get; set; } = new(0);
 
@@ -225,9 +233,11 @@ internal static class TrochoGenerator
             return trajectories;
         }
 
+        var extended = op.ExtendStart.Value > 1e-9 || op.ExtendEnd.Value > 1e-9;
         // Rest machining: only the corners a larger tool left, each cleared like a small pocket.
         if (Previous(ctx, op) is { } previous)
         {
+            if (extended) Logger.warn("Extend Start and Extend End do not apply to rest machining");
             var (clear, overlap) = (op.RoughingClearance.Value, op.RestOverlap.Value * d);
             foreach (var shape in Polygons.BuildShapes(paths.Where(p => p.Closed), 1e-4))
             {
@@ -244,6 +254,8 @@ internal static class TrochoGenerator
             return trajectories;
         }
 
+        if (extended && op.ClearInsideCorners.Value)
+            Logger.warn("Extend Start and Extend End do not apply with Clear Inside Corners on closed shapes");
         // Closed shapes as regions: the outline on the chosen side, its holes on the other (as matmill).
         foreach (var shape in Polygons.BuildShapes(paths.Where(p => p.Closed), 1e-4))
         {
@@ -439,9 +451,11 @@ internal static class TrochoGenerator
 
         var startTangent = StartTangent(poly);
         var trajectories = new List<Sliced_path>();
-        foreach (var p in array)
+        foreach (var line in array)
         {
             ctx.Cancel.ThrowIfCancellationRequested();
+            // Extend Start / End (reported in the cnc-aus-holz.at forum): straight on beyond the ends.
+            var p = Extended(line, Math.Max(0, op.ExtendStart.Value), Math.Max(0, op.ExtendEnd.Value));
             var gen = new Engrave_generator(new Contour(p))
             {
                 General_tolerance = Tolerance(ctx),
@@ -508,6 +522,34 @@ internal static class TrochoGenerator
         var arc = first.ToArc();
         var tangent = new Vector2d(arc.Center, first.Start.XY).Normal();
         return arc.IsClockwise ? tangent.Inverted() : tangent;
+    }
+
+    /// <summary>
+    /// The line of a slot with straight extensions: <paramref name="before"/> before its start along the direction it
+    /// starts in, <paramref name="after"/> beyond its end along the direction it ends in. A closed line is opened at its
+    /// start, so that the extensions overlap the other end (as Extend Start / End of the profile).
+    /// </summary>
+    internal static Path2 Extended(Path2 line, double before, double after)
+    {
+        if (before <= 1e-9 && after <= 1e-9) return line;
+        var segments = line.Segments().Where(s => !s.Start.XY.AlmostEquals(s.End.XY, 1e-12)).ToList();
+        if (segments.Count == 0) return line;
+        static Point2 Tangent(Segment s, bool atEnd)
+        {
+            if (!s.IsArc) return (s.End.XY - s.Start.XY).Normalized();
+            var arc = s.ToArc();
+            var r = (atEnd ? s.End.XY : s.Start.XY) - arc.Center;
+            var t = arc.IsClockwise ? new Point2(r.Y, -r.X) : new Point2(-r.Y, r.X);
+            return t.Normalized();
+        }
+        var z = line.StartPoint.Z;
+        var vertices = new List<Vertex>();
+        if (before > 1e-9) vertices.Add(new Vertex((segments[0].Start.XY - Tangent(segments[0], false) * before).ToPoint3(z)));
+        foreach (var s in segments) vertices.Add(new Vertex(s.Start, s.Bulge));
+        var end = segments[^1].End.XY;
+        vertices.Add(new Vertex(end.ToPoint3(z)));
+        if (after > 1e-9) vertices.Add(new Vertex((end + Tangent(segments[^1], true) * after).ToPoint3(z)));
+        return new Path2(vertices, false);
     }
 
     /// <summary>An offset with the direction of the shape it came from, starting nearest to the shape's start.</summary>

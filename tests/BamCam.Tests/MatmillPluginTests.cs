@@ -386,6 +386,53 @@ public class MatmillPluginTests
         Assert.True(Math.Abs(At(25, -6)) < 1e-3 && Math.Abs(At(25, 6)) < 1e-3, "cut wider than 10");
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(5, 8)]
+    public void Extend_start_and_end_lengthen_the_slot(double before, double after)
+    {
+        // Reported in the cnc-aus-holz.at forum: Extend Start / End as in the profile.
+        var (doc, op) = Operation<TrochoProfileOp>(Path2.FromPoints([new(0, 0), new(40, 0)], closed: false));
+        op.CentreOnLine.Set(true);
+        op.CutWidth.Set(10);
+        op.ExtendStart.Set(before);
+        op.ExtendEnd.Set(after);
+
+        var tp = Generate(doc, op);
+        var f = Simulate(doc, op, tp, -20, -10, 70, 10);
+        double At(double x) => f[(int)((x + 20) / 0.1), (int)(10 / 0.1)];
+        // The slot reaches half its width beyond the ends of its line.
+        Assert.True(At(-before - 4) < -2.99, $"not cut at {-before - 4}");
+        Assert.True(Math.Abs(At(-before - 6)) < 1e-3, $"cut at {-before - 6}");
+        Assert.True(At(40 + after + 4) < -2.99, $"not cut at {40 + after + 4}");
+        Assert.True(Math.Abs(At(40 + after + 6)) < 1e-3, $"cut at {40 + after + 6}");
+    }
+
+    [Fact]
+    public void Extending_a_slot_on_a_closed_outline_runs_on_beyond_its_start()
+    {
+        var shape = Rect(0, 0, 50, 30);
+        var (doc, op) = Operation<TrochoProfileOp>(shape);
+        op.CentreOnLine.Set(true);
+        op.CutWidth.Set(10);
+        op.ExtendStart.Set(8);
+        op.ExtendEnd.Set(8);
+
+        var tp = Generate(doc, op);
+        var f = Simulate(doc, op, tp, -20, -20, 70, 50);
+        double At(double x, double y) => f[(int)((x + 20) / 0.1), (int)((y + 20) / 0.1)];
+        // The outline starts at its corner (0, 0): straight on beyond it along both sides that meet there, 8 + 5 far.
+        var first = (shape.Vertices[1].Point.XY - shape.StartPoint.XY).Normalized();
+        var last = (shape.StartPoint.XY - shape.Vertices[^1].Point.XY).Normalized();
+        var before = shape.StartPoint.XY - first * 11;
+        var beyond = shape.StartPoint.XY + last * 11;
+        Assert.True(At(before.X, before.Y) < -2.99, $"not cut at {before}");
+        Assert.True(At(beyond.X, beyond.Y) < -2.99, $"not cut at {beyond}");
+        // Not beyond the extension.
+        var past = shape.StartPoint.XY - first * 15;
+        Assert.True(Math.Abs(At(past.X, past.Y)) < 1e-3, $"cut at {past}");
+    }
+
     [Fact]
     public void A_centred_slot_narrower_than_the_tool_is_refused()
     {
