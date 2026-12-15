@@ -457,8 +457,11 @@ public sealed class RectEntity : Entity
     public override void ApplyTransform(Matrix4 m)
     {
         var t = Transform * m;
-        // Rectangles stay axis-aligned only under translation / scale; otherwise keep the matrix.
-        if (Math.Abs(t.M12) < 1e-12 && Math.Abs(t.M21) < 1e-12 && t.M11 > 0 && t.M22 > 0)
+        // Rectangles stay axis-aligned only under translation / scale in the XY plane; otherwise keep the matrix. Z must
+        // not mix with X and Y: a turn about X or Y (reported in issue 60) only looked like a scale of the height
+        // (cos of the angle) and lost the part that went into Z.
+        if (Math.Abs(t.M12) < 1e-12 && Math.Abs(t.M21) < 1e-12 && t.M11 > 1e-9 && t.M22 > 1e-9 &&
+            Math.Abs(t.M13) < 1e-12 && Math.Abs(t.M23) < 1e-12 && Math.Abs(t.M31) < 1e-12 && Math.Abs(t.M32) < 1e-12)
         {
             LowerLeft = t.Transform(LowerLeft);
             Width *= t.M11;

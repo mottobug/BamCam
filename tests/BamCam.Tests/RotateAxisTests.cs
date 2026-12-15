@@ -52,4 +52,26 @@ public class RotateAxisTests
         Assert.False(NumericTransform.CanApply(new CircleEntity { Diameter = 10 }, tilt));
         Assert.True(NumericTransform.CanApply(new CircleEntity { Diameter = 10 }, Matrix4.Rotation('Z', 30, o)));
     }
+
+    [Theory]
+    [InlineData(90)]
+    [InlineData(45)]
+    public void A_rectangle_turned_about_X_keeps_its_height_in_Z(double angle)
+    {
+        // Reported in issue 60: the rectangle was squashed onto its projection (a line at 90°).
+        var rect = RectEntity.FromCorners(new Point2(0, 0), new Point2(20, 10));
+        rect.ApplyTransform(Matrix4.Rotation('X', angle, Point3.Zero));
+        var a = angle * Math.PI / 180;
+        var corners = rect.ToPaths().Single().Vertices.Select(v => v.Point).ToList();
+        Assert.Equal(4, corners.Count);
+        // The far side (y 10) turns up into Z: y 10·cos, z 10·sin; X stays.
+        Assert.Contains(corners, p => Math.Abs(p.X - 20) < 1e-9 && Math.Abs(p.Y - 10 * Math.Cos(a)) < 1e-9 && Math.Abs(p.Z - 10 * Math.Sin(a)) < 1e-9);
+        var box = rect.Bounds();
+        Assert.Equal(10 * Math.Sin(a), box.Max.Z - box.Min.Z, 9);
+        // Turned back, it is the rectangle again.
+        rect.ApplyTransform(Matrix4.Rotation('X', -angle, Point3.Zero));
+        var back = rect.Bounds();
+        Assert.Equal(10, back.Max.Y - back.Min.Y, 9);
+        Assert.Equal(0, back.Max.Z - back.Min.Z, 9);
+    }
 }
