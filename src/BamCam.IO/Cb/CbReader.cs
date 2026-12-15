@@ -254,11 +254,14 @@ public static class CbReader
                 var style = ((string?)el.Attribute("style") ?? "").ToLowerInvariant();
                 t.Bold = style.Contains("bold");
                 t.Italic = style.Contains("italic");
+                if ((string?)el.Element("BamCamFontFace") is { } face)
+                    t.FontStyle = $"{face},{(t.Italic ? 1 : 0)}";
                 var align = ((string?)el.Attribute("align") ?? "bottom,left").Split(',');
                 if (align.Length > 0 && CbFormat.TryParseEnum(typeof(TextVerticalAlignment), align[0], out var va))
                     t.VerticalAlignment = (TextVerticalAlignment)va;
                 if (align.Length > 1 && CbFormat.TryParseEnum(typeof(TextAlignment), align[1], out var ha))
                     t.HorizontalAlignment = (TextAlignment)ha;
+                t.LetterSpacing = CbFormat.ParseDouble((string?)el.Element("BamCamLetterSpacing"), 0);
                 e = t;
                 break;
             }

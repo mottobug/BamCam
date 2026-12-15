@@ -564,17 +564,53 @@ public sealed class TextEntity : Entity
     [Category("Text"), FontName]
     public string Font { get; set; } = "Arial";
 
-    [Category("Text")]
-    public bool Bold { get; set; }
+    /// <summary>Weight of the font face, 100 (thin) to 900 (black): 400 regular, 700 bold.</summary>
+    [Browsable(false)]
+    public int Weight { get; set; } = 400;
 
-    [Category("Text")]
+    /// <summary>Width of the font face, 1 (ultra condensed) to 9 (ultra expanded): 5 normal.</summary>
+    [Browsable(false)]
+    public int Stretch { get; set; } = 5;
+
+    /// <summary>Bold as CamBam knows it (from a weight of 600 on); setting it gives the regular or the bold weight.</summary>
+    [Browsable(false)]
+    public bool Bold
+    {
+        get => Weight >= 600;
+        set => Weight = value ? 700 : 400;
+    }
+
+    [Browsable(false)]
     public bool Italic { get; set; }
+
+    /// <summary>
+    /// The face of the font, chosen from those it has (Regular, Italic, Bold, Light, ...): "weight,stretch,italic" (1 or 0),
+    /// see <see cref="Weight"/>, <see cref="Stretch"/> and <see cref="Italic"/>.
+    /// </summary>
+    [Category("Text"), DisplayName("Font Style"), Description("The face of the font: the styles the chosen font has (Regular, Italic, Bold, Light, ...).")]
+    public string FontStyle
+    {
+        get => $"{Weight},{Stretch},{(Italic ? 1 : 0)}";
+        set
+        {
+            var parts = (value ?? "").Split(',');
+            if (parts.Length != 3 || !int.TryParse(parts[0], out var w) || !int.TryParse(parts[1], out var s)) return;
+            Weight = Math.Clamp(w, 1, 1000);
+            Stretch = Math.Clamp(s, 1, 9);
+            Italic = parts[2].Trim() == "1";
+        }
+    }
 
     [Category("Text"), DisplayName("Text Alignment Horizontal")]
     public TextAlignment HorizontalAlignment { get; set; }
 
     [Category("Text"), DisplayName("Text Alignment Vertical")]
     public TextVerticalAlignment VerticalAlignment { get; set; } = TextVerticalAlignment.Bottom;
+
+    /// <summary>Extra space between the letters in % of the text height (negative: closer together).</summary>
+    [Category("Text"), DisplayName("Letter Spacing"),
+     Description("Extra space between the letters in % of the text height; negative values move them closer together.")]
+    public double LetterSpacing { get; set; }
 
     /// <summary>Second text point from files (meaning unknown; preserved verbatim).</summary>
     [Browsable(false)]
@@ -606,8 +642,8 @@ public sealed class TextEntity : Entity
 
     public override Entity CloneEntity() => CopyBase(new TextEntity
     {
-        Text = Text, Position = Position, Height = Height, Font = Font, Bold = Bold, Italic = Italic,
-        HorizontalAlignment = HorizontalAlignment,
+        Text = Text, Position = Position, Height = Height, Font = Font, Weight = Weight, Stretch = Stretch, Italic = Italic,
+        HorizontalAlignment = HorizontalAlignment, VerticalAlignment = VerticalAlignment, LetterSpacing = LetterSpacing,
     });
 }
 

@@ -1,6 +1,7 @@
 using BamCam.App.Controls;
 using BamCam.App.Services;
 using BamCam.Core.Cam;
+using BamCam.Core.Model;
 using BamCam.IO.Cb;
 using static BamCam.Core.Localization.Tr;
 
@@ -36,6 +37,8 @@ public partial class MainWindow
                     [new("", T("(none: cut everything)")), .. doc.Parts.SelectMany(p => p.Operations).OfType<Profile3DOp>()
                         .Where(o => o != op && o.Profile3DMethod.Value == Profile3DMethod.WaterlineRough && o.Name.Length > 0)
                         .Select(o => o.Name).Distinct().Select(n => new KeyValuePair<string, string>(n, n))],
+                // The faces the chosen font has (CNC-aus-Holz forum: Regular, Bold, Italic ...).
+                (TextEntity t, nameof(TextEntity.FontStyle)) => TextOutlines.FaceChoices(t.Font, t.FontStyle),
                 _ => null,
             };
         };

@@ -199,7 +199,12 @@ or a profile. Select one or more surfaces (meshes) first; the polylines go to th
   becoming Z 0 as with *Back Face*, so the two blocks close on the same parting surface. A body needs no undercuts
   above or below its parting line; a part that bends (a soft lure) may have small ones.
 
-**Text:** Draw ▸ Text uses the installed fonts. Draw ▸ Text on Polyline bends a selected text along a selected
+**Text:** Draw ▸ Text uses the installed fonts. The text is set as in a word processor: with the kerning of the
+font, its ligatures and the joined letters of script fonts. Font, height, *Font Style* (the faces the font has:
+Regular, Italic, Bold, Bold Italic, Light, Black ...; CamBam knows bold and italic of them) and the horizontal and
+vertical alignment are in the properties of the text, as is *Letter Spacing*: extra space between the letters in %
+of the text height (negative values move them closer together; CamBam opens such a text with normal spacing).
+Draw ▸ Text on Polyline bends a selected text along a selected
 polyline, line, arc or circle: click the start point; `U` reverses the direction, `S` puts the text on the other
 side.
 

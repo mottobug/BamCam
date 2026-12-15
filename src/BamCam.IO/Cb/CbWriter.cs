@@ -261,6 +261,11 @@ public static class CbWriter
                 var style = string.Join(",", new[] { t.Bold ? "bold" : null, t.Italic ? "italic" : null }.Where(s => s != null));
                 if (style.Length > 0) el.Add(new XAttribute("style", style));
                 el.Add(Mat(t.Transform));
+                // Only BamCam knows the letter spacing; CamBam ignores the element.
+                if (t.LetterSpacing != 0) el.Add(new XElement("BamCamLetterSpacing", CbFormat.Double(t.LetterSpacing)));
+                // A face beyond regular and bold (Light, Black, Condensed ...): CamBam takes the style attribute above.
+                if (t.Weight is not (400 or 700) || t.Stretch != 5)
+                    el.Add(new XElement("BamCamFontFace", $"{t.Weight},{t.Stretch}"));
                 AddCommon(el, e);
                 el.Add(new XText(t.Text));
                 return [el];
