@@ -24,12 +24,8 @@ public sealed class ShapeStartTool(PlasmaOp op, Action changed) : ViewTool
     {
         var doc = Host.Session.Document;
         var m = op.MOPTransform.Value;
-        foreach (var id in op.PrimitiveIds)
-        {
-            if (doc.FindEntity(id) is not { } e) continue;
-            foreach (var p in op.PathsOf(e))
-                if (p.Closed && p.Count > 1) yield return (id, m.IsIdentity ? p : p.Transformed(m));
-        }
+        foreach (var (e, p) in op.SourcePaths(doc))
+            if (p.Closed && p.Count > 1) yield return (e.Id, m.IsIdentity ? p : p.Transformed(m));
     }
 
     /// <summary>The outline point nearest the cursor, within 10 pixels.</summary>

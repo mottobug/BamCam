@@ -42,7 +42,7 @@ public sealed class LollipopEngraveOp : MachineOp
 
     public override IReadOnlySet<string> HiddenParameters => Hidden;
 
-    private static readonly HashSet<string> Hidden = [nameof(StockSurface), nameof(RoughingClearance), nameof(RoughingFinishing)];
+    private static readonly HashSet<string> Hidden = [nameof(StockSurface), nameof(RoughingClearance), nameof(RoughingFinishing), nameof(JoinShapes)];
 
     [Param(60, "Lollipop"), DisplayName("Engrave Depth"),
      Description("How deep the ball cuts into the surface, measured square to the surface.")]

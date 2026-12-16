@@ -503,7 +503,7 @@ public static class MillingSimulation
         {
             var part = doc.Parts.FirstOrDefault(p => p.Operations.Contains(op));
             var stock = part is { Stock.IsEmpty: false } ? part.Stock : doc.Machining.Stock;
-            var paths = op.PrimitiveIds.Select(doc.FindEntity).Where(e => e != null).SelectMany(e => op.PathsOf(e!))
+            var paths = op.SourcePaths(doc).Select(s => s.Path)
                 .Select(p => op.MOPTransform.Value.IsIdentity ? p : p.Transformed(op.MOPTransform.Value)).ToList();
             var closed = paths.Where(p => p.Closed && p.Count > 1).ToList();
             var dia = op.EffectiveToolDiameter(doc);

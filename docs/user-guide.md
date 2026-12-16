@@ -621,6 +621,12 @@ Special operations:
   engraving, one pass per depth: a slot as wide as the tool. Inside/Outside, Cut Width, Roughing Clearance, the side
   profile and rest machining do not apply; holding tabs, lead moves and the extensions below do. CamBam ignores the
   switch and cuts beside the line.
+- **Joining shapes for an operation** (*Join Shapes*, Options; only in BamCam; off by default): open drawing objects of
+  the operation whose ends meet (within 0.001) are machined as one shape, without *Edit ▸ Join* in the drawing, so
+  that they are still there on their own for other operations: a line, an arc and a spline in a row are cut in one go.
+  A row that closes is a closed outline, with inside/outside, pocket and holding tabs as for a polyline. The row runs
+  in the direction of its first object in the list of the operation; where more than two ends meet, it goes on with
+  the first object in the list. CamBam ignores the switch and machines each object on its own.
 - **Going down beside the material** (profile, Lead Moves; only in BamCam): *Extend Start* starts each pass that far
   before its start point and *Extend End* ends it that far beyond its end, straight along the direction of the path,
   e.g. for slots in the end of a tube. They work with the lead-in *None* and *Arc* (the quarter circle that CamBam

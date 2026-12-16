@@ -121,6 +121,7 @@ public sealed class LatheDrillOp : TurningOp
 {
     public override string XmlName => "BamCamLatheDrill";
     public override string DisplayType => "Lathe Drilling";
+    public override IReadOnlySet<string> HiddenParameters => NoShapesToJoin;
 
     [Param(70, "Drilling"), DisplayName("Peck Distance"), Description("Depth per peck with full retract; 0 = drill in one go.")]
     public CamParam<double> PeckDistance { get; set; } = new(0);

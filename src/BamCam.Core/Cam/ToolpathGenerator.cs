@@ -262,17 +262,8 @@ internal sealed class GenContext
     public IEnumerable<(Entity Entity, Path2 Path)> SourcePaths()
     {
         var mt = Op.MOPTransform.Value;
-        foreach (var id in Op.PrimitiveIds)
-        {
-            var e = Doc.FindEntity(id);
-            if (e == null)
-            {
-                Warnings.Add(Tr.F("{0}: drawing object {1} not found.", Op.Name, id));
-                continue;
-            }
-            foreach (var p in Op.PathsOf(e))
-                yield return (e, mt.IsIdentity ? p : p.Transformed(mt));
-        }
+        foreach (var (e, p) in Op.SourcePaths(Doc, id => Warnings.Add(Tr.F("{0}: drawing object {1} not found.", Op.Name, id))))
+            yield return (e, mt.IsIdentity ? p : p.Transformed(mt));
     }
 
     /// <summary>Depth levels with the given increment rules (from just below stock surface to target depth).</summary>

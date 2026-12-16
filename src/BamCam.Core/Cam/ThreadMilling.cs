@@ -30,7 +30,7 @@ public sealed class ThreadMillOp : DepthOp
 
     public override IReadOnlySet<string> HiddenParameters => Hidden;
 
-    private static readonly HashSet<string> Hidden = [nameof(DepthIncrement), nameof(FinalDepthIncrement)];
+    private static readonly HashSet<string> Hidden = [nameof(DepthIncrement), nameof(FinalDepthIncrement), nameof(JoinShapes)];
 
     public override bool NeedsToolDiameter => true;
 
@@ -79,7 +79,7 @@ public sealed class TapOp : DepthOp
 
     public override IReadOnlySet<string> HiddenParameters => Hidden;
 
-    private static readonly HashSet<string> Hidden = [nameof(DepthIncrement), nameof(FinalDepthIncrement)];
+    private static readonly HashSet<string> Hidden = [nameof(DepthIncrement), nameof(FinalDepthIncrement), nameof(JoinShapes)];
 
     [Param(60, "Tapping"), Description("Thread pitch of the tap: the feed is pitch × spindle speed.")]
     public CamParam<double> Pitch { get; set; } = new(1.5);

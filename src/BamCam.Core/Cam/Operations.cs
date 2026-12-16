@@ -123,6 +123,7 @@ public sealed class DrillOp : DepthOp
 {
     public override string XmlName => "drill";
     public override string DisplayType => "Drill";
+    public override IReadOnlySet<string> HiddenParameters => NoShapesToJoin;
 
     [Param(60, "Drilling")] public CamParam<DrillingMethod> DrillingMethod { get; set; } = new(Cam.DrillingMethod.CannedCycle);
     [Param(61, "Drilling")] public CamParam<double> HoleDiameter { get; set; } = new(0);
@@ -140,6 +141,7 @@ public class Profile3DOp : AreaOp
 {
     public override string XmlName => "surface3d";
     public override string DisplayType => "3D Profile";
+    public override IReadOnlySet<string> HiddenParameters => NoShapesToJoin;
 
     [Param(60, "3D")] public CamParam<Profile3DMethod> Profile3DMethod { get; set; } = new(Cam.Profile3DMethod.WaterlineRough);
     [Param(61, "3D")] public CamParam<double> Resolution { get; set; } = new(0.2);
@@ -188,6 +190,7 @@ public sealed class NcFileOp : MachineOp
 {
     public override string XmlName => "ncfile";
     public override string DisplayType => "NC File";
+    public override IReadOnlySet<string> HiddenParameters => NoShapesToJoin;
 
     [Param(60, "NC File")] public CamParam<string> SourceFile { get; set; } = new("");
 }

@@ -323,6 +323,38 @@ public abstract class MachineOp
         return sketch.ChosenPaths(Contours.Where(c => c.Entity == entity.Id).Select(c => c.Key));
     }
 
+    /// <summary>
+    /// The shapes this operation machines, in drawing coordinates (without <see cref="MOPTransform"/>), each with the
+    /// drawing object it comes from, in the order of <see cref="PrimitiveIds"/>. With <see cref="JoinShapes"/> open
+    /// shapes whose ends meet are one shape, at the place and with the object of its first piece. Ids not in the
+    /// drawing go to <paramref name="missing"/>.
+    /// </summary>
+    public IEnumerable<(Entity Entity, Path2 Path)> SourcePaths(CadDocument doc, Action<int>? missing = null)
+    {
+        var all = new List<(Entity Entity, Path2 Path)>();
+        foreach (var id in PrimitiveIds)
+        {
+            if (doc.FindEntity(id) is not { } e)
+            {
+                missing?.Invoke(id);
+                continue;
+            }
+            foreach (var p in PathsOf(e)) all.Add((e, p));
+        }
+        if (!JoinShapes.Value) return all;
+
+        var open = Enumerable.Range(0, all.Count).Where(i => !all[i].Path.Closed && all[i].Path.SegmentCount > 0).ToList();
+        var joined = new Dictionary<int, Path2>();
+        var taken = new HashSet<int>();
+        foreach (var (path, pieces) in PathChains.Join(open.Select(i => all[i].Path).ToList(), JoinTolerance))
+        {
+            joined[open[pieces[0]]] = path;
+            foreach (var k in pieces.Skip(1)) taken.Add(open[k]);
+        }
+        return all.Select((s, i) => (s, i)).Where(x => !taken.Contains(x.i))
+            .Select(x => joined.TryGetValue(x.i, out var path) ? (x.s.Entity, path) : x.s).ToList();
+    }
+
     [Category("General"), Description("CAM style providing default values.")]
     public string Style { get; set; } = "";
 
@@ -342,6 +374,9 @@ public abstract class MachineOp
     public virtual IReadOnlySet<string> HiddenParameters => NoHiddenParameters;
 
     private static readonly HashSet<string> NoHiddenParameters = [];
+
+    /// <summary>Hidden for operations that do not machine lines and outlines (drilling, 3D, NC files): Join Shapes.</summary>
+    protected static readonly HashSet<string> NoShapesToJoin = [nameof(JoinShapes)];
 
     /// <summary>
     /// Why a parameter has no effect with the other settings as they are (shown greyed out with this reason), or null
@@ -380,6 +415,15 @@ public abstract class MachineOp
     [Param(38, "Options", XmlName = "Transform"),
      Description("Moves, turns, scales or mirrors the drawing objects of this operation before its toolpath is computed, e.g. scale Y -1 for the other half of a mold. The milling direction stays as set. Click [...] to edit.")]
     public CamParam<Matrix4> MOPTransform { get; set; } = new(Matrix4.Identity);
+
+    // Reported in the cnc-aus-holz.at forum: a line, an arc and a spline in a row cut in one go, without joining them in
+    // the drawing (where they are still wanted on their own for other operations).
+    [Param(39, "Options"), DisplayName("Join Shapes"),
+     Description("Open drawing objects of this operation whose ends meet (within 0.001) are machined as one shape: a line, an arc and a spline in a row are cut in one go, and a row that closes is a closed outline (inside/outside, pockets, holding tabs). The row runs in the direction of its first object in the list. The drawing stays as it is. Only in BamCam; CamBam machines each object on its own.")]
+    public CamParam<bool> JoinShapes { get; set; } = new(false);
+
+    /// <summary>How near the ends of open objects must be for <see cref="JoinShapes"/>.</summary>
+    public const double JoinTolerance = 1e-3;
 
     [Param(21, "Rotary Axis"), DisplayName("Rotary Index"),
      Description("Turns the rotary axis of the part to the index angle before this operation (with the tool at the clearance plane), so that it machines another side. With wrapping the index angle turns the wrapped toolpath.")]

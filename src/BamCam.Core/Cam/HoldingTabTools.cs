@@ -42,16 +42,13 @@ public static class HoldingTabTools
     {
         var mt = op.MOPTransform.Value;
         var counted = new Dictionary<int, int>();
-        foreach (var id in op.PrimitiveIds)
+        // A row of joined objects (Join Shapes) belongs to its first object.
+        foreach (var (e, p) in op.SourcePaths(doc))
         {
-            if (doc.FindEntity(id) is not { } e) continue;
-            foreach (var p in op.PathsOf(e))
-            {
-                if (!p.Closed || p.Count < 2) continue;
-                var outline = counted.GetValueOrDefault(id);
-                counted[id] = outline + 1;
-                yield return (id, outline, mt.IsIdentity ? p : p.Transformed(mt));
-            }
+            if (!p.Closed || p.Count < 2) continue;
+            var outline = counted.GetValueOrDefault(e.Id);
+            counted[e.Id] = outline + 1;
+            yield return (e.Id, outline, mt.IsIdentity ? p : p.Transformed(mt));
         }
     }
 
