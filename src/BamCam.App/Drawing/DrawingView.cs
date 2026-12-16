@@ -785,6 +785,7 @@ public sealed partial class DrawingView : Control, IToolHost
             {
                 if (Settings.Filter.Active) RenderFilteredToolpaths(dc);
                 else RenderToolpaths(dc, cutWidthsPass: false);
+                RenderInspectedGeometry(dc);
             }
             RenderNests(dc);
             RenderTabs(dc);
@@ -994,6 +995,29 @@ public sealed partial class DrawingView : Control, IToolHost
                     continue;
                 }
                 DrawEntity(dc, ent, selected ? selectPen : pen, tol);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The objects (or chosen sketch outlines and edges) of the operation shown in the properties, once more over the
+    /// toolpaths: the toolpaths run along them (on a lathe profile right on top) and would hide which ones they are.
+    /// </summary>
+    private void RenderInspectedGeometry(DrawingContext dc)
+    {
+        var session = _session!;
+        if (session.Inspected is not MachineOp op || op.PrimitiveIds.Count == 0) return;
+        var ids = op.PrimitiveIds.ToHashSet();
+        var selectPen = new Pen(new SolidColorBrush(Settings.SelectColor), 2);
+        var tol = FlattenTolerance;
+        foreach (var layer in session.Document.Layers)
+        {
+            if (!layer.Visible) continue;
+            foreach (var ent in layer.Entities)
+            {
+                if (ent.Hidden || !ids.Contains(ent.Id) || ent is SurfaceEntity) continue;
+                if (ent is SketchEntity sketch && ChosenOutlines(sketch) is { } chosen) DrawPaths(dc, chosen, selectPen, tol);
+                else DrawEntity(dc, ent, selectPen, tol);
             }
         }
     }
