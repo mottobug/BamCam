@@ -70,6 +70,21 @@ public sealed class ViewTransform
         return new Point2(wx, wy);
     }
 
+    /// <summary>
+    /// The world point under a screen point on the plane facing the viewer at camera depth <paramref name="depth"/> (0:
+    /// through the origin). Unlike <see cref="ToWorld"/> it also works where the XY plane is seen edge-on (XZ, YZ).
+    /// </summary>
+    public Point3 OnViewPlane(Point screen, double depth = 0)
+    {
+        var cx = (screen.X - Pan.X) / Scale;
+        var cy = -(screen.Y - Pan.Y) / Scale;
+        // world = Rᵀ · (cx, cy, depth).
+        return new Point3(
+            _r00 * cx + _r10 * cy + _r20 * depth,
+            _r01 * cx + _r11 * cy + _r21 * depth,
+            _r02 * cx + _r12 * cy + _r22 * depth);
+    }
+
     public double ToScreenLength(double worldLength) => worldLength * Scale;
     public double ToWorldLength(double pixels) => pixels / Scale;
 

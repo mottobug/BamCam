@@ -300,7 +300,9 @@ depth), tapping (pitch, tap diameter) or drilling operation (tapping drill). Als
 - in space: in a turned view (and in the top view on a point caught by the object snaps) a click takes the point of an
   object nearest it, with its height (corners and ends of outlines, centres of arcs and circles, corners of meshes; a
   small square shows it): a single point gives X, Y and Z, two points the distance in space with dX, dY and dZ, and
-  the distance in the XY plane. This also works in the side views.
+  the distance in the XY plane. This also works in the side views (XZ, YZ): away from object points a click there takes
+  the point under the cursor in the plane of the view, through the first point, so that dY and dZ (or dX and dZ) can be
+  measured freely.
 **Mass properties** (Tools ▸ Mass Properties), as in SolidWorks, of the selected objects:
 - closed outlines (nested ones are holes, as pockets see them): area, perimeter, centroid, the second moments of area
   at the centroid (Ix = ∫y² dA, Iy = ∫x² dA, Ixy, the polar moment) and the principal moments with the angles of

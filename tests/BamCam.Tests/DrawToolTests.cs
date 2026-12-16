@@ -220,4 +220,27 @@ public class DrawToolTests
         Assert.Contains(log, l => l.StartsWith("Measure: point X 0", StringComparison.Ordinal) && l.EndsWith("Z 0", StringComparison.Ordinal));
         Assert.Contains(log, l => l.StartsWith("Measure: distance 15  dX 10  dY 10  dZ 5", StringComparison.Ordinal));
     }
+
+    [Theory]
+    [InlineData(0.0)]          // looking along Y (the XZ view of the axis indicator)
+    [InlineData(-Math.PI / 2)] // looking along X (the YZ view)
+    public void Measure_looking_exactly_along_an_axis_takes_the_point_under_the_cursor(double yaw)
+    {
+        // Reported in issue 61: viewed exactly along X or Y the measure cursor stuck to Z = 0.
+        var log = new List<string>();
+        var (host, tool) = Start(new MeasureTool(log.Add));
+        var corner = new Point3(10, 10, 0);
+        host.Session.Document.AddEntity(new PolylineEntity(Path2.FromPoints([new(0, 0), new(10, 10)], closed: false)));
+        host.View.SetRotation(yaw, -Math.PI / 2);
+        Assert.True(host.View.SeesXYEdgeOn);
+        // The end of the line, then a free point 7 above it on the screen.
+        var start = host.View.ToScreen(corner);
+        tool.PointerMoved(start, default, KeyModifiers.None);
+        tool.PointerPressed(start, default, Left, KeyModifiers.None);
+        var above = new Point(start.X, start.Y - host.View.ToScreenLength(7));
+        tool.PointerMoved(above, default, KeyModifiers.None);
+        Assert.Equal(7, tool.SpaceCursor(above)!.Value.Z, 6);
+        tool.PointerPressed(above, default, Left, KeyModifiers.None);
+        Assert.Contains(log, l => l.StartsWith("Measure: distance 7  dX 0  dY 0  dZ 7", StringComparison.Ordinal));
+    }
 }

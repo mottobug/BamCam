@@ -116,6 +116,13 @@ public sealed class MeasureTool(Action<string> log) : DrawTool
     /// </summary>
     private Pick PickAt(Point screen, Point2 world)
     {
+        // Where the XY plane is seen edge-on (XZ, YZ) a point of it says nothing: a point of an object, else the point
+        // under the cursor (issue 61: looking exactly along X or Y the cursor stuck to Z = 0).
+        if (Host.View.SeesXYEdgeOn)
+        {
+            var at = SpacePoint(screen) ?? FreeSpacePoint(screen);
+            return new Pick(at.XY, null, null, null, at);
+        }
         if ((!Host.View.IsTopView || Host.SnappedToObject) && SpacePoint(screen) is { } p)
             return new Pick(p.XY, null, null, null, p);
         if (Host.SnappedToObject) return new Pick(world, null, null, null);
@@ -169,16 +176,30 @@ public sealed class MeasureTool(Action<string> log) : DrawTool
         return best;
     }
 
+    /// <summary>
+    /// A point under the cursor where no object point is near, on the plane facing the viewer: through the first point
+    /// when there is one in space (so that the distance to it lies in the plane of the view), else through the origin.
+    /// </summary>
+    private Point3 FreeSpacePoint(Point screen) =>
+        Host.View.OnViewPlane(screen, _first?.Space is { } first ? Host.View.Rotate(first).Z : 0);
+
+    public override Point3? SpaceCursor(Point screen) => _hover ?? FreeSpacePoint(screen);
+
     public override void PointerMoved(Point screen, Point2 world, KeyModifiers mods)
     {
         base.PointerMoved(screen, world, mods);
         var hover = Host.View.IsTopView ? null : SpacePoint(screen, hover: true);
-        if (hover != _hover)
+        var free = Host.View.SeesXYEdgeOn && hover == null ? FreeSpacePoint(screen) : (Point3?)null;
+        if (hover != _hover || free != _free)
         {
             _hover = hover;
+            _free = free;
             Host.Invalidate();
         }
     }
+
+    /// <summary>Where the XY plane is seen edge-on and no object point is near: the point a click takes.</summary>
+    private Point3? _free;
 
     private static string Name(Entity e) => T(e.TypeName);
 
@@ -354,7 +375,7 @@ public sealed class MeasureTool(Action<string> log) : DrawTool
             var at = first.Space is { } s ? view.ToScreen(s) : view.ToScreen(first.At);
             dc.DrawEllipse(pen.Brush, null, at, 3.5, 3.5);
             if (first.Entity == null)
-                dc.DrawLine(PreviewPen, at, _hover is { } to ? view.ToScreen(to) : view.ToScreen(Cursor));
+                dc.DrawLine(PreviewPen, at, view.ToScreen(_hover ?? _free ?? Cursor.ToPoint3()));
         }
     }
 }

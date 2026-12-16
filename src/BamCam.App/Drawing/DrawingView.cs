@@ -107,7 +107,7 @@ public sealed partial class DrawingView : Control, IToolHost
         if (tool != null) Focus();
         // Cursor and point square follow the new tool at once, not only at the next mouse move.
         UpdateHoverCursor(_cursorScreen);
-        _pointCursor = PicksPointsHere && IsPointerOver ? Snap(_view.ToWorld(_cursorScreen), _cursorScreen) : null;
+        _pointCursor = IsPointerOver ? PointCursorAt(_cursorScreen) : null;
         InvalidateVisual();
         ToolChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -138,6 +138,18 @@ public sealed partial class DrawingView : Control, IToolHost
     /// point would fall onto one axis).
     /// </summary>
     private bool PicksPointsHere => _tool.PicksPoints && !_view.SeesXYEdgeOn;
+
+    /// <summary>
+    /// The point the cross cursor of a point-taking tool marks: the snapped point in the XY plane; where that plane is
+    /// seen edge-on, for a tool that picks in space (measuring) the point under the cursor it would take, which can lie
+    /// above or below the XY plane (issue 61), and none for the drawing tools.
+    /// </summary>
+    private Point3? PointCursorAt(Point pos, Point2? snapped = null)
+    {
+        if (!_tool.PicksPoints) return null;
+        if (!_view.SeesXYEdgeOn) return (snapped ?? Snap(_view.ToWorld(pos), pos)).ToPoint3();
+        return _tool.PicksInSpace ? _tool.SpaceCursor(pos) ?? _view.OnViewPlane(pos) : null;
+    }
 
     /// <summary>
     /// A drawing tool in a view that sees the XY plane edge-on: the status bar says so (instead of the prompt of the
@@ -322,7 +334,7 @@ public sealed partial class DrawingView : Control, IToolHost
         var pos = _view.ToScreen(worldPoint);
         _cursorScreen = pos;
         _tool.PointerMoved(pos, Snap(_view.ToWorld(pos), pos), KeyModifiers.None);
-        _pointCursor = PicksPointsHere ? Snap(_view.ToWorld(pos), pos) : null;
+        _pointCursor = PointCursorAt(pos);
         InvalidateVisual();
     }
 
@@ -453,12 +465,12 @@ public sealed partial class DrawingView : Control, IToolHost
             return;
         }
         _tool.PointerMoved(pos, world, e.KeyModifiers);
-        _pointCursor = _tool.PicksPoints ? world : null;
+        _pointCursor = PointCursorAt(pos, world);
         if (_snapMarker != null || Settings.SnapToObjects || _pointCursor != null) InvalidateVisual();
     }
 
     /// <summary>The snapped point a click of a point-taking tool would give (drawn as a small square), null otherwise.</summary>
-    private Point2? _pointCursor;
+    private Point3? _pointCursor;
 
     protected override void OnPointerExited(PointerEventArgs e)
     {

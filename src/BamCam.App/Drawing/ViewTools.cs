@@ -56,6 +56,12 @@ public abstract class ViewTool
     public virtual void PointerMoved(Point screen, Point2 world, KeyModifiers mods) { }
     public virtual void PointerReleased(Point screen, Point2 world, MouseButton button, KeyModifiers mods) { }
 
+    /// <summary>
+    /// For a tool that picks in space (<see cref="PicksInSpace"/>): the point a click at <paramref name="screen"/> would
+    /// take where the XY plane is seen edge-on, or null for the point on the plane facing the viewer through the origin.
+    /// </summary>
+    public virtual Point3? SpaceCursor(Point screen) => null;
+
     /// <summary>A left click with Alt held and no movement (Alt + drag rotates the view).</summary>
     public virtual void AltClicked(Point screen, KeyModifiers mods) { }
 
