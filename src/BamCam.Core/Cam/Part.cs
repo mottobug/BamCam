@@ -57,6 +57,54 @@ public sealed class Stock
         }
     }
 
+    // Turned parts: the stock is a bar along X (the spindle axis) around the machining origin, X 0 at the face of the
+    // part; Y and Z go from minus to plus the radius. Shown instead of corner and sizes (see TurnedOnly).
+
+    [DisplayName("Diameter"),
+     Description("Diameter of the bar. Turning operations whose Stock Surface is Auto start at its radius.")]
+    public double Diameter
+    {
+        get => PMax.Y - PMin.Y;
+        set
+        {
+            var r = Math.Max(0, value) / 2;
+            PMin = PMin with { Y = -r, Z = -r };
+            PMax = PMax with { Y = r, Z = r };
+        }
+    }
+
+    [DisplayName("Bar Length"),
+     Description("Length of the bar along X (the spindle axis), from its end at the face to the end in the chuck.")]
+    public double BarLength
+    {
+        get => PMax.X - PMin.X;
+        set => PMin = PMin with { X = PMax.X - Math.Max(0, value) };
+    }
+
+    [DisplayName("Face Allowance"),
+     Description("How far the bar stands out beyond the face of the part (X 0 at the machining origin): the material facing takes off. The bar length stays.")]
+    public double FaceAllowance
+    {
+        get => PMax.X;
+        set
+        {
+            var length = BarLength;
+            PMax = PMax with { X = value };
+            PMin = PMin with { X = value - length };
+        }
+    }
+
+    /// <summary>Stock values shown for milled parts only.</summary>
+    public static readonly IReadOnlySet<string> MilledOnly =
+        new HashSet<string> { nameof(Corner), nameof(Width), nameof(Length), nameof(Thickness), nameof(Surface) };
+
+    /// <summary>Stock values shown for turned parts only.</summary>
+    public static readonly IReadOnlySet<string> TurnedOnly =
+        new HashSet<string> { nameof(Diameter), nameof(BarLength), nameof(FaceAllowance) };
+
+    /// <summary>Whether the stock value <paramref name="name"/> is shown, for a turned part or a milled one.</summary>
+    public static bool Shows(string name, bool turned) => !(turned ? MilledOnly : TurnedOnly).Contains(name);
+
     [Description("Stock material name; used for style library lookup.")]
     public string Material { get; set; } = "";
 
@@ -460,6 +508,24 @@ public abstract class MachineOp
             if (doc.Machining.ToolDiameter > 0) return doc.Machining.ToolDiameter;
         }
         return CamLibraries.FindTool(doc, part, EffectiveToolNumber(doc), this is TurningOp)?.Diameter ?? 0;
+    }
+
+    /// <summary>
+    /// The value an Auto parameter has from the stock (of the part, else of the machining options), as the toolpath is
+    /// computed with it: Stock Surface the top of the stock (for turning its radius), Target Depth its bottom. Null when
+    /// the parameter is not Auto, has no such value, or there is no stock.
+    /// </summary>
+    public object? AutoValue(CadDocument doc, string name)
+    {
+        var part = doc.Parts.FirstOrDefault(p => p.Operations.Contains(this));
+        var stock = part is { Stock.IsEmpty: false } ? part.Stock : doc.Machining.Stock;
+        if (stock.IsEmpty) return null;
+        return name switch
+        {
+            nameof(StockSurface) when StockSurface.State == ParamState.Auto => stock.SurfaceZ,
+            nameof(DepthOp.TargetDepth) when this is DepthOp { TargetDepth.State: ParamState.Auto } => stock.PMin.Z,
+            _ => null,
+        };
     }
 
     /// <summary>Tool number cascade: MOP (non-zero) → Part → Machining.</summary>

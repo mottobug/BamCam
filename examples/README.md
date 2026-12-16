@@ -19,7 +19,7 @@ third parties. The tests check that every operation in them makes its toolpath w
 | `Thread milling and tapping.cb` | Internal thread bottom up, a left-hand thread top down in two radial passes, an external thread on a boss, tapping (G84) |
 | `Drag knife.cb` | Lettering, a star and a ring with knife offset, swivel angle and overcut |
 | `Plasma.cb` | A bracket with holes, a slot and a small hole: arc lead-in, line lead-out, overcut, probing, THC, slower small holes, a start point per shape, values entered without cut data |
-| `Turning.cb` | Facing, roughing and finishing with constant surface speed (G96), a relief groove, a thread M16 x 2, drilling with pecks and boring (internal turning) |
+| `Turning.cb` | Facing, roughing and finishing with constant surface speed (G96), a relief groove, a thread M16 x 2, drilling with pecks and boring (internal turning). The stock is a bar of 30 mm (Machining ▸ Stock: diameter, bar length, face allowance); the operations start at its radius, so a thicker bar is roughed from its diameter |
 | `Turning (sketch).cb` | The part of `Turning.cb` as one parametric sketch (double-click to edit), sized by variables such as `Thread`, `ThreadLength`, `Groove`, `Collar` and `Length`. Each operation takes the edges it needs (`Alt`+click): roughing and finishing the outside, the groove its three edges, the thread its edge, drilling the axis, boring the bore; facing takes the whole sketch |
 | `Trochoidal milling.cb` | Trochoidal pocket round an island (mixed direction), an outside slot with smooth chords, inside with the inside corners cleared |
 | `NC file.cb` | A G-code file (`NC file (spiral).nc`) put into the job before a profile |

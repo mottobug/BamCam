@@ -771,6 +771,14 @@ public partial class MainWindow
                     p3.StockSurface.Set(Math.Round(b.Max.Z, 3));
                     p3.TargetDepth.Set(Math.Round(b.Min.Z, 3));
                 }
+                // Turning starts at the radius of the stock (and follows it when the stock changes), unless the style
+                // gives a Stock Surface.
+                if (o is TurningOp turning && !LibraryFiles.StyleSets(doc, o, "StockSurface"))
+                {
+                    var stock = part.Stock.IsEmpty ? doc.Machining.Stock : part.Stock;
+                    if (!stock.IsEmpty) turning.StockSurface.Value = stock.SurfaceZ;
+                    turning.StockSurface.State = ParamState.Auto;
+                }
                 if (o is DepthOp depth && (depth.TargetDepth.Value >= depth.StockSurface.Value && (stockEmpty || depth.TargetDepth.State != ParamState.Auto)))
                     depth.TargetDepth.Set(doc.Units == DrawingUnits.Inches ? -0.04 : -1);
                 // The side found from the drawing, unless the style sets one.

@@ -556,6 +556,20 @@ thickness 20, surface 0. Moving the corner or the surface keeps the size. The fi
 *PMax* as CamBam does (and scripts use them). The stock gives the automatic depths (stock surface, target depth),
 face milling, the simulation and aligning to the stock.
 
+**Stock for turning.** A turned part is made from a bar along X, the spindle axis. The drawing has X 0 at the face of
+the part, at the machining origin, and the part lies towards negative X. As soon as the drawing has a turning
+operation, the stock shows the bar instead of corner and sizes:
+
+- *Diameter*: the diameter of the bar. It lies round the axis, from minus to plus the radius in Y and Z.
+- *Bar Length*: from the end of the bar at the face to its end in the chuck.
+- *Face Allowance*: how far the bar stands out beyond the face (X 0), the material facing takes off. Changing it keeps
+  the bar length.
+
+For example a bar of 30 mm, 64 long, standing out 2 mm: diameter 30, bar length 64, face allowance 2 (the
+corners -62, -15, -15 and 2, 15, 15 in the file). A new turning operation has its *Stock Surface* on *Auto*: it starts
+at the radius of the bar and follows it when the bar changes. A value of its own (for boring the radius of the drilled
+hole) is used instead. A part with its own stock and turning operations shows its stock the same way.
+
 Special operations:
 
 - **Lathe:** draw only the profile on one side of the spindle axis (through the machining origin); drawn as a sketch,

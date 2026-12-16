@@ -56,7 +56,7 @@
     <part Name="Turning (sketch)">
       <machineops>
         <mop xsi:type="BamCamLatheFacing">
-          <StockSurface state="Value">15</StockSurface>
+          <StockSurface state="Auto">15</StockSurface>
           <RoughingClearance state="Default">0</RoughingClearance>
           <ClearancePlane state="Value">2</ClearancePlane>
           <SpindleDirection state="Default">CW</SpindleDirection>
@@ -82,6 +82,7 @@
           <RotaryIndex state="Default">False</RotaryIndex>
           <IndexAngle state="Default">0</IndexAngle>
           <Transform state="Default" m="Identity" />
+          <JoinShapes state="Default">False</JoinShapes>
           <DepthIncrement state="Value">0.5</DepthIncrement>
           <InnerRadius state="Default">0</InnerRadius>
           <SurfaceSpeed state="Value">180</SurfaceSpeed>
@@ -100,7 +101,7 @@
           <CustomMOPHeader state="Default" />
           <CustomMOPFooter state="Default" />
           <Name>Roughing the outside at 180 m/min (G96)</Name>
-          <StockSurface state="Value">15</StockSurface>
+          <StockSurface state="Auto">15</StockSurface>
           <RoughingClearance state="Value">0.2</RoughingClearance>
           <ClearancePlane state="Value">2</ClearancePlane>
           <SpindleDirection state="Default">CW</SpindleDirection>
@@ -139,7 +140,7 @@
           <CustomMOPHeader state="Default" />
           <CustomMOPFooter state="Default" />
           <Name>Finishing the outside</Name>
-          <StockSurface state="Value">15</StockSurface>
+          <StockSurface state="Auto">15</StockSurface>
           <RoughingClearance state="Default">0</RoughingClearance>
           <ClearancePlane state="Value">2</ClearancePlane>
           <SpindleDirection state="Default">CW</SpindleDirection>
@@ -166,7 +167,7 @@
           </BamCamContours>
         </mop>
         <mop xsi:type="BamCamLatheGroove">
-          <StockSurface state="Value">15</StockSurface>
+          <StockSurface state="Auto">15</StockSurface>
           <RoughingClearance state="Default">0</RoughingClearance>
           <ClearancePlane state="Value">2</ClearancePlane>
           <SpindleDirection state="Default">CW</SpindleDirection>
@@ -192,6 +193,7 @@
           <RotaryIndex state="Default">False</RotaryIndex>
           <IndexAngle state="Default">0</IndexAngle>
           <Transform state="Default" m="Identity" />
+          <JoinShapes state="Default">False</JoinShapes>
           <DepthIncrement state="Value">1</DepthIncrement>
           <PeckRetract state="Value">0.3</PeckRetract>
           <StepOver state="Value">0.8</StepOver>
@@ -205,7 +207,7 @@
           </BamCamContours>
         </mop>
         <mop xsi:type="BamCamLatheThread">
-          <StockSurface state="Value">15</StockSurface>
+          <StockSurface state="Auto">15</StockSurface>
           <RoughingClearance state="Default">0</RoughingClearance>
           <ClearancePlane state="Value">2</ClearancePlane>
           <SpindleDirection state="Default">CW</SpindleDirection>
@@ -231,6 +233,7 @@
           <RotaryIndex state="Default">False</RotaryIndex>
           <IndexAngle state="Default">0</IndexAngle>
           <Transform state="Default" m="Identity" />
+          <JoinShapes state="Default">False</JoinShapes>
           <Pitch state="Value">2</Pitch>
           <ThreadDepth state="Default">0</ThreadDepth>
           <ThreadType state="Value">External</ThreadType>
@@ -244,7 +247,7 @@
           </BamCamContours>
         </mop>
         <mop xsi:type="BamCamLatheDrill">
-          <StockSurface state="Value">15</StockSurface>
+          <StockSurface state="Auto">15</StockSurface>
           <RoughingClearance state="Default">0</RoughingClearance>
           <ClearancePlane state="Value">2</ClearancePlane>
           <SpindleDirection state="Default">CW</SpindleDirection>
@@ -270,6 +273,7 @@
           <RotaryIndex state="Default">False</RotaryIndex>
           <IndexAngle state="Default">0</IndexAngle>
           <Transform state="Default" m="Identity" />
+          <JoinShapes state="Default">False</JoinShapes>
           <PeckDistance state="Value">4</PeckDistance>
           <RetractHeight state="Default">2</RetractHeight>
           <BamCamContours>

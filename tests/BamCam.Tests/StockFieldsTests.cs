@@ -38,4 +38,53 @@ public class StockFieldsTests
         var again = CbReader.Parse(xml).Machining.Stock;
         Assert.Equal((-150.0, 150.0, 150.0, 20.0), (again.Corner.X, again.Width, again.Length, again.Thickness));
     }
+
+    [Fact]
+    public void A_bar_for_turning_is_its_diameter_length_and_face_allowance()
+    {
+        // A bar of 30 mm, 64 long, standing out 2 beyond the face at X 0: the stock of the turning examples.
+        var stock = new Stock { BarLength = 64, FaceAllowance = 2, Diameter = 30 };
+        Assert.Equal(new Point3(-62, -15, -15), stock.PMin);
+        Assert.Equal(new Point3(2, 15, 15), stock.PMax);
+        // A thicker bar stays round the axis; the face allowance keeps the length, the length keeps the end at the face.
+        stock.Diameter = 40;
+        stock.FaceAllowance = 1;
+        Assert.Equal(new Point3(-63, -20, -20), stock.PMin);
+        Assert.Equal(new Point3(1, 20, 20), stock.PMax);
+        stock.BarLength = 50;
+        Assert.Equal((-49.0, 1.0, 40.0, 20.0), (stock.PMin.X, stock.PMax.X, stock.Diameter, stock.SurfaceZ));
+    }
+
+    [Fact]
+    public void Auto_values_show_what_the_stock_gives_now()
+    {
+        // Saved with the radius of a 30 mm bar; the bar is 40 now: the properties show 20, as the toolpath uses it.
+        var doc = CadDocument.CreateNew();
+        doc.Machining.Stock = new Stock { BarLength = 64, FaceAllowance = 2, Diameter = 40 };
+        var turning = new LatheOp();
+        turning.StockSurface.Value = 15;
+        turning.StockSurface.State = ParamState.Auto;
+        var pocket = new PocketOp();
+        pocket.TargetDepth.State = ParamState.Auto;
+        doc.ActivePart.Operations.Add(turning);
+        doc.ActivePart.Operations.Add(pocket);
+        Assert.Equal(20.0, turning.AutoValue(doc, nameof(MachineOp.StockSurface)));
+        Assert.Equal(-20.0, pocket.AutoValue(doc, nameof(DepthOp.TargetDepth)));
+        // A value of its own stays.
+        turning.StockSurface.Set(5);
+        Assert.Null(turning.AutoValue(doc, nameof(MachineOp.StockSurface)));
+    }
+
+    [Theory]
+    [InlineData(nameof(Stock.Diameter), true, false)]
+    [InlineData(nameof(Stock.BarLength), true, false)]
+    [InlineData(nameof(Stock.FaceAllowance), true, false)]
+    [InlineData(nameof(Stock.Corner), false, true)]
+    [InlineData(nameof(Stock.Thickness), false, true)]
+    [InlineData(nameof(Stock.Material), true, true)]
+    public void A_turned_part_shows_the_bar_a_milled_one_the_block(string name, bool turned, bool milled)
+    {
+        Assert.Equal(turned, Stock.Shows(name, turned: true));
+        Assert.Equal(milled, Stock.Shows(name, turned: false));
+    }
 }

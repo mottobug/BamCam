@@ -156,6 +156,15 @@ public sealed partial class PropertyGrid : DockPanel
     /// <summary>Values to pick for a text field (tool numbers from the libraries), by object and property name; null = none.</summary>
     public Func<object, string, IReadOnlyList<KeyValuePair<object, string>>?>? DynamicSuggestions { get; set; }
 
+    /// <summary>
+    /// Whether a property of an object is shown, by object and property name (the stock of a turned part shows its
+    /// diameter instead of corner and sizes); null = all.
+    /// </summary>
+    public Func<object, string, bool>? PropertyShown { get; set; }
+
+    /// <summary>The value of a parameter in the Auto state, by object and property name (from the stock); null = its own.</summary>
+    public Func<object, string, object?>? AutoValue { get; set; }
+
     public static bool IsCompositeType(Type t) =>
         t == typeof(Stock) || t == typeof(NestingSettings) || t == typeof(LeadMove) ||
         t == typeof(HoldingTabSettings) || t == typeof(SideProfile) || t == typeof(Services.GridInfo) || t == typeof(RotaryAxis);
@@ -188,6 +197,7 @@ public sealed partial class PropertyGrid : DockPanel
             if (target is MachineOp op && op.HiddenParameters.Contains(prop.Name)) continue;
             if (target is Core.Model.ParametricEntity parametric && parametric.HiddenParameters.Contains(prop.Name)) continue;
             if (PropertyFilter != null && !PropertyFilter(prop)) continue;
+            if (PropertyShown != null && !PropertyShown(target, prop.Name)) continue;
 
             var categoryKey = CategoryOf(prop);
             var category = Tr.T(categoryKey);
@@ -206,7 +216,8 @@ public sealed partial class PropertyGrid : DockPanel
                 yield return new Node
                 {
                     Key = key, Display = display, Category = category, CategoryKey = categoryKey, Order = order, Description = desc, Type = param.ValueType,
-                    Get = () => param.BoxedValue,
+                    // An Auto value as the toolpath gets it (from the stock), not the one last stored.
+                    Get = () => param.State == ParamState.Auto && AutoValue?.Invoke(target, prop.Name) is { } auto ? auto : param.BoxedValue,
                     Set = v =>
                     {
                         param.BoxedValue = v;

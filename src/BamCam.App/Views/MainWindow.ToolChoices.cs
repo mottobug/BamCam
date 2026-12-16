@@ -19,6 +19,18 @@ public partial class MainWindow
 
     private void SetupToolAndStyleChoices()
     {
+        // The stock of a turned part (one with turning operations; for the machining options any part) is a bar: its
+        // diameter, length and face allowance instead of corner and sizes.
+        Properties.PropertyShown = (target, property) =>
+        {
+            if (target is not Stock stock) return true;
+            var doc = _session.Document;
+            var part = doc.Parts.FirstOrDefault(p => ReferenceEquals(p.Stock, stock));
+            IEnumerable<Part> parts = part != null ? [part] : doc.Parts;
+            var turned = parts.SelectMany(p => p.Operations).OfType<TurningOp>().Any();
+            return Stock.Shows(property, turned);
+        };
+        Properties.AutoValue = (target, property) => target is MachineOp op ? op.AutoValue(_session.Document, property) : null;
         Properties.DynamicChoices = (target, property) =>
         {
             var doc = _session.Document;

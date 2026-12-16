@@ -418,7 +418,9 @@ public class ExampleDrawingsTests
         {
             var op = Op<T>(doc, name, tool, [obj], o =>
             {
-                o.StockSurface.Set(15);
+                // The radius of the stock, following it when the stock changes.
+                o.StockSurface.Value = 15;
+                o.StockSurface.State = ParamState.Auto;
                 o.ClearancePlane.Set(2);
                 o.SpindleSpeed.Set(1200);
                 o.CutFeedrate.Set(0.15 * 1200);
@@ -585,7 +587,9 @@ public class ExampleDrawingsTests
         {
             var op = Op<T>(doc, name, tool, [id], o =>
             {
-                o.StockSurface.Set(15);
+                // The radius of the stock, following it when the stock changes.
+                o.StockSurface.Value = 15;
+                o.StockSurface.State = ParamState.Auto;
                 o.ClearancePlane.Set(2);
                 o.SpindleSpeed.Set(1200);
                 o.CutFeedrate.Set(0.15 * 1200);
@@ -664,6 +668,28 @@ public class ExampleDrawingsTests
         s.Variables.Single(x => x.Name == "ThreadLength").Expression = "24";
         Assert.True(BamCam.Core.Sketching.SketchSolver.Solve(s).Solved);
         Assert.True(Has(s, -24, -6.5) && Has(s, -40, -11) && Has(s, -56, -15) && !Has(s, -34, -11));
+    }
+
+    [Fact]
+    public void Turning_sketch_example_roughs_a_thicker_bar_from_its_diameter()
+    {
+        // The turning operations take the radius of the stock: a bar of 40 instead of 30 is faced and roughed from 20.
+        var doc = TurningSketch();
+        doc.Machining.Stock.Diameter = 40;
+        double Outermost(string name)
+        {
+            var op = doc.ActivePart.Operations.Single(o => o.Name.StartsWith(name, StringComparison.Ordinal));
+            var tp = ToolpathGenerator.Generate(doc, op);
+            Assert.True(tp.Warnings.Count == 0, string.Join(" | ", tp.Warnings));
+            // Where each cut starts and ends.
+            var motions = tp.Moves.Where(m => m.IsMotion).ToList();
+            return Enumerable.Range(1, motions.Count - 1).Where(i => motions[i].Kind == MoveKind.Feed)
+                .Max(i => Math.Max(Math.Abs(motions[i - 1].To.Y), Math.Abs(motions[i].To.Y)));
+        }
+        // The first roughing level is one depth increment (1) below the radius, at 19; its cut starts depth increment
+        // + 0.1 above it, at 20.1. Facing starts outside the bar.
+        Assert.Equal(20.1, Outermost("Roughing"), 6);
+        Assert.True(Outermost("Facing") > 20);
     }
 
     /// <summary>Trochoidal pocket and profile (matmill plugin): a pocket with an island, slots outside and inside, inside corners cleared.</summary>
