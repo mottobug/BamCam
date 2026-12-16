@@ -112,8 +112,11 @@ public partial class MainWindow
         if (ofObjects)
             foreach (var sketch in list.Select(doc.FindEntity).OfType<SketchEntity>())
             {
-                var wanted = op.Contours.Where(c => c.Entity == sketch.Id).Select(c => c.Geometry).ToHashSet();
-                if (wanted.Count > 0) _session.SetContours(sketch, sketch.Contours().Where(c => c.Geometry.Overlaps(wanted)).Select(c => c.Key));
+                var refs = op.Contours.Where(c => c.Entity == sketch.Id).ToList();
+                if (refs.Count == 0) continue;
+                var wanted = refs.Where(c => !c.Edge).Select(c => c.Geometry).ToHashSet();
+                _session.SetContours(sketch, sketch.Contours().Where(c => c.Geometry.Overlaps(wanted)).Select(c => c.Key)
+                    .Concat(refs.Where(c => c.Edge).Select(c => c.Key)));
             }
         _session.Inspect(op);
         View.SetTool(new PickObjectsTool(op.Name,
@@ -146,9 +149,9 @@ public partial class MainWindow
         View.Focus();
     }
 
-    /// <summary>The chosen outlines of a sketch (keys of <see cref="SketchEntity.Contours"/>) as an operation keeps them.</summary>
+    /// <summary>The chosen outlines and edges of a sketch (keys of <see cref="SketchEntity.ChosenPaths"/>) as an operation keeps them.</summary>
     private static IEnumerable<ContourRef> ContourRefs(SketchEntity sketch, IEnumerable<int> keys) =>
-        keys.Select(k => new ContourRef(sketch.Id, k));
+        keys.Select(k => ContourRef.FromKey(sketch.Id, k));
 
     /// <summary>After editing Primitive IDs as text: report ids that are not in the drawing.</summary>
     private void CheckPrimitiveIds(MachineOp op)

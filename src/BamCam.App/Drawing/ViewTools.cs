@@ -56,6 +56,9 @@ public abstract class ViewTool
     public virtual void PointerMoved(Point screen, Point2 world, KeyModifiers mods) { }
     public virtual void PointerReleased(Point screen, Point2 world, MouseButton button, KeyModifiers mods) { }
 
+    /// <summary>A left click with Alt held and no movement (Alt + drag rotates the view).</summary>
+    public virtual void AltClicked(Point screen, KeyModifiers mods) { }
+
     /// <summary>Returns true if the key was handled.</summary>
     public virtual bool KeyDown(Key key, KeyModifiers mods) => false;
 
@@ -184,6 +187,19 @@ public class SelectTool : ViewTool
             var crossing = screen.X < start.X;
             Host.Session.Select(Host.WindowSelect(start, screen, crossing), add, toggle);
         }
+        Host.Invalidate();
+    }
+
+    /// <summary>
+    /// Alt + click on a sketch picks the single line, arc or circle under the cursor (for example the groove of a lathe
+    /// profile), Alt + Ctrl switches one, Alt + Shift adds one. Edges next to each other are machined as one path.
+    /// </summary>
+    public override void AltClicked(Point screen, KeyModifiers mods)
+    {
+        var hits = Host.HitTest(screen);
+        if (hits.Count == 0 || hits[0] is not SketchEntity sketch
+            || sketch.EdgeAt(Host.View.ToWorld(screen), Host.View.ToWorldLength(8)) is not { } edge) return;
+        Host.Session.SelectContour(sketch, edge, mods.HasFlag(KeyModifiers.Shift), mods.HasFlag(KeyModifiers.Control));
         Host.Invalidate();
     }
 

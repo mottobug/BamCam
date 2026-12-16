@@ -502,6 +502,25 @@ public sealed class Sketch
         return path.EndPoint.XY;
     }
 
+    /// <summary>
+    /// The paths of single lines, arcs and circles of the sketch (by id), in sketch coordinates: those that meet end to
+    /// end joined into one path, as the outlines are. Construction geometry, points and unknown ids are left out.
+    /// </summary>
+    public List<Path2> EdgePaths(IEnumerable<int> ids)
+    {
+        var pieces = new List<Path2>();
+        var result = new List<Path2>();
+        foreach (var id in ids.Distinct())
+        {
+            if (Geo(id) is not { Construction: false } g || g.Kind == SketchGeometryKind.Point) continue;
+            var path = PathOf(g);
+            if (path.Count < 2 && !path.Closed || path.Length < 1e-9) continue;
+            (path.Closed ? result : pieces).Add(path);
+        }
+        result.InsertRange(0, JoinPieces(pieces, 1e-4));
+        return result;
+    }
+
     /// <summary>The path of one geometry (a point gives an empty path), in sketch coordinates.</summary>
     public Path2 PathOf(SketchGeometry g)
     {

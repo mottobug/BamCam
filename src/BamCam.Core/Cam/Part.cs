@@ -250,8 +250,20 @@ public sealed class MachiningOptions
     public List<XElement> Extensions { get; } = [];
 }
 
-/// <summary>An outline of a sketch chosen for an operation: the sketch's id and the id of a geometry the outline is made of.</summary>
-public readonly record struct ContourRef(int Entity, int Geometry);
+/// <summary>
+/// An outline of a sketch chosen for an operation: the sketch's id and the id of a geometry the outline is made of. With
+/// <paramref name="Edge"/> only that one line, arc or circle of the sketch (edges chosen next to each other are joined
+/// into one path), for example the groove of a lathe profile.
+/// </summary>
+public readonly record struct ContourRef(int Entity, int Geometry, bool Edge = false)
+{
+    /// <summary>The key of the chosen outline or edge as <see cref="Model.SketchEntity.ChosenPaths"/> takes it.</summary>
+    public int Key => Edge ? Model.SketchEntity.EdgeKey(Geometry) : Geometry;
+
+    /// <summary>The reference for a key of <see cref="Model.SketchEntity.ChosenPaths"/>.</summary>
+    public static ContourRef FromKey(int entity, int key) =>
+        Model.SketchEntity.EdgeOf(key) is { } edge ? new ContourRef(entity, edge, true) : new ContourRef(entity, key);
+}
 
 /// <summary>Marks a <see cref="CamParam{T}"/> property with its file/grid order and category.</summary>
 [AttributeUsage(AttributeTargets.Property)]
@@ -308,8 +320,7 @@ public abstract class MachineOp
     public IEnumerable<Path2> PathsOf(Entity entity)
     {
         if (entity is not SketchEntity sketch || Contours.All(c => c.Entity != entity.Id)) return entity.ToPaths();
-        var wanted = Contours.Where(c => c.Entity == entity.Id).Select(c => c.Geometry).ToHashSet();
-        return sketch.Contours().Where(c => c.Geometry.Overlaps(wanted)).Select(c => c.Path).ToList();
+        return sketch.ChosenPaths(Contours.Where(c => c.Entity == entity.Id).Select(c => c.Key));
     }
 
     [Category("General"), Description("CAM style providing default values.")]

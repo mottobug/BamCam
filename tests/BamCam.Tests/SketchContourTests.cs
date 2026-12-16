@@ -138,4 +138,87 @@ public class SketchContourTests
         var xml = CbWriter.ToString(doc);
         Assert.DoesNotContain("BamCamContours", xml);
     }
+
+    // ---------------------------------------- single edges (Alt + click), e.g. the groove of a lathe profile
+
+    /// <summary>
+    /// A lathe profile in one sketch (drawing X = lathe Z + 40, Y = -radius): radius 10 from Z -40 to -20, a groove
+    /// down to radius 6 from Z -20 to -12, radius 10 again up to the end at Z 2.
+    /// </summary>
+    private static (CadDocument Doc, SketchEntity Sketch, SketchGeometry[] Groove) LatheProfile()
+    {
+        var s = Sketch.CreateNew();
+        Point2[] p = [new(0, -10), new(20, -10), new(20, -6), new(28, -6), new(28, -10), new(42, -10)];
+        var lines = Enumerable.Range(0, p.Length - 1).Select(i => s.AddLine(p[i], p[i + 1])).ToArray();
+        for (var i = 0; i < lines.Length - 1; i++) s.AddConstraint(ConstraintKind.Coincident, [lines[i].Points[1], lines[i + 1].Points[0]]);
+        var sketch = new SketchEntity();
+        sketch.SetSketch(s);
+        var doc = CadDocument.CreateNew();
+        doc.Machining.MachiningOrigin = new OptionalPoint(new Point3(40, 0, 0));
+        doc.Machining.Stock = new Stock { PMin = new Point3(-40, -12, -12), PMax = new Point3(2, 12, 12) };
+        doc.AddEntity(sketch);
+        return (doc, sketch, lines[1..4]);
+    }
+
+    [Fact]
+    public void Edges_next_to_each_other_are_one_path()
+    {
+        var (_, sketch, groove) = LatheProfile();
+        // The whole profile is one outline; its edges can be picked one by one.
+        Assert.Single(sketch.Contours());
+        Assert.Equal(SketchEntity.EdgeKey(groove[1].Id), sketch.EdgeAt(new Point2(24, -6.2), 0.5));
+        var paths = sketch.ChosenPaths(groove.Select(g => SketchEntity.EdgeKey(g.Id)));
+        var path = Assert.Single(paths);
+        Assert.False(path.Closed);
+        Assert.Equal(4 + 8 + 4, path.Length, 6);
+        // Edges apart from each other stay apart.
+        Assert.Equal(2, sketch.ChosenPaths([SketchEntity.EdgeKey(groove[0].Id), SketchEntity.EdgeKey(groove[2].Id)]).Count);
+    }
+
+    [Fact]
+    public void A_groove_on_the_edges_of_a_lathe_profile_is_cut_as_one_drawn_on_its_own()
+    {
+        var (doc, sketch, groove) = LatheProfile();
+        LatheGrooveOp Groove(CadDocument d, int id)
+        {
+            var op = new LatheGrooveOp { Name = "groove" };
+            op.PrimitiveIds.Add(id);
+            op.ToolDiameter.Set(3);
+            op.StockSurface.Set(10);
+            op.ClearancePlane.Set(12);
+            d.ActivePart.Operations.Add(op);
+            return op;
+        }
+        var onEdges = Groove(doc, sketch.Id);
+        onEdges.Contours.AddRange(groove.Select(g => new ContourRef(sketch.Id, g.Id, Edge: true)));
+
+        // The same groove drawn as a polyline of its own.
+        var alone = CadDocument.CreateNew();
+        alone.Machining.MachiningOrigin = doc.Machining.MachiningOrigin;
+        alone.Machining.Stock = doc.Machining.Stock;
+        var polyline = alone.AddEntity(new PolylineEntity(Path2.FromPoints([new(20, -10), new(20, -6), new(28, -6), new(28, -10)], false)));
+        var reference = Groove(alone, polyline.Id);
+
+        var a = ToolpathGenerator.Generate(doc, onEdges);
+        var b = ToolpathGenerator.Generate(alone, reference);
+        Assert.Empty(a.Warnings);
+        Assert.Equal(b.Moves.Select(m => (m.Kind, m.To)), a.Moves.Select(m => (m.Kind, m.To)));
+        // The whole profile would make the groove as long as the part.
+        var whole = Groove(doc, sketch.Id);
+        Assert.NotEqual(b.Moves.Count, ToolpathGenerator.Generate(doc, whole).Moves.Count);
+    }
+
+    [Fact]
+    public void Chosen_edges_are_saved_in_drawings()
+    {
+        var (doc, sketch, groove) = LatheProfile();
+        var op = new LatheGrooveOp { Name = "groove" };
+        op.PrimitiveIds.Add(sketch.Id);
+        op.Contours.Add(new ContourRef(sketch.Id, groove[1].Id, Edge: true));
+        op.Contours.Add(new ContourRef(sketch.Id, groove[0].Id));
+        doc.ActivePart.Operations.Add(op);
+
+        var again = CbReader.Parse(CbWriter.ToString(doc)).Parts.SelectMany(p => p.Operations).Single();
+        Assert.Equal(op.Contours, again.Contours);
+    }
 }

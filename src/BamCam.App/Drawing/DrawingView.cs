@@ -491,6 +491,14 @@ public sealed partial class DrawingView : Control, IToolHost
             }
             var wasRotate = _drag == DragMode.Rotate;
             _drag = DragMode.None;
+            if (!_dragMoved && wasRotate && e.InitialPressMouseButton == MouseButton.Left)
+            {
+                // Alt + click without moving: picks a single edge of a sketch (Alt + drag rotates).
+                _view.SetRotation(_rotYaw0, _rotPitch0);
+                _tool.AltClicked(pos, e.KeyModifiers);
+                InvalidateVisual();
+                return;
+            }
             if (!_dragMoved && wasRotate && e.InitialPressMouseButton is MouseButton.Middle or MouseButton.Right)
             {
                 // A click of the button that rotates (Middle Drag, Right Drag) is a click: the view stays as it was.
@@ -1012,9 +1020,7 @@ public sealed partial class DrawingView : Control, IToolHost
     {
         var session = _session!;
         if (session.IsSelected(sketch))
-            return session.SelectedContours(sketch) is { } keys
-                ? sketch.Contours().Where(c => keys.Contains(c.Key)).Select(c => c.Path).ToList()
-                : null;
+            return session.SelectedContours(sketch) is { } keys ? sketch.ChosenPaths(keys) : null;
         if (session.Inspected is MachineOp op && op.Contours.Any(c => c.Entity == sketch.Id))
             return op.PathsOf(sketch).ToList();
         return null;

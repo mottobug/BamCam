@@ -405,8 +405,10 @@ operations machine, and drawings also store them as plain polylines, so CamBam s
   sketch in the drawing selects the outline under the cursor (a slot of lines and arcs is one outline), `Ctrl`+click
   adds or removes one, `Shift`+click adds; the drawing tree, a selection box and Select All take the whole sketch. A
   new operation then machines only the selected outlines, so the outside and the holes of one sketch can get different
-  operations. An operation shown in the properties highlights its outlines; *Primitive IDs* [...] shows and changes
-  them. The outlines stay chosen when the sketch is changed.
+  operations. `Alt`+click picks a single line, arc or circle of an outline instead (`Alt`+`Ctrl`+click switches one,
+  `Alt`+`Shift`+click adds one; `Alt`+drag still rotates the view): edges picked next to each other are machined as one
+  path, for example only the groove or one step of a lathe profile. An operation shown in the properties highlights its
+  outlines and edges; *Primitive IDs* [...] shows and changes them. They stay chosen when the sketch is changed.
 - **Finish** (Enter, or Esc with nothing selected) keeps the sketch as one undo step; **Cancel** drops the changes of this
   session. Move, rotate and copy a sketch like any other object.
 - **From existing objects:** Edit ▸ Convert To ▸ **Sketch** turns the selected polylines, lines, arcs, circles and
@@ -554,7 +556,8 @@ face milling, the simulation and aligning to the stock.
 
 Special operations:
 
-- **Lathe:** draw only the profile on one side of the spindle axis (through the machining origin). Turning
+- **Lathe:** draw only the profile on one side of the spindle axis (through the machining origin); drawn as a sketch,
+  `Alt`+click picks the edges an operation should take (a groove, one step), the whole sketch suits facing. Turning
   (external or internal, nose radius compensation computed or by the machine), facing, grooving / parting,
   threading and drilling; the remaining stock is shown in the drawing and, move by move, in the 3D simulation.
   Turning tools in the tool library can have an *Insert Shape* (C80, D55, V35, T60, W80, S90, K55, Round) and the

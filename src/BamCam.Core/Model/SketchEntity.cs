@@ -76,6 +76,50 @@ public sealed class SketchEntity : ParametricEntity
         return result;
     }
 
+    /// <summary>
+    /// The key of a single edge (line, arc or circle) of the sketch, beside the keys of its outlines (0 and up): a
+    /// negative number from the geometry's id.
+    /// </summary>
+    public static int EdgeKey(int geometryId) => -(geometryId + 2);
+
+    /// <summary>The geometry id of an edge key (see <see cref="EdgeKey"/>), or null for the key of an outline.</summary>
+    public static int? EdgeOf(int key) => key <= -2 ? -key - 2 : null;
+
+    /// <summary>
+    /// The paths of chosen outlines and edges (keys of <see cref="Contours"/> and <see cref="EdgeKey"/>), in drawing
+    /// coordinates: the outlines made of a geometry of an outline key, then the edges, those that meet joined.
+    /// </summary>
+    public List<Path2> ChosenPaths(IEnumerable<int> keys)
+    {
+        var list = keys.ToList();
+        var outlines = list.Where(k => k >= 0).ToHashSet();
+        var result = outlines.Count == 0 ? [] : Contours().Where(c => c.Geometry.Overlaps(outlines)).Select(c => c.Path).ToList();
+        var edges = list.Select(EdgeOf).OfType<int>().ToList();
+        if (edges.Count > 0)
+            result.AddRange((_sketch ??= Sketch.Deserialize(_data)).EdgePaths(edges)
+                .Select(p => Transform.IsIdentity ? p : p.Transformed(Transform)));
+        return result;
+    }
+
+    /// <summary>The edge key (see <see cref="EdgeKey"/>) of the line, arc or circle nearest to a point in drawing coordinates, or null.</summary>
+    public int? EdgeAt(Point2 at, double within)
+    {
+        var sketch = _sketch ??= Sketch.Deserialize(_data);
+        int? best = null;
+        var bestDistance = within;
+        foreach (var g in sketch.Geometry.Where(g => !g.Construction && g.Kind != SketchGeometryKind.Point))
+        {
+            var path = sketch.PathOf(g);
+            if (path.Count == 0) continue;
+            if (!Transform.IsIdentity) path = path.Transformed(Transform);
+            var d = path.DistanceTo(at);
+            if (d > bestDistance) continue;
+            best = EdgeKey(g.Id);
+            bestDistance = d;
+        }
+        return best;
+    }
+
     /// <summary>The key (see <see cref="Contours"/>) of the outline nearest to a point in drawing coordinates, or null.</summary>
     public int? ContourAt(Point2 at, double within)
     {

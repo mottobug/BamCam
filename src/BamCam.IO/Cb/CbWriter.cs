@@ -504,7 +504,9 @@ public static class CbWriter
                     // Chosen outlines of sketches: only BamCam knows them (CamBam ignores the element and machines the whole sketch).
                     if (op.Contours.Count > 0)
                         el.Add(new XElement("BamCamContours", op.Contours.Select(c =>
-                            new XElement("contour", new XAttribute("object", c.Entity), new XAttribute("geometry", c.Geometry)))));
+                            new XElement("contour", new XAttribute("object", c.Entity), new XAttribute("geometry", c.Geometry),
+                                // A single edge of the sketch rather than the outline it belongs to.
+                                c.Edge ? new XAttribute("edge", 1) : null))));
                     return;
                 case "BoundaryShapes":
                     if (op is Profile3DOp p3 && (p3.BoundaryShapes.Count > 0 || op.ElementOrder.Contains("BoundaryShapes")))
