@@ -1,0 +1,324 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CADFile xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" Version="0.9.8.0" Name="Turning (sketch)">
+  <layers>
+    <layer name="Default" color="127,255,0">
+      <ModificationCount>0</ModificationCount>
+      <objects>
+        <pline id="1">
+          <mat m="Identity" />
+          <pts>
+            <p>-18,-5.5,0</p>
+            <p>-12,-5.5,0</p>
+            <p>-12,-6.5,0</p>
+            <p>0,-6.5,0</p>
+            <p>0,-7,0</p>
+            <p>-1,-8,0</p>
+            <p>-18,-8,0</p>
+            <p>-18,-6.5,0</p>
+            <p>-22,-6.5,0</p>
+            <p>-22,-11,0</p>
+            <p>-34,-11,0</p>
+            <p>-37,-14,0</p>
+            <p>-56,-14,0</p>
+            <p>-56,-15,0</p>
+          </pts>
+          <BamCamObject type="bamcam.sketch" m="Identity">
+            <param name="Data">{"Points":[{"Id":1,"X":0,"Y":0,"Locked":true},{"Id":4,"X":0,"Y":-6.5,"Locked":false},{"Id":5,"X":0,"Y":-7,"Locked":false},{"Id":8,"X":0,"Y":-7,"Locked":false},{"Id":9,"X":-1,"Y":-8,"Locked":false},{"Id":12,"X":-1,"Y":-8,"Locked":false},{"Id":13,"X":-18,"Y":-8,"Locked":false},{"Id":17,"X":-18,"Y":-8,"Locked":false},{"Id":18,"X":-18,"Y":-6.5,"Locked":false},{"Id":22,"X":-18,"Y":-6.5,"Locked":false},{"Id":23,"X":-22,"Y":-6.5,"Locked":false},{"Id":27,"X":-22,"Y":-6.5,"Locked":false},{"Id":28,"X":-22,"Y":-11,"Locked":false},{"Id":32,"X":-22,"Y":-11,"Locked":false},{"Id":33,"X":-34,"Y":-11,"Locked":false},{"Id":37,"X":-34,"Y":-11,"Locked":false},{"Id":38,"X":-37,"Y":-14,"Locked":false},{"Id":41,"X":-37,"Y":-14,"Locked":false},{"Id":42,"X":-56,"Y":-14,"Locked":false},{"Id":46,"X":-56,"Y":-14,"Locked":false},{"Id":47,"X":-56,"Y":-15,"Locked":false},{"Id":51,"X":0,"Y":-6.5,"Locked":false},{"Id":52,"X":-12,"Y":-6.5,"Locked":false},{"Id":56,"X":-12,"Y":-6.5,"Locked":false},{"Id":57,"X":-12,"Y":-5.5,"Locked":false},{"Id":61,"X":-12,"Y":-5.5,"Locked":false},{"Id":62,"X":-18,"Y":-5.5,"Locked":false},{"Id":66,"X":0,"Y":0,"Locked":false},{"Id":67,"X":-20,"Y":0,"Locked":false}],"Geometry":[{"Id":2,"Kind":"Point","Points":[1],"Radius":0,"Construction":true},{"Id":3,"Kind":"Line","Points":[4,5],"Radius":0,"Construction":false},{"Id":7,"Kind":"Line","Points":[8,9],"Radius":0,"Construction":false},{"Id":11,"Kind":"Line","Points":[12,13],"Radius":0,"Construction":false},{"Id":16,"Kind":"Line","Points":[17,18],"Radius":0,"Construction":false},{"Id":21,"Kind":"Line","Points":[22,23],"Radius":0,"Construction":false},{"Id":26,"Kind":"Line","Points":[27,28],"Radius":0,"Construction":false},{"Id":31,"Kind":"Line","Points":[32,33],"Radius":0,"Construction":false},{"Id":36,"Kind":"Line","Points":[37,38],"Radius":0,"Construction":false},{"Id":40,"Kind":"Line","Points":[41,42],"Radius":0,"Construction":false},{"Id":45,"Kind":"Line","Points":[46,47],"Radius":0,"Construction":false},{"Id":50,"Kind":"Line","Points":[51,52],"Radius":0,"Construction":false},{"Id":55,"Kind":"Line","Points":[56,57],"Radius":0,"Construction":false},{"Id":60,"Kind":"Line","Points":[61,62],"Radius":0,"Construction":false},{"Id":65,"Kind":"Line","Points":[66,67],"Radius":0,"Construction":false}],"Constraints":[{"Id":6,"Kind":"Vertical","Refs":[3],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":10,"Kind":"Coincident","Refs":[5,8],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":14,"Kind":"Coincident","Refs":[9,12],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":15,"Kind":"Horizontal","Refs":[11],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":19,"Kind":"Coincident","Refs":[13,17],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":20,"Kind":"Vertical","Refs":[16],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":24,"Kind":"Coincident","Refs":[18,22],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":25,"Kind":"Horizontal","Refs":[21],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":29,"Kind":"Coincident","Refs":[23,27],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":30,"Kind":"Vertical","Refs":[26],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":34,"Kind":"Coincident","Refs":[28,32],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":35,"Kind":"Horizontal","Refs":[31],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":39,"Kind":"Coincident","Refs":[33,37],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":43,"Kind":"Coincident","Refs":[38,41],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":44,"Kind":"Horizontal","Refs":[40],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":48,"Kind":"Coincident","Refs":[42,46],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":49,"Kind":"Vertical","Refs":[45],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":53,"Kind":"Coincident","Refs":[4,51],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":54,"Kind":"Horizontal","Refs":[50],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":58,"Kind":"Coincident","Refs":[52,56],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":59,"Kind":"Vertical","Refs":[55],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":63,"Kind":"Coincident","Refs":[57,61],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":64,"Kind":"Horizontal","Refs":[60],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":68,"Kind":"Horizontal","Refs":[65],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":69,"Kind":"Coincident","Refs":[66,1],"Data":[],"Reference":false,"LabelX":0,"LabelY":0},{"Id":70,"Kind":"HorizontalDistance","Refs":[1,5],"Data":[-1],"Expression":"0","Reference":false,"Name":"d1","LabelX":0,"LabelY":-16.5},{"Id":71,"Kind":"HorizontalDistance","Refs":[1,9],"Data":[-1],"Expression":"Chamfer","Reference":false,"Name":"d2","LabelX":0,"LabelY":-19},{"Id":72,"Kind":"HorizontalDistance","Refs":[1,52],"Data":[-1],"Expression":"BoreDepth","Reference":false,"Name":"d3","LabelX":0,"LabelY":-22.75},{"Id":73,"Kind":"HorizontalDistance","Refs":[1,13],"Data":[-1],"Expression":"ThreadLength","Reference":false,"Name":"d4","LabelX":0,"LabelY":-25},{"Id":74,"Kind":"HorizontalDistance","Refs":[1,62],"Data":[-1],"Expression":"PilotDepth","Reference":false,"Name":"d5","LabelX":0,"LabelY":-29.25},{"Id":75,"Kind":"HorizontalDistance","Refs":[1,67],"Data":[-1],"Expression":"DrillDepth","Reference":false,"Name":"d6","LabelX":0,"LabelY":-35},{"Id":76,"Kind":"HorizontalDistance","Refs":[1,28],"Data":[-1],"Expression":"ThreadLength \u002B Groove","Reference":false,"Name":"d7","LabelX":0,"LabelY":-32.5},{"Id":77,"Kind":"HorizontalDistance","Refs":[1,33],"Data":[-1],"Expression":"ThreadLength \u002B Groove \u002B CollarLength","Reference":false,"Name":"d8","LabelX":0,"LabelY":-35.5},{"Id":78,"Kind":"HorizontalDistance","Refs":[1,38],"Data":[-1],"Expression":"ThreadLength \u002B Groove \u002B CollarLength \u002B Body / 2 - Collar / 2","Reference":false,"Name":"d9","LabelX":0,"LabelY":-37},{"Id":79,"Kind":"HorizontalDistance","Refs":[1,47],"Data":[-1],"Expression":"Length","Reference":false,"Name":"d10","LabelX":0,"LabelY":-39.5},{"Id":80,"Kind":"VerticalDistance","Refs":[1,57],"Data":[-1],"Expression":"Pilot / 2","Reference":false,"Name":"d11","LabelX":12,"LabelY":0},{"Id":81,"Kind":"VerticalDistance","Refs":[1,4],"Data":[-1],"Expression":"Bore / 2","Reference":false,"Name":"d12","LabelX":10,"LabelY":0},{"Id":82,"Kind":"VerticalDistance","Refs":[1,18],"Data":[-1],"Expression":"Neck / 2","Reference":false,"Name":"d13","LabelX":23,"LabelY":0},{"Id":83,"Kind":"VerticalDistance","Refs":[1,5],"Data":[-1],"Expression":"Thread / 2 - Chamfer","Reference":false,"Name":"d14","LabelX":18,"LabelY":0},{"Id":84,"Kind":"VerticalDistance","Refs":[1,9],"Data":[-1],"Expression":"Thread / 2","Reference":false,"Name":"d15","LabelX":22.5,"LabelY":0},{"Id":85,"Kind":"VerticalDistance","Refs":[1,28],"Data":[-1],"Expression":"Collar / 2","Reference":false,"Name":"d16","LabelX":37,"LabelY":0},{"Id":86,"Kind":"VerticalDistance","Refs":[1,38],"Data":[-1],"Expression":"Body / 2","Reference":false,"Name":"d17","LabelX":48.5,"LabelY":0},{"Id":87,"Kind":"VerticalDistance","Refs":[1,47],"Data":[-1],"Expression":"Stock / 2","Reference":false,"Name":"d18","LabelX":62,"LabelY":0}],"Variables":[{"Name":"Thread","Expression":"16"},{"Name":"ThreadLength","Expression":"18"},{"Name":"Chamfer","Expression":"1"},{"Name":"Groove","Expression":"4"},{"Name":"Neck","Expression":"13"},{"Name":"Collar","Expression":"22"},{"Name":"CollarLength","Expression":"12"},{"Name":"Body","Expression":"28"},{"Name":"Length","Expression":"56"},{"Name":"Stock","Expression":"30"},{"Name":"Bore","Expression":"13"},{"Name":"BoreDepth","Expression":"12"},{"Name":"Pilot","Expression":"11"},{"Name":"PilotDepth","Expression":"18"},{"Name":"DrillDepth","Expression":"20"}],"NextId":88}</param>
+          </BamCamObject>
+        </pline>
+        <pline id="2">
+          <mat m="Identity" />
+          <pts>
+            <p>0,0,0</p>
+            <p>-20,0,0</p>
+          </pts>
+          <BamCamObjectPart of="1" />
+        </pline>
+      </objects>
+    </layer>
+  </layers>
+  <MachiningOptions>
+    <OutFile></OutFile>
+    <RebuildToolpathBeforePost>IfNeeded</RebuildToolpathBeforePost>
+    <FastPlungeHeight>0.2</FastPlungeHeight>
+    <PostProcessor>LinuxCNC Turn</PostProcessor>
+    <Stock>
+      <Material>Steel</Material>
+      <PMin>-62,-15,-15</PMin>
+      <PMax>2,15,15</PMax>
+      <Color>255,165,0</Color>
+    </Stock>
+    <ToolDiameter>0</ToolDiameter>
+    <ToolNumber>0</ToolNumber>
+    <ToolProfile>Unspecified</ToolProfile>
+  </MachiningOptions>
+  <parts>
+    <part Name="Turning (sketch)">
+      <machineops>
+        <mop xsi:type="BamCamLatheFacing">
+          <StockSurface state="Value">15</StockSurface>
+          <RoughingClearance state="Default">0</RoughingClearance>
+          <ClearancePlane state="Value">2</ClearancePlane>
+          <SpindleDirection state="Default">CW</SpindleDirection>
+          <SpindleSpeed state="Value">1200</SpindleSpeed>
+          <SpindleRange state="Default">0</SpindleRange>
+          <VelocityMode state="Default">Undefined</VelocityMode>
+          <primitive>
+            <prim>1</prim>
+          </primitive>
+          <WorkPlane state="Value">XZ</WorkPlane>
+          <OptimisationMode state="Default">Experimental</OptimisationMode>
+          <RoughingFinishing state="Default">Roughing</RoughingFinishing>
+          <ToolDiameter state="Value">0.8</ToolDiameter>
+          <ToolNumber state="Default">0</ToolNumber>
+          <ToolProfile state="Default">Lathe</ToolProfile>
+          <PlungeFeedrate state="Value">60</PlungeFeedrate>
+          <CutFeedrate state="Value">180</CutFeedrate>
+          <MaxCrossoverDistance state="Default">0.7</MaxCrossoverDistance>
+          <StartPoint state="Default" />
+          <CustomMOPHeader state="Default" />
+          <CustomMOPFooter state="Default" />
+          <Name>Facing (the whole sketch)</Name>
+          <RotaryIndex state="Default">False</RotaryIndex>
+          <IndexAngle state="Default">0</IndexAngle>
+          <Transform state="Default" m="Identity" />
+          <DepthIncrement state="Value">0.5</DepthIncrement>
+          <InnerRadius state="Default">0</InnerRadius>
+          <SurfaceSpeed state="Value">180</SurfaceSpeed>
+          <MaxSpindleSpeed state="Value">3000</MaxSpindleSpeed>
+        </mop>
+        <mop xsi:type="MOPLathe">
+          <WorkPlane state="Value">XZ</WorkPlane>
+          <OptimisationMode state="Default">Experimental</OptimisationMode>
+          <RoughingFinishing state="Default">Roughing</RoughingFinishing>
+          <ToolDiameter state="Value">0.8</ToolDiameter>
+          <ToolNumber state="Default">0</ToolNumber>
+          <ToolProfile state="Default">Lathe</ToolProfile>
+          <PlungeFeedrate state="Value">60</PlungeFeedrate>
+          <CutFeedrate state="Value">180</CutFeedrate>
+          <MaxCrossoverDistance state="Default">0.7</MaxCrossoverDistance>
+          <CustomMOPHeader state="Default" />
+          <CustomMOPFooter state="Default" />
+          <Name>Roughing the outside at 180 m/min (G96)</Name>
+          <StockSurface state="Value">15</StockSurface>
+          <RoughingClearance state="Value">0.2</RoughingClearance>
+          <ClearancePlane state="Value">2</ClearancePlane>
+          <SpindleDirection state="Default">CW</SpindleDirection>
+          <SpindleSpeed state="Value">1200</SpindleSpeed>
+          <SpindleRange state="Default">0</SpindleRange>
+          <VelocityMode state="Default">Undefined</VelocityMode>
+          <primitive>
+            <prim>1</prim>
+          </primitive>
+          <DepthIncrement state="Value">1</DepthIncrement>
+          <LatheLeadInLength state="Value">1</LatheLeadInLength>
+          <SurfaceSpeed state="Value">180</SurfaceSpeed>
+          <MaxSpindleSpeed state="Value">3000</MaxSpindleSpeed>
+          <BamCamContours>
+            <contour object="1" geometry="7" edge="1" />
+            <contour object="1" geometry="11" edge="1" />
+            <contour object="1" geometry="16" edge="1" />
+            <contour object="1" geometry="21" edge="1" />
+            <contour object="1" geometry="26" edge="1" />
+            <contour object="1" geometry="31" edge="1" />
+            <contour object="1" geometry="36" edge="1" />
+            <contour object="1" geometry="40" edge="1" />
+            <contour object="1" geometry="45" edge="1" />
+          </BamCamContours>
+        </mop>
+        <mop xsi:type="MOPLathe">
+          <WorkPlane state="Value">XZ</WorkPlane>
+          <OptimisationMode state="Default">Experimental</OptimisationMode>
+          <RoughingFinishing state="Default">Roughing</RoughingFinishing>
+          <ToolDiameter state="Value">0.4</ToolDiameter>
+          <ToolNumber state="Default">0</ToolNumber>
+          <ToolProfile state="Default">Lathe</ToolProfile>
+          <PlungeFeedrate state="Value">60</PlungeFeedrate>
+          <CutFeedrate state="Value">180</CutFeedrate>
+          <MaxCrossoverDistance state="Default">0.7</MaxCrossoverDistance>
+          <CustomMOPHeader state="Default" />
+          <CustomMOPFooter state="Default" />
+          <Name>Finishing the outside</Name>
+          <StockSurface state="Value">15</StockSurface>
+          <RoughingClearance state="Default">0</RoughingClearance>
+          <ClearancePlane state="Value">2</ClearancePlane>
+          <SpindleDirection state="Default">CW</SpindleDirection>
+          <SpindleSpeed state="Value">1200</SpindleSpeed>
+          <SpindleRange state="Default">0</SpindleRange>
+          <VelocityMode state="Default">Undefined</VelocityMode>
+          <primitive>
+            <prim>1</prim>
+          </primitive>
+          <DepthIncrement state="Value">2</DepthIncrement>
+          <NoseCompensation state="Value">Computed</NoseCompensation>
+          <SurfaceSpeed state="Value">220</SurfaceSpeed>
+          <MaxSpindleSpeed state="Value">3500</MaxSpindleSpeed>
+          <BamCamContours>
+            <contour object="1" geometry="7" edge="1" />
+            <contour object="1" geometry="11" edge="1" />
+            <contour object="1" geometry="16" edge="1" />
+            <contour object="1" geometry="21" edge="1" />
+            <contour object="1" geometry="26" edge="1" />
+            <contour object="1" geometry="31" edge="1" />
+            <contour object="1" geometry="36" edge="1" />
+            <contour object="1" geometry="40" edge="1" />
+            <contour object="1" geometry="45" edge="1" />
+          </BamCamContours>
+        </mop>
+        <mop xsi:type="BamCamLatheGroove">
+          <StockSurface state="Value">15</StockSurface>
+          <RoughingClearance state="Default">0</RoughingClearance>
+          <ClearancePlane state="Value">2</ClearancePlane>
+          <SpindleDirection state="Default">CW</SpindleDirection>
+          <SpindleSpeed state="Value">1200</SpindleSpeed>
+          <SpindleRange state="Default">0</SpindleRange>
+          <VelocityMode state="Default">Undefined</VelocityMode>
+          <primitive>
+            <prim>1</prim>
+          </primitive>
+          <WorkPlane state="Value">XZ</WorkPlane>
+          <OptimisationMode state="Default">Experimental</OptimisationMode>
+          <RoughingFinishing state="Default">Roughing</RoughingFinishing>
+          <ToolDiameter state="Value">3</ToolDiameter>
+          <ToolNumber state="Default">0</ToolNumber>
+          <ToolProfile state="Default">Lathe</ToolProfile>
+          <PlungeFeedrate state="Value">60</PlungeFeedrate>
+          <CutFeedrate state="Value">180</CutFeedrate>
+          <MaxCrossoverDistance state="Default">0.7</MaxCrossoverDistance>
+          <StartPoint state="Default" />
+          <CustomMOPHeader state="Default" />
+          <CustomMOPFooter state="Default" />
+          <Name>Relief groove, 3 mm blade (its three edges)</Name>
+          <RotaryIndex state="Default">False</RotaryIndex>
+          <IndexAngle state="Default">0</IndexAngle>
+          <Transform state="Default" m="Identity" />
+          <DepthIncrement state="Value">1</DepthIncrement>
+          <PeckRetract state="Value">0.3</PeckRetract>
+          <StepOver state="Value">0.8</StepOver>
+          <FinishPass state="Value">True</FinishPass>
+          <SurfaceSpeed state="Value">80</SurfaceSpeed>
+          <MaxSpindleSpeed state="Value">1500</MaxSpindleSpeed>
+          <BamCamContours>
+            <contour object="1" geometry="16" edge="1" />
+            <contour object="1" geometry="21" edge="1" />
+            <contour object="1" geometry="26" edge="1" />
+          </BamCamContours>
+        </mop>
+        <mop xsi:type="BamCamLatheThread">
+          <StockSurface state="Value">15</StockSurface>
+          <RoughingClearance state="Default">0</RoughingClearance>
+          <ClearancePlane state="Value">2</ClearancePlane>
+          <SpindleDirection state="Default">CW</SpindleDirection>
+          <SpindleSpeed state="Value">400</SpindleSpeed>
+          <SpindleRange state="Default">0</SpindleRange>
+          <VelocityMode state="Default">Undefined</VelocityMode>
+          <primitive>
+            <prim>1</prim>
+          </primitive>
+          <WorkPlane state="Value">XZ</WorkPlane>
+          <OptimisationMode state="Default">Experimental</OptimisationMode>
+          <RoughingFinishing state="Default">Roughing</RoughingFinishing>
+          <ToolDiameter state="Value">0.2</ToolDiameter>
+          <ToolNumber state="Default">0</ToolNumber>
+          <ToolProfile state="Default">Lathe</ToolProfile>
+          <PlungeFeedrate state="Value">60</PlungeFeedrate>
+          <CutFeedrate state="Value">180</CutFeedrate>
+          <MaxCrossoverDistance state="Default">0.7</MaxCrossoverDistance>
+          <StartPoint state="Default" />
+          <CustomMOPHeader state="Default" />
+          <CustomMOPFooter state="Default" />
+          <Name>Thread M16 x 2 (its edge)</Name>
+          <RotaryIndex state="Default">False</RotaryIndex>
+          <IndexAngle state="Default">0</IndexAngle>
+          <Transform state="Default" m="Identity" />
+          <Pitch state="Value">2</Pitch>
+          <ThreadDepth state="Default">0</ThreadDepth>
+          <ThreadType state="Value">External</ThreadType>
+          <FirstCutDepth state="Value">0.3</FirstCutDepth>
+          <DepthDegression state="Default">2</DepthDegression>
+          <InfeedAngle state="Default">29.5</InfeedAngle>
+          <SpringPasses state="Value">2</SpringPasses>
+          <RunIn state="Default">2</RunIn>
+          <BamCamContours>
+            <contour object="1" geometry="11" edge="1" />
+          </BamCamContours>
+        </mop>
+        <mop xsi:type="BamCamLatheDrill">
+          <StockSurface state="Value">15</StockSurface>
+          <RoughingClearance state="Default">0</RoughingClearance>
+          <ClearancePlane state="Value">2</ClearancePlane>
+          <SpindleDirection state="Default">CW</SpindleDirection>
+          <SpindleSpeed state="Value">800</SpindleSpeed>
+          <SpindleRange state="Default">0</SpindleRange>
+          <VelocityMode state="Default">Undefined</VelocityMode>
+          <primitive>
+            <prim>1</prim>
+          </primitive>
+          <WorkPlane state="Value">XZ</WorkPlane>
+          <OptimisationMode state="Default">Experimental</OptimisationMode>
+          <RoughingFinishing state="Default">Roughing</RoughingFinishing>
+          <ToolDiameter state="Value">10</ToolDiameter>
+          <ToolNumber state="Default">0</ToolNumber>
+          <ToolProfile state="Default">Lathe</ToolProfile>
+          <PlungeFeedrate state="Value">60</PlungeFeedrate>
+          <CutFeedrate state="Value">80</CutFeedrate>
+          <MaxCrossoverDistance state="Default">0.7</MaxCrossoverDistance>
+          <StartPoint state="Default" />
+          <CustomMOPHeader state="Default" />
+          <CustomMOPFooter state="Default" />
+          <Name>Drilling 10 mm, pecking (the axis)</Name>
+          <RotaryIndex state="Default">False</RotaryIndex>
+          <IndexAngle state="Default">0</IndexAngle>
+          <Transform state="Default" m="Identity" />
+          <PeckDistance state="Value">4</PeckDistance>
+          <RetractHeight state="Default">2</RetractHeight>
+          <BamCamContours>
+            <contour object="1" geometry="65" edge="1" />
+          </BamCamContours>
+        </mop>
+        <mop xsi:type="MOPLathe">
+          <WorkPlane state="Value">XZ</WorkPlane>
+          <OptimisationMode state="Default">Experimental</OptimisationMode>
+          <RoughingFinishing state="Default">Roughing</RoughingFinishing>
+          <ToolDiameter state="Value">0.4</ToolDiameter>
+          <ToolNumber state="Default">0</ToolNumber>
+          <ToolProfile state="Default">Lathe</ToolProfile>
+          <PlungeFeedrate state="Value">60</PlungeFeedrate>
+          <CutFeedrate state="Value">180</CutFeedrate>
+          <MaxCrossoverDistance state="Default">0.7</MaxCrossoverDistance>
+          <CustomMOPHeader state="Default" />
+          <CustomMOPFooter state="Default" />
+          <Name>Boring to 13 mm diameter (the bore)</Name>
+          <StockSurface state="Value">5</StockSurface>
+          <RoughingClearance state="Default">0</RoughingClearance>
+          <ClearancePlane state="Value">4</ClearancePlane>
+          <SpindleDirection state="Default">CW</SpindleDirection>
+          <SpindleSpeed state="Value">1500</SpindleSpeed>
+          <SpindleRange state="Default">0</SpindleRange>
+          <VelocityMode state="Default">Undefined</VelocityMode>
+          <primitive>
+            <prim>1</prim>
+          </primitive>
+          <DepthIncrement state="Value">0.5</DepthIncrement>
+          <TurningSide state="Value">Internal</TurningSide>
+          <BamCamContours>
+            <contour object="1" geometry="50" edge="1" />
+            <contour object="1" geometry="55" edge="1" />
+            <contour object="1" geometry="60" edge="1" />
+          </BamCamContours>
+        </mop>
+      </machineops>
+      <Stock>
+        <PMin>0,0</PMin>
+        <PMax>0,0</PMax>
+        <Color>0,0,0</Color>
+      </Stock>
+      <ToolProfile>Unspecified</ToolProfile>
+      <Nesting>
+        <BasePoint>0,0</BasePoint>
+      </Nesting>
+    </part>
+  </parts>
+  <ActiveLayer>Default</ActiveLayer>
+  <ActivePart>Turning (sketch)</ActivePart>
+</CADFile>

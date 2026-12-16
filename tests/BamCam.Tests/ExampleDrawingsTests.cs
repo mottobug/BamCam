@@ -482,6 +482,190 @@ public class ExampleDrawingsTests
         return doc;
     }
 
+    /// <summary>
+    /// Turning from one sketch: the part of Turning.cb as a fully dimensioned sketch (the outside with the relief groove,
+    /// the face, the bore and the drilling axis), sized by variables. Each operation takes the edges it needs (Alt + click
+    /// in BamCam), facing the whole sketch.
+    /// </summary>
+    private static CadDocument TurningSketch()
+    {
+        // Lathe drawings: X along the spindle axis (Z of the lathe, 0 at the face), Y = minus the radius.
+        var doc = New("Turning (sketch)", new Point3(-62, -15, -15), new Point3(2, 15, 15), "Steel");
+        doc.Machining.PostProcessor = "LinuxCNC Turn";
+        doc.Machining.FastPlungeHeight = 0.2;
+        var s = BamCam.Core.Sketching.Sketch.CreateNew();
+        s.Variables =
+        [
+            new() { Name = "Thread", Expression = "16" }, new() { Name = "ThreadLength", Expression = "18" },
+            new() { Name = "Chamfer", Expression = "1" }, new() { Name = "Groove", Expression = "4" },
+            new() { Name = "Neck", Expression = "13" }, new() { Name = "Collar", Expression = "22" },
+            new() { Name = "CollarLength", Expression = "12" }, new() { Name = "Body", Expression = "28" },
+            new() { Name = "Length", Expression = "56" }, new() { Name = "Stock", Expression = "30" },
+            new() { Name = "Bore", Expression = "13" }, new() { Name = "BoreDepth", Expression = "12" },
+            new() { Name = "Pilot", Expression = "11" }, new() { Name = "PilotDepth", Expression = "18" },
+            new() { Name = "DrillDepth", Expression = "20" },
+        ];
+        // The vertices: position, and the expressions of their distance from the face (X) and from the axis (Y).
+        (Point2 P, string X, string Y)[] v =
+        [
+            (new(0, -6.5), "0", "Bore / 2"),                                                       // 0 face, at the bore
+            (new(0, -7), "0", "Thread / 2 - Chamfer"),                                             // 1 face, outside
+            (new(-1, -8), "Chamfer", "Thread / 2"),                                                // 2
+            (new(-18, -8), "ThreadLength", "Thread / 2"),                                          // 3 end of the thread
+            (new(-18, -6.5), "ThreadLength", "Neck / 2"),                                          // 4 groove
+            (new(-22, -6.5), "ThreadLength + Groove", "Neck / 2"),                                 // 5
+            (new(-22, -11), "ThreadLength + Groove", "Collar / 2"),                                // 6 collar
+            (new(-34, -11), "ThreadLength + Groove + CollarLength", "Collar / 2"),                 // 7
+            (new(-37, -14), "ThreadLength + Groove + CollarLength + Body / 2 - Collar / 2", "Body / 2"), // 8 chamfer 45°
+            (new(-56, -14), "Length", "Body / 2"),                                                 // 9
+            (new(-56, -15), "Length", "Stock / 2"),                                                // 10
+            (new(-12, -6.5), "BoreDepth", "Bore / 2"),                                             // 11 bore
+            (new(-12, -5.5), "BoreDepth", "Pilot / 2"),                                            // 12
+            (new(-18, -5.5), "PilotDepth", "Pilot / 2"),                                           // 13
+            (new(0, 0), "0", "0"),                                                                 // 14 axis, at the origin
+            (new(-20, 0), "DrillDepth", "0"),                                                      // 15
+        ];
+        // The edges: the face, the outside (with the groove 3-4-5-6), the bore, the drilling axis.
+        int[][] chains = [[0, 1], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [0, 11, 12, 13], [14, 15]];
+        var points = new Dictionary<int, int>(); // vertex -> one sketch point at it
+        var edges = new Dictionary<(int, int), BamCam.Core.Sketching.SketchGeometry>();
+        // Points that keep the same X (vertical edges) or Y (horizontal edges): one dimension for each such class.
+        var sameX = Enumerable.Range(0, v.Length).ToArray();
+        var sameY = Enumerable.Range(0, v.Length).ToArray();
+        static int Root(int[] u, int i) => u[i] == i ? i : u[i] = Root(u, u[i]);
+        foreach (var chain in chains)
+            for (var k = 1; k < chain.Length; k++)
+            {
+                var (a, b) = (chain[k - 1], chain[k]);
+                var line = s.AddLine(v[a].P, v[b].P);
+                edges[(a, b)] = line;
+                foreach (var (vertex, point) in new[] { (a, line.Points[0]), (b, line.Points[1]) })
+                {
+                    if (points.TryGetValue(vertex, out var at)) s.AddConstraint(BamCam.Core.Sketching.ConstraintKind.Coincident, [at, point]);
+                    else points[vertex] = point;
+                }
+                if (Math.Abs(v[a].P.Y - v[b].P.Y) < 1e-9)
+                {
+                    s.AddConstraint(BamCam.Core.Sketching.ConstraintKind.Horizontal, [line.Id]);
+                    sameY[Root(sameY, a)] = Root(sameY, b);
+                }
+                else if (Math.Abs(v[a].P.X - v[b].P.X) < 1e-9)
+                {
+                    s.AddConstraint(BamCam.Core.Sketching.ConstraintKind.Vertical, [line.Id]);
+                    sameX[Root(sameX, a)] = Root(sameX, b);
+                }
+            }
+        // The drilling axis starts at the origin: its X and Y need no dimension.
+        s.AddConstraint(BamCam.Core.Sketching.ConstraintKind.Coincident, [points[14], BamCam.Core.Sketching.Sketch.OriginId]);
+        var fixedX = Root(sameX, 14);
+        var fixedY = Root(sameY, 14);
+        // Lengths below the part, radii right of the face, each a step further out.
+        var row = 0;
+        foreach (var group in Enumerable.Range(0, v.Length).GroupBy(i => Root(sameX, i)).Where(g => g.Key != fixedX).OrderBy(g => -v[g.Key].P.X))
+        {
+            var i = group.OrderBy(j => v[j].P.Y).First();
+            var d = s.AddConstraint(BamCam.Core.Sketching.ConstraintKind.HorizontalDistance, [BamCam.Core.Sketching.Sketch.OriginId, points[i]], [-1], v[i].X);
+            (d.LabelX, d.LabelY) = (0, -20 - 3 * row++ - v[i].P.Y / 2);
+        }
+        var column = 0;
+        foreach (var group in Enumerable.Range(0, v.Length).GroupBy(i => Root(sameY, i)).Where(g => g.Key != fixedY).OrderBy(g => -v[g.Key].P.Y))
+        {
+            var i = group.OrderBy(j => -v[j].P.X).First();
+            var d = s.AddConstraint(BamCam.Core.Sketching.ConstraintKind.VerticalDistance, [BamCam.Core.Sketching.Sketch.OriginId, points[i]], [-1], v[i].Y);
+            (d.LabelX, d.LabelY) = (6 + 4 * column++ - v[i].P.X / 2, 0);
+        }
+        BamCam.Core.Sketching.SketchSolver.Solve(s);
+        var sketch = new SketchEntity();
+        sketch.SetSketch(s);
+        var id = Add(doc, sketch);
+        IEnumerable<ContourRef> Edges(params (int, int)[] which) => which.Select(e => new ContourRef(id, edges[e].Id, Edge: true));
+        var outside = Edges((1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (7, 8), (8, 9), (9, 10)).ToList();
+
+        TurningOp Lathe<T>(string name, double tool, IEnumerable<ContourRef> contours, Action<T> set) where T : TurningOp, new()
+        {
+            var op = Op<T>(doc, name, tool, [id], o =>
+            {
+                o.StockSurface.Set(15);
+                o.ClearancePlane.Set(2);
+                o.SpindleSpeed.Set(1200);
+                o.CutFeedrate.Set(0.15 * 1200);
+                o.PlungeFeedrate.Set(0.05 * 1200);
+            });
+            op.Contours.AddRange(contours);
+            set(op);
+            return op;
+        }
+        Lathe<LatheFacingOp>("Facing (the whole sketch)", 0.8, [], op =>
+        {
+            op.DepthIncrement.Set(0.5);
+            op.SurfaceSpeed.Set(180);
+            op.MaxSpindleSpeed.Set(3000);
+        });
+        Lathe<LatheOp>("Roughing the outside at 180 m/min (G96)", 0.8, outside, op =>
+        {
+            op.DepthIncrement.Set(1);
+            op.RoughingClearance.Set(0.2);
+            op.SurfaceSpeed.Set(180);
+            op.MaxSpindleSpeed.Set(3000);
+            op.LatheLeadInLength.Set(1);
+        });
+        Lathe<LatheOp>("Finishing the outside", 0.4, outside, op =>
+        {
+            op.DepthIncrement.Set(2);
+            op.SurfaceSpeed.Set(220);
+            op.MaxSpindleSpeed.Set(3500);
+            op.NoseCompensation.Set(NoseCompensation.Computed);
+        });
+        Lathe<LatheGrooveOp>("Relief groove, 3 mm blade (its three edges)", 3, Edges((3, 4), (4, 5), (5, 6)), op =>
+        {
+            op.DepthIncrement.Set(1);
+            op.PeckRetract.Set(0.3);
+            op.StepOver.Set(0.8);
+            op.FinishPass.Set(true);
+            op.SurfaceSpeed.Set(80);
+            op.MaxSpindleSpeed.Set(1500);
+        });
+        Lathe<LatheThreadOp>("Thread M16 x 2 (its edge)", 0.2, Edges((2, 3)), op =>
+        {
+            op.Pitch.Set(2);
+            op.ThreadType.Set(ThreadType.External);
+            op.FirstCutDepth.Set(0.3);
+            op.SpringPasses.Set(2);
+            op.SpindleSpeed.Set(400);
+        });
+        Lathe<LatheDrillOp>("Drilling 10 mm, pecking (the axis)", 10, Edges((14, 15)), op =>
+        {
+            op.PeckDistance.Set(4);
+            op.SpindleSpeed.Set(800);
+            op.CutFeedrate.Set(0.1 * 800);
+        });
+        Lathe<LatheOp>("Boring to 13 mm diameter (the bore)", 0.4, Edges((0, 11), (11, 12), (12, 13)), op =>
+        {
+            op.TurningSide.Set(TurningSide.Internal);
+            op.StockSurface.Set(5); // the radius of the drilled hole
+            op.ClearancePlane.Set(4);
+            op.DepthIncrement.Set(0.5);
+            op.SpindleSpeed.Set(1500);
+        });
+        return doc;
+    }
+
+    [Fact]
+    public void Turning_sketch_example_is_fully_constrained_and_follows_its_variables()
+    {
+        var doc = TurningSketch();
+        var sketch = doc.AllEntities().OfType<SketchEntity>().Single();
+        var s = sketch.GetSketch();
+        Assert.Equal(BamCam.Core.Sketching.SketchStatus.FullyConstrained, BamCam.Core.Sketching.SketchSolver.Solve(s).Status);
+        // The dimensions give the part of Turning.cb: the end of the collar at 34 from the face.
+        bool Has(BamCam.Core.Sketching.Sketch k, double x, double y) => k.Points.Any(p => Math.Abs(p.X - x) < 1e-6 && Math.Abs(p.Y - y) < 1e-6);
+        Assert.True(Has(s, -34, -11) && Has(s, -56, -15) && Has(s, -18, -5.5));
+        // A longer thread moves the groove and the collar; the overall length stays.
+        s.Variables.Single(x => x.Name == "ThreadLength").Expression = "24";
+        Assert.True(BamCam.Core.Sketching.SketchSolver.Solve(s).Solved);
+        Assert.True(Has(s, -24, -6.5) && Has(s, -40, -11) && Has(s, -56, -15) && !Has(s, -34, -11));
+    }
+
     /// <summary>Trochoidal pocket and profile (matmill plugin): a pocket with an island, slots outside and inside, inside corners cleared.</summary>
     private static CadDocument Trochoidal()
     {
@@ -806,7 +990,7 @@ public class ExampleDrawingsTests
     public static IEnumerable<object[]> Examples() =>
     [
         ["Profile"], ["Pocket"], ["Engrave"], ["V-Engrave"], ["Drilling"], ["Thread milling and tapping"], ["Drag knife"], ["Plasma"],
-        ["Turning"], ["Trochoidal milling"], ["NC file"], ["Sketch (mounting plate)"], ["Helix profile"], ["Rotary axis"],
+        ["Turning"], ["Turning (sketch)"], ["Trochoidal milling"], ["NC file"], ["Sketch (mounting plate)"], ["Helix profile"], ["Rotary axis"],
     ];
 
     private static CadDocument Build(string name) => name switch
@@ -820,6 +1004,7 @@ public class ExampleDrawingsTests
         "Drag knife" => DragKnife(),
         "Plasma" => Plasma(),
         "Turning" => Turning(),
+        "Turning (sketch)" => TurningSketch(),
         "Trochoidal milling" => Trochoidal(),
         "NC file" => NcFile(),
         "Sketch (mounting plate)" => Sketches(),
