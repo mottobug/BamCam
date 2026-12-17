@@ -14,7 +14,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <EnableDynamicLoading>true</EnableDynamicLoading>
-    <Product>GeoffRoy.InlayPlugin</Product>
+    <Product>GeoffRoy.InlayPath</Product>
     <Company>Geoffrey Roy</Company>
     <Version>1.0.0</Version>
   </PropertyGroup>

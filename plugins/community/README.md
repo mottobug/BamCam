@@ -26,7 +26,7 @@ BamCam.
 | [Hatch](GeoffRoy.Hatch) | Geoffrey G Roy | Draw ▸ Hatch...: fills closed shapes with a hatch pattern (ANSI31 to ANSI38 and AutoCAD-style `.pat` files) as a hatch object that can be changed later. |
 | [Shape Surface](GeoffRoy.ShapeSurface) | Geoffrey G Roy | Plugins ▸ Shape Surface...: makes a 3D surface inside closed shapes whose depth depends on the distance from the edge. |
 | [Slotter](GeoffRoy.Slotter) | Geoffrey G Roy | Machining ▸ Slotter: a machining operation that cuts a horizontal slot into a vertical edge of the stock with a slot cutter. |
-| [InlayPath] (GeoffRoy.InlayPath) | Geoffrey G Roy | Plugins ▸ InlayPath : Creates cutting paths for inlays, for both pockets and plugs, for a given cutter diameter. |
+| [Inlay Path](GeoffRoy.InlayPath) | Geoffrey G Roy | Plugins ▸ Inlay Path...: rounds every corner of closed shapes with the cutter radius, so that the pocket and the plug of an inlay can be cut exactly with that cutter and fit. |
 
 ## Adding or changing a plugin
 
