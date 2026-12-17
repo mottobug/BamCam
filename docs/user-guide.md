@@ -656,7 +656,10 @@ Special operations:
 - **Going down beside the material** (profile, Lead Moves; only in BamCam): *Extend Start* starts each pass that far
   before its start point and *Extend End* ends it that far beyond its end, straight along the direction of the path,
   e.g. for slots in the end of a tube. They work with the lead-in *None* and *Arc* (the quarter circle that CamBam
-  calls Tangent; the arc then leads onto the extension), not with *Spiral*.
+  calls Tangent; the arc then leads onto the extension), not with *Spiral*. Negative values do the opposite (reported
+  in the cnc-aus-holz.at forum): each pass starts that much later and ends that much earlier along its path, e.g. to
+  cut a relief along only part of a pocket wall without drawing it; a closed path is opened at its start (the start
+  point decides where), and holding tabs are not cut on it. The length is measured along the path of the tool centre.
 - **Rest machining for pockets and profiles** (*Previous Tool Diameter*, Rest Machining): after a pocket or profile
   with a larger tool, a copy with a smaller tool and the larger one's diameter here cuts only what the larger tool
   could not reach: the corners it left round, narrow places, the inner corners of an outside profile, also beside open
@@ -719,7 +722,7 @@ Special operations:
   for example a deep groove along a line; *Roughing Clearance* then leaves that much on both walls, and Inside Outside,
   Clear Inside Corners and Previous Tool Diameter do not apply. *Extend Start* and *Extend End* (only in BamCam) run
   the slot on straight beyond its ends, as for the profile; on a closed shape the ends then overlap (not with Clear
-  Inside Corners on closed shapes, nor with rest machining). *Clear Inside Corners* cuts it like a pocket between the shape and an offset of it, which reaches into
+  Inside Corners on closed shapes, nor with rest machining); negative values shorten the slot at its start or end instead. *Clear Inside Corners* cuts it like a pocket between the shape and an offset of it, which reaches into
   inside corners (closed shapes only); *Corner Overcut* is not supported yet. *Previous Tool Diameter* (Rest Machining,
   0 = off; only in BamCam) makes both a rest machining after a larger tool, as for the pocket and the profile: the
   pocket clears only the places that tool left, the profile only the inner corners on its side (also beside open shapes, on the side of their point order), each

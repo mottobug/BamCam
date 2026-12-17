@@ -21,6 +21,23 @@ public class GeometryTests
     }
 
     [Fact]
+    public void A_part_of_a_path_keeps_its_arcs()
+    {
+        // A line of 10, then a half circle of radius 5 (length 5π) counter-clockwise up to (10, 10).
+        var path = new Path2([new Vertex(new Point3(0, 0, 0)), new Vertex(new Point3(10, 0, 0), 1), new Vertex(new Point3(10, 10, 0))], false);
+        var part = path.Between(5, 10 + 5 * Math.PI / 2);
+        Assert.Equal(5 + 5 * Math.PI / 2, part.Length, 6);
+        Assert.True(part.StartPoint.XY.AlmostEquals(new Point2(5, 0), Tol));
+        // It ends half way round the half circle: at its far side.
+        Assert.True(part.EndPoint.XY.AlmostEquals(new Point2(15, 5), Tol), $"{part.EndPoint}");
+        Assert.Equal(Math.Tan(Math.PI / 8), part.Vertices[1].Bulge, 9);
+        // A closed square opened at its start: three sides.
+        var square = Path2.FromPoints([new(0, 0), new(10, 0), new(10, 10), new(0, 10)], closed: true);
+        Assert.Equal(30, square.Between(0, 30).Length, 9);
+        Assert.False(square.Between(0, 30).Closed);
+    }
+
+    [Fact]
     public void Negative_bulge_is_clockwise()
     {
         var arc = Arc2.FromBulge(new Point2(1, 0), new Point2(-1, 0), -1);

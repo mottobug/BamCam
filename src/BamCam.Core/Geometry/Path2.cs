@@ -54,6 +54,39 @@ public sealed class Path2
 
     public double Length => Segments().Sum(s => s.Length);
 
+    /// <summary>
+    /// The part of the path from the length <paramref name="from"/> to the length <paramref name="to"/> along it, as an open
+    /// path (a closed one runs from its first point round); arcs stay arcs. Empty when nothing lies between the two.
+    /// </summary>
+    public Path2 Between(double from, double to)
+    {
+        var result = new List<Vertex>();
+        double pos = 0;
+        foreach (var s in Segments())
+        {
+            var len = s.Length;
+            var a = Math.Max(from, pos);
+            var b = Math.Min(to, pos + len);
+            if (len > 1e-12 && b > a + 1e-12)
+            {
+                var (t0, t1) = ((a - pos) / len, (b - pos) / len);
+                Point3 At(double t)
+                {
+                    var z = s.Start.Z + (s.End.Z - s.Start.Z) * t;
+                    return s.IsArc ? s.ToArc().PointAt(t).ToPoint3(z) : s.Start + (s.End - s.Start) * t;
+                }
+                // The bulge is a quarter of the sweep's tangent: a part of the arc keeps its share of the sweep.
+                var bulge = s.IsArc ? Math.Tan(Math.Atan(s.Bulge) * (t1 - t0)) : 0;
+                if (result.Count == 0) result.Add(new Vertex(At(t0), bulge));
+                else result[^1] = result[^1] with { Bulge = bulge };
+                result.Add(new Vertex(At(t1)));
+            }
+            pos += len;
+            if (pos >= to) break;
+        }
+        return new Path2(result, false);
+    }
+
     /// <summary>Signed area (positive = counter-clockwise). Arc segments are included exactly.</summary>
     public double SignedArea()
     {

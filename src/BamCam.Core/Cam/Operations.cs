@@ -83,11 +83,11 @@ public sealed class ProfileOp : AreaOp
 
     // Reported in the cnc-aus-holz.at forum: going down beside the material, e.g. for slots in the end of a tube.
     [Param(66, "Lead Moves"), DisplayName("Extend Start"),
-     Description("Each pass starts this far before its start point, straight along the direction it starts in, so that the tool goes down beside the material. Works with the lead-in None and Arc (the arc then leads onto the extension). Only in BamCam; CamBam ignores it.")]
+     Description("Each pass starts this far before its start point, straight along the direction it starts in, so that the tool goes down beside the material. Works with the lead-in None and Arc (the arc then leads onto the extension). A negative value starts it that much later along its path (a closed one is opened at its start), e.g. to cut only part of a wall. Only in BamCam; CamBam ignores it.")]
     public CamParam<double> ExtendStart { get; set; } = new(0);
 
     [Param(67, "Lead Moves"), DisplayName("Extend End"),
-     Description("Each pass ends this far beyond its end point, straight along the direction it ends in (before a lead-out arc). Only in BamCam; CamBam ignores it.")]
+     Description("Each pass ends this far beyond its end point, straight along the direction it ends in (before a lead-out arc). A negative value ends it that much earlier along its path. Only in BamCam; CamBam ignores it.")]
     public CamParam<double> ExtendEnd { get; set; } = new(0);
 
     /// <summary>Holding tab positions (the "Tabs" list; not a stateful parameter).</summary>

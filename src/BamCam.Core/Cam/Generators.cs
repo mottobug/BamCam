@@ -157,6 +157,8 @@ internal static class ProfileGenerator
 
         if (!onLine && op.SideProfile.Value.Method != SideProfileMethod.None)
         {
+            if (op.ExtendStart.Value < -1e-9 || op.ExtendEnd.Value < -1e-9)
+                ctx.Warnings.Add(Tr.F("{0}: negative Extend Start and Extend End do not apply to a side profile; the whole path is cut.", op.Name));
             SideProfileCut(ctx, op, tp, mb, cutter, levels, BuildLoops, PrepareOffsets, passes > 1 ? cutWidth - dia : 0, stepOver, mixed, baseOffset);
             mb.Retract();
             ctx.Finish(tp);
@@ -176,6 +178,24 @@ internal static class ProfileGenerator
 
         var startPos = op.StartXY ?? loops[0].Start;
         var ordered = LoopTools.OrderLoops(loops, startPos, op.OptimisationMode.Value);
+        // Negative Extend Start / End (reported in the cnc-aus-holz.at forum): each pass starts that much later and ends
+        // that much earlier along its path, e.g. to cut only part of a wall; a closed one is opened at its start.
+        var trimStart = Math.Max(0, -op.ExtendStart.Value);
+        var trimEnd = Math.Max(0, -op.ExtendEnd.Value);
+        if (trimStart > 1e-9 || trimEnd > 1e-9)
+        {
+            var kept = ordered.Select(l => LoopTools.Trimmed(l, trimStart, trimEnd)).OfType<Loop>().ToList();
+            if (kept.Count < ordered.Count)
+                ctx.Warnings.Add(Tr.F("{0}: {1} path(s) are not longer than negative Extend Start and Extend End take off; they are left out.",
+                    op.Name, ordered.Count - kept.Count));
+            ordered = kept;
+            loops = kept;
+            if (ordered.Count == 0)
+            {
+                ctx.Finish(tp);
+                return;
+            }
+        }
         if (passes > 1)
         {
             CutPasses(ctx, op, tp, mb, cutter, levels, levels.ToDictionary(z => z, _ => loops), ordered.Select(l => l.SourceId).Distinct().ToList(), mixed);

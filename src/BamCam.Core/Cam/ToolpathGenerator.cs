@@ -406,6 +406,25 @@ internal static class LoopTools
     /// Orders loops by nearest neighbour from <paramref name="from"/>, cutting nested (inner) loops first. Distance is
     /// measured to the nearest point of each loop, and closed loops then start there (reference behaviour).
     /// </summary>
+    /// <summary>
+    /// The loop without <paramref name="fromStart"/> at its start and <paramref name="fromEnd"/> at its end (negative
+    /// Extend Start / End): an open loop, a closed one opened at its start. Null when nothing is left of it.
+    /// </summary>
+    public static Loop? Trimmed(Loop loop, double fromStart, double fromEnd)
+    {
+        var path = Path2.FromPoints(loop.Points, loop.Closed);
+        var len = path.Length;
+        if (fromStart + fromEnd >= len - 1e-6) return null;
+        var part = path.Between(fromStart, len - fromEnd);
+        if (part.Count < 2) return null;
+        return new Loop
+        {
+            Points = part.Vertices.Select(v => v.Point.XY).ToList(), Closed = false, SourceId = loop.SourceId,
+            SourceOutline = loop.SourceOutline, Source = loop.Source, IsOutside = loop.IsOutside,
+            SnapSources = loop.SnapSources, SnapOffset = loop.SnapOffset,
+        };
+    }
+
     public static List<Loop> OrderLoops(IEnumerable<Loop> loops, Point2 from, OptimisationMode mode)
     {
         var list = loops.ToList();

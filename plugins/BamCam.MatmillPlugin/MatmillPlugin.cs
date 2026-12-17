@@ -147,11 +147,11 @@ public sealed class TrochoProfileOp : TrochoOp
     public CamParam<bool> CentreOnLine { get; set; } = new(false);
 
     [Param(66, "Lead Moves"), DisplayName("Extend Start"),
-     Description("The slot starts this far before its start point, straight along the direction it starts in. On a closed shape it then overlaps its end. Not with Clear Inside Corners or rest machining. Only in BamCam; CamBam ignores it.")]
+     Description("The slot starts this far before its start point, straight along the direction it starts in. On a closed shape it then overlaps its end. A negative value starts the slot that much later along the shape (a closed one is opened at its start). Not with Clear Inside Corners or rest machining. Only in BamCam; CamBam ignores it.")]
     public CamParam<double> ExtendStart { get; set; } = new(0);
 
     [Param(67, "Lead Moves"), DisplayName("Extend End"),
-     Description("The slot ends this far beyond its end point, straight along the direction it ends in. On a closed shape it then overlaps its start. Not with Clear Inside Corners or rest machining. Only in BamCam; CamBam ignores it.")]
+     Description("The slot ends this far beyond its end point, straight along the direction it ends in. On a closed shape it then overlaps its start. A negative value ends the slot that much earlier along the shape. Not with Clear Inside Corners or rest machining. Only in BamCam; CamBam ignores it.")]
     public CamParam<double> ExtendEnd { get; set; } = new(0);
 
     [Param(53, "Step Over"), DisplayName("Cut Width"), Description("The total width of the sliced cut. If 0 the width of the cut is 2 * tool diameter.")]
@@ -233,7 +233,7 @@ internal static class TrochoGenerator
             return trajectories;
         }
 
-        var extended = op.ExtendStart.Value > 1e-9 || op.ExtendEnd.Value > 1e-9;
+        var extended = Math.Abs(op.ExtendStart.Value) > 1e-9 || Math.Abs(op.ExtendEnd.Value) > 1e-9;
         // Rest machining: only the corners a larger tool left, each cleared like a small pocket.
         if (Previous(ctx, op) is { } previous)
         {
@@ -455,7 +455,12 @@ internal static class TrochoGenerator
         {
             ctx.Cancel.ThrowIfCancellationRequested();
             // Extend Start / End (reported in the cnc-aus-holz.at forum): straight on beyond the ends.
-            var p = Extended(line, Math.Max(0, op.ExtendStart.Value), Math.Max(0, op.ExtendEnd.Value));
+            // Negative values (reported in the cnc-aus-holz.at forum): the slot starts later and ends earlier along the line.
+            if (Extended(line, op.ExtendStart.Value, op.ExtendEnd.Value) is not { } p)
+            {
+                Logger.warn("a path is not longer than negative Extend Start and Extend End take off; it is left out");
+                continue;
+            }
             var gen = new Engrave_generator(new Contour(p))
             {
                 General_tolerance = Tolerance(ctx),
@@ -527,10 +532,20 @@ internal static class TrochoGenerator
     /// <summary>
     /// The line of a slot with straight extensions: <paramref name="before"/> before its start along the direction it
     /// starts in, <paramref name="after"/> beyond its end along the direction it ends in. A closed line is opened at its
-    /// start, so that the extensions overlap the other end (as Extend Start / End of the profile).
+    /// start, so that the extensions overlap the other end (as Extend Start / End of the profile). Negative values take
+    /// that much off the line at its start or end instead; null when nothing is left of it.
     /// </summary>
-    internal static Path2 Extended(Path2 line, double before, double after)
+    internal static Path2? Extended(Path2 line, double before, double after)
     {
+        if (before < -1e-9 || after < -1e-9)
+        {
+            var (cutStart, cutEnd) = (Math.Max(0, -before), Math.Max(0, -after));
+            var length = line.Length;
+            if (cutStart + cutEnd >= length - 1e-6) return null;
+            line = line.Between(cutStart, length - cutEnd);
+            if (line.Count < 2) return null;
+            (before, after) = (Math.Max(0, before), Math.Max(0, after));
+        }
         if (before <= 1e-9 && after <= 1e-9) return line;
         var segments = line.Segments().Where(s => !s.Start.XY.AlmostEquals(s.End.XY, 1e-12)).ToList();
         if (segments.Count == 0) return line;

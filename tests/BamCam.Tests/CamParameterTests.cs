@@ -526,6 +526,66 @@ public class CamParameterTests
         }
     }
 
+    /// <summary>The X range of the straight cuts at depth -1 (not the plunge, nor the arcs).</summary>
+    private static (double Lo, double Hi) CutRangeX(Toolpath tp)
+    {
+        var motion = tp.Moves.Where(m => m.IsMotion).ToList();
+        var xs = motion.Skip(1).Select((m, i) => (From: motion[i].To, m))
+            .Where(x => x.m.Kind == MoveKind.Feed && Math.Abs(x.m.To.Z + 1) < 1e-9 && Math.Abs(x.From.Z + 1) < 1e-9)
+            .SelectMany(x => new[] { x.From.X, x.m.To.X }).ToList();
+        return (xs.Min(), xs.Max());
+    }
+
+    [Fact]
+    public void Negative_extensions_shorten_an_open_profile()
+    {
+        // Reported in the cnc-aus-holz.at forum (a relief along part of a wall): the pass starts 10 later and ends 5
+        // earlier along the line, at every depth.
+        var op = Profile(-2, 1);
+        op.OnTheLine.Set(true);
+        op.ExtendStart.Set(-10);
+        op.ExtendEnd.Set(-5);
+        var line = new LineEntity();
+        line.Points.AddRange([new Point3(0, 0, 0), new Point3(50, 0, 0)]);
+        var (doc, _) = Setup(op, line);
+        var tp = Generate(doc, op);
+        var (lo, hi) = CutRangeX(tp);
+        Assert.True((Math.Abs(lo - 10) < 1e-6 && Math.Abs(hi - 45) < 1e-6) || (Math.Abs(lo - 5) < 1e-6 && Math.Abs(hi - 40) < 1e-6), $"{lo} .. {hi}");
+        Assert.All(Cuts(tp), m => Assert.True(m.To.X > 5 - 1e-6 && m.To.X < 45 + 1e-6, $"{m.To}"));
+    }
+
+    [Fact]
+    public void Negative_extension_opens_a_closed_profile_at_its_start()
+    {
+        // A square of 20 on the line: ending 20 earlier leaves three of its four sides, cut as an open path.
+        var op = Profile(-1, 1);
+        op.OnTheLine.Set(true);
+        op.ExtendEnd.Set(-20);
+        var square = RectEntity.FromCorners(new(0, 0), new(20, 20));
+        var (doc, _) = Setup(op, square);
+        var tp = Generate(doc, op);
+        var motion = tp.Moves.Where(m => m.IsMotion).ToList();
+        var length = motion.Skip(1).Select((m, i) => (From: motion[i].To, m))
+            .Where(x => x.m.Kind == MoveKind.Feed && Math.Abs(x.m.To.Z + 1) < 1e-9 && Math.Abs(x.From.Z + 1) < 1e-9)
+            .Sum(x => Point3.Distance(x.From, x.m.To));
+        Assert.Equal(60, length, 6);
+    }
+
+    [Fact]
+    public void A_path_shorter_than_its_negative_extensions_is_left_out_with_a_warning()
+    {
+        var op = Profile(-1, 1);
+        op.OnTheLine.Set(true);
+        op.ExtendStart.Set(-30);
+        op.ExtendEnd.Set(-25);
+        var line = new LineEntity();
+        line.Points.AddRange([new Point3(0, 0, 0), new Point3(50, 0, 0)]);
+        var (doc, _) = Setup(op, line);
+        var tp = ToolpathGenerator.Generate(doc, op);
+        Assert.Empty(Cuts(tp));
+        Assert.Contains(tp.Warnings, w => w.Contains("Extend Start"));
+    }
+
     [Fact]
     public void Open_profile_tangent_lead_on_a_bent_line_stays_on_the_tool_side()
     {

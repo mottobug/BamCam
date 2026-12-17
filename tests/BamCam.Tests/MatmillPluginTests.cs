@@ -389,6 +389,8 @@ public class MatmillPluginTests
     [Theory]
     [InlineData(0, 0)]
     [InlineData(5, 8)]
+    // Negative: shorter, starting 10 later and ending 8 earlier (reported in the cnc-aus-holz.at forum).
+    [InlineData(-10, -8)]
     public void Extend_start_and_end_lengthen_the_slot(double before, double after)
     {
         // Reported in the cnc-aus-holz.at forum: Extend Start / End as in the profile.
