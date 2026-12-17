@@ -234,6 +234,28 @@ public sealed class CadDocument
         foreach (var op in ops) target.Operations.Insert(Math.Clamp(index++, 0, target.Operations.Count), op);
     }
 
+    /// <summary>
+    /// Copies of <paramref name="ops"/> inserted into <paramref name="target"/> at <paramref name="index"/>, in their order,
+    /// with the same drawing objects and values. Each keeps its name while no operation of the drawing has it, else
+    /// gets "name (2)", "name (3)", ...
+    /// </summary>
+    public List<MachineOp> CopyOperations(IReadOnlyList<MachineOp> ops, Part target, int index)
+    {
+        var taken = Parts.SelectMany(p => p.Operations).Select(o => o.Name).ToHashSet(StringComparer.Ordinal);
+        var copies = new List<MachineOp>();
+        foreach (var op in ops)
+        {
+            var copy = op.CloneOp();
+            var name = op.Name;
+            for (var n = 2; taken.Contains(name); n++) name = $"{op.Name} ({n})";
+            copy.Name = name;
+            taken.Add(name);
+            target.Operations.Insert(Math.Clamp(index++, 0, target.Operations.Count), copy);
+            copies.Add(copy);
+        }
+        return copies;
+    }
+
     public BoundingBox Bounds(bool visibleOnly = true)
     {
         var b = BoundingBox.Empty;

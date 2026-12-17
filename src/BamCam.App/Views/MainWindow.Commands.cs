@@ -613,8 +613,77 @@ public partial class MainWindow
         return CbWriter.ToString(temp);
     }
 
+    /// <summary>
+    /// Operations as a drawing with one part and no objects, for the clipboard (also into another drawing: the copies
+    /// keep the ids of their objects).
+    /// </summary>
+    private string SerializeOperations(IEnumerable<MachineOp> ops)
+    {
+        var temp = new CadDocument { Name = ClipboardMarker, Units = _session.Document.Units };
+        var part = new Part { Name = "Clipboard" };
+        temp.Parts.Add(part);
+        foreach (var op in ops) part.Operations.Add(op.CloneOp());
+        return CbWriter.ToString(temp);
+    }
+
+    /// <summary>The operations selected in the drawing tree, in the order of the parts (null when none is).</summary>
+    private List<MachineOp>? SelectedOperations()
+    {
+        var chosen = SelectedTags().OfType<MachineOp>().ToHashSet();
+        return chosen.Count == 0 ? null : _session.Document.Parts.SelectMany(p => p.Operations).Where(chosen.Contains).ToList();
+    }
+
+    /// <summary>Copies operations (reported in the cnc-aus-holz.at forum): Edit ▸ Paste puts them into a part.</summary>
+    private async Task CopyOperations(IReadOnlyList<MachineOp> ops)
+    {
+        var xml = SerializeOperations(ops);
+        _internalClipboard = xml;
+        // Paste Format takes its values from the first one.
+        _clipboardOp = ops[0].CloneOp();
+        if (Clipboard != null) await Clipboard.SetTextAsync(xml);
+        Log(F("Copied {0} machining operation(s).", ops.Count));
+    }
+
+    /// <summary>
+    /// Inserts copied operations: after the operation selected in the tree, at the end of the part selected there, or
+    /// at the end of the active part.
+    /// </summary>
+    private void PasteOperations(IReadOnlyList<MachineOp> ops, object? into)
+    {
+        var doc = _session.Document;
+        List<object> tags = into != null ? [into] : SelectedTags().ToList();
+        Part part;
+        int index;
+        if (doc.Parts.SelectMany(p => p.Operations).Where(tags.Contains).LastOrDefault() is { } after)
+        {
+            part = doc.Parts.First(p => p.Operations.Contains(after));
+            index = part.Operations.IndexOf(after) + 1;
+        }
+        else
+        {
+            part = tags.OfType<Part>().FirstOrDefault() ?? doc.ActivePart;
+            index = part.Operations.Count;
+        }
+        List<MachineOp> copies = [];
+        _session.Execute(T("Paste MOP"), () => copies = doc.CopyOperations(ops, part, index));
+        foreach (var op in copies)
+        {
+            var missing = op.PrimitiveIds.Where(id => doc.FindEntity(id) == null).ToList();
+            if (missing.Count > 0) Log(F("{0}: objects {1} do not exist in the drawing.", op.Name, string.Join(", ", missing)));
+        }
+        Log(F("{0} machining operation(s) pasted into {1}.", copies.Count, part.Name));
+        _session.Inspect(copies[0]);
+        ShowInTree(copies[0]);
+    }
+
     private async Task CopySelection()
     {
+        // Operations selected in the drawing tree (no drawing objects are selected then).
+        if (_session.Selection.Count == 0 && SelectedOperations() is { } ops)
+        {
+            await CopyOperations(ops);
+            return;
+        }
         if (_session.Selection.Count == 0) return;
         var xml = SerializeEntities(_session.Selection);
         _internalClipboard = xml;
@@ -631,7 +700,9 @@ public partial class MainWindow
         DeleteSelection();
     }
 
-    private async Task Paste()
+    /// <param name="into">For copied operations: the operation to put them after or the part to put them into (the one
+    /// right-clicked); else what is selected in the tree.</param>
+    private async Task Paste(object? into = null)
     {
         string? xml = null;
         if (Clipboard != null)
@@ -643,6 +714,12 @@ public partial class MainWindow
         try
         {
             var temp = CbReader.Parse(xml);
+            // Copied operations (and no objects): into a part.
+            if (temp.Parts.SelectMany(p => p.Operations).ToList() is { Count: > 0 } ops && !temp.AllEntities().Any())
+            {
+                PasteOperations(ops, into);
+                return;
+            }
             var pasted = new List<Entity>();
             var target = SelectedTreeLayer() ?? _session.Document.ActiveLayer;
             _session.Execute(T("Paste"), () =>

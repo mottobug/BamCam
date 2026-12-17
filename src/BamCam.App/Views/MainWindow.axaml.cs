@@ -52,7 +52,7 @@ public partial class MainWindow : Window
                 _session.Inspect(_pickingOp);
                 return;
             }
-            Properties.SelectedObject = _session.Inspected ?? _session.Document;
+            ShowInspectedInProperties();
             if (_session.Inspected != null) FollowSelectionInSimulation();
         };
 
@@ -238,7 +238,10 @@ public partial class MainWindow : Window
         if (_session.Inspected is TextEntity t) t.InvalidateOutlines();
         if (_session.Inspected is ScriptEntity edited) AllowScript(edited.Script); // typed by the user in the properties
         if (_session.Inspected is ParametricEntity parametric) parametric.Invalidate();
-        if (_session.Inspected is Core.Cam.MachineOp op)
+        // The operations edited together with it too.
+        var editedOps = _session.Inspected is Core.Cam.MachineOp inspectedOp
+            ? Properties.OtherObjects.OfType<Core.Cam.MachineOp>().Prepend(inspectedOp).ToList() : [];
+        foreach (var op in editedOps)
         {
             var changed = LibraryFiles.ApplyStyle(_session.Document, op);
             if (quietTool) changed.RemoveAll(n => n is "ToolNumber" or "ToolDiameter" or "ToolProfile");

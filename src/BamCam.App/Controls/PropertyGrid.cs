@@ -107,12 +107,26 @@ public sealed partial class PropertyGrid : DockPanel
     public object? SelectedObject
     {
         get => _target;
-        set
-        {
-            if (!ReferenceEquals(_target, value)) _expanded.Clear();
-            _target = value;
-            Rebuild();
-        }
+        set => SetSelectedObjects(value, []);
+    }
+
+    private List<object> _others = [];
+
+    /// <summary>Objects edited together with <see cref="SelectedObject"/> (operations selected with it in the tree).</summary>
+    public IReadOnlyList<object> OtherObjects => _others;
+
+    /// <summary>
+    /// Shows <paramref name="primary"/> and edits <paramref name="others"/> with it (reported in the cnc-aus-holz.at forum:
+    /// the target depth of several operations at once): only the values all of them have are shown, empty where they
+    /// differ, and a value typed in goes to all of them.
+    /// </summary>
+    public void SetSelectedObjects(object? primary, IEnumerable<object> others)
+    {
+        var list = primary == null ? [] : others.Where(o => o != null && !ReferenceEquals(o, primary)).Distinct().ToList();
+        if (!ReferenceEquals(_target, primary) || !list.SequenceEqual(_others)) _expanded.Clear();
+        _target = primary;
+        _others = list;
+        Rebuild();
     }
 
     public void Refresh() => Rebuild();
@@ -144,6 +158,10 @@ public sealed partial class PropertyGrid : DockPanel
         public IReadOnlyList<KeyValuePair<object, string>>? Suggestions { get; init; }
         /// <summary>Why the value has no effect with the other settings as they are (shown greyed out), or null.</summary>
         public string? Inactive { get; init; }
+        /// <summary>The objects edited together have different values: shown empty.</summary>
+        public bool Mixed { get; init; }
+        /// <summary>The same parameter of the objects edited together (their state is set with this one's).</summary>
+        public IReadOnlyList<ICamParam> OtherParams { get; init; } = [];
         public bool IsComposite => IsCompositeType(Type);
     }
 
@@ -187,17 +205,69 @@ public sealed partial class PropertyGrid : DockPanel
     public static string CategoryOf(PropertyInfo prop) =>
         prop.GetCustomAttribute<ParamAttribute>()?.Category ?? prop.GetCustomAttribute<CategoryAttribute>()?.Category ?? "Misc";
 
+    /// <summary>Whether a property of an object has a row (not hidden by attribute, by the object or by the callbacks).</summary>
+    private bool HasRow(object target, PropertyInfo prop)
+    {
+        if (prop.GetIndexParameters().Length > 0) return false;
+        if (prop.GetCustomAttribute<BrowsableAttribute>() is { Browsable: false }) return false;
+        if (prop.Name is "EqualityContract") return false;
+        if (target is MachineOp op && op.HiddenParameters.Contains(prop.Name)) return false;
+        if (target is Core.Model.ParametricEntity parametric && parametric.HiddenParameters.Contains(prop.Name)) return false;
+        if (PropertyFilter != null && !PropertyFilter(prop)) return false;
+        if (PropertyShown != null && !PropertyShown(target, prop.Name)) return false;
+        return true;
+    }
+
+    /// <summary>
+    /// The same property of each object edited together with the shown one, or null when one of them does not show it
+    /// (another kind of operation). The name stays each object's own.
+    /// </summary>
+    private List<PropertyInfo>? Counterparts(PropertyInfo prop)
+    {
+        if (prop.Name == "Name") return null;
+        var result = new List<PropertyInfo>();
+        foreach (var other in _others)
+        {
+            var p = other.GetType().GetProperty(prop.Name, BindingFlags.Public | BindingFlags.Instance);
+            if (p == null || p.PropertyType != prop.PropertyType || !HasRow(other, p)) return null;
+            result.Add(p);
+        }
+        return result;
+    }
+
+    /// <summary>The value shown for a parameter: in the Auto state as the toolpath gets it (from the stock).</summary>
+    private object? ShownValue(object target, string name, ICamParam param) =>
+        param.State == ParamState.Auto && AutoValue?.Invoke(target, name) is { } auto ? auto : param.BoxedValue;
+
+    private static bool SameValue(object? a, object? b) =>
+        a is List<int> x && b is List<int> y ? x.SequenceEqual(y) : Equals(a, b);
+
+    /// <summary>
+    /// A composite value (lead move, holding tabs, side profile) changed in one member, for another object edited
+    /// together: its own value with only the members that changed taken over.
+    /// </summary>
+    private static object? MergeChanged(object? before, object? after, object? other)
+    {
+        if (before == null || after == null || other == null || other.GetType() != after.GetType() || !IsRecord(after.GetType())) return after;
+        var merged = CloneRecord(other);
+        foreach (var p in after.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            if (p.SetMethod == null || p.GetIndexParameters().Length > 0 || p.Name == "EqualityContract") continue;
+            var value = p.GetValue(after);
+            if (!Equals(p.GetValue(before), value)) p.SetValue(merged, value);
+        }
+        return merged;
+    }
+
     private IEnumerable<Node> NodesFor(object target, int depth, string prefix, Action<object>? replaceTarget)
     {
+        // Several objects at once: the values all of them have.
+        var multi = depth == 0 && ReferenceEquals(target, _target) && _others.Count > 0;
         foreach (var prop in target.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (prop.GetIndexParameters().Length > 0) continue;
-            if (prop.GetCustomAttribute<BrowsableAttribute>() is { Browsable: false }) continue;
-            if (prop.Name is "EqualityContract") continue;
-            if (target is MachineOp op && op.HiddenParameters.Contains(prop.Name)) continue;
-            if (target is Core.Model.ParametricEntity parametric && parametric.HiddenParameters.Contains(prop.Name)) continue;
-            if (PropertyFilter != null && !PropertyFilter(prop)) continue;
-            if (PropertyShown != null && !PropertyShown(target, prop.Name)) continue;
+            if (!HasRow(target, prop)) continue;
+            List<PropertyInfo>? counterparts = null;
+            if (multi && (counterparts = Counterparts(prop)) == null) continue;
 
             var categoryKey = CategoryOf(prop);
             var category = Tr.T(categoryKey);
@@ -213,20 +283,32 @@ public sealed partial class PropertyGrid : DockPanel
             if (typeof(ICamParam).IsAssignableFrom(prop.PropertyType))
             {
                 var param = (ICamParam)prop.GetValue(target)!;
+                var others = counterparts == null ? [] : _others.Select((o, i) => (Object: o, Param: (ICamParam)counterparts[i].GetValue(o)!)).ToList();
+                var shown = ShownValue(target, prop.Name, param);
                 yield return new Node
                 {
                     Key = key, Display = display, Category = category, CategoryKey = categoryKey, Order = order, Description = desc, Type = param.ValueType,
                     // An Auto value as the toolpath gets it (from the stock), not the one last stored.
-                    Get = () => param.State == ParamState.Auto && AutoValue?.Invoke(target, prop.Name) is { } auto ? auto : param.BoxedValue,
+                    Get = () => ShownValue(target, prop.Name, param),
                     Set = v =>
                     {
+                        var before = param.BoxedValue;
                         param.BoxedValue = v;
                         param.State = ParamState.Value;
                         param.RawXml = null;
+                        // The others: the same value; of a composite only the member that was changed.
+                        foreach (var (_, p) in others)
+                        {
+                            p.BoxedValue = IsCompositeType(param.ValueType) ? MergeChanged(before, v, p.BoxedValue) : v;
+                            p.State = ParamState.Value;
+                            p.RawXml = null;
+                        }
                     },
                     Param = param, Depth = depth, Choices = dynamicChoices ?? choices?.GetChoices(target.GetType()),
                     Browse = choices is { Browse: true } ? BrowseAction(target, prop) : null,
                     Suggestions = suggestions, Inactive = inactive,
+                    Mixed = others.Any(o => !SameValue(ShownValue(o.Object, prop.Name, o.Param), shown)),
+                    OtherParams = others.Select(o => o.Param).ToList(),
                 };
                 continue;
             }
@@ -236,6 +318,9 @@ public sealed partial class PropertyGrid : DockPanel
                 // Id list (Primitive IDs): edited as text "6, 9, 13"; [...] selects interactively in the drawing.
                 var listProp = prop;
                 var owner = target;
+                // With several objects: the lists of the others, set together with this one.
+                var lists = counterparts == null ? [] : _others.Select((o, i) => (List<int>)counterparts[i].GetValue(o)!).ToList();
+                var own = (List<int>)listProp.GetValue(owner)!;
                 yield return new Node
                 {
                     Key = key, Display = display, Category = category, CategoryKey = categoryKey, Order = order, Description = desc, Type = prop.PropertyType,
@@ -244,9 +329,11 @@ public sealed partial class PropertyGrid : DockPanel
                     {
                         if (v is List<int> ids)
                         {
-                            var list = (List<int>)listProp.GetValue(owner)!;
-                            list.Clear();
-                            list.AddRange(ids);
+                            foreach (var list in lists.Prepend((List<int>)listProp.GetValue(owner)!))
+                            {
+                                list.Clear();
+                                list.AddRange(ids);
+                            }
                         }
                         else
                         {
@@ -254,12 +341,14 @@ public sealed partial class PropertyGrid : DockPanel
                         }
                     },
                     Depth = depth,
+                    Mixed = lists.Any(l => !l.SequenceEqual(own)),
                 };
                 continue;
             }
 
             if (prop.PropertyType == typeof(List<Vertex>) || prop.PropertyType == typeof(List<Point3>))
             {
+                if (multi) continue;
                 var listProp = prop;
                 var owner = target;
                 yield return new Node
@@ -284,11 +373,23 @@ public sealed partial class PropertyGrid : DockPanel
                         replaceTarget(clone);
                     };
                 }
+                else if (counterparts != null)
+                {
+                    // Several objects: the value for all of them.
+                    var all = counterparts;
+                    setter = v =>
+                    {
+                        prop.SetValue(target, v);
+                        for (var i = 0; i < _others.Count; i++)
+                            if (all[i].SetMethod is { IsPublic: true }) all[i].SetValue(_others[i], v);
+                    };
+                }
                 else
                 {
                     setter = v => prop.SetValue(target, v);
                 }
             }
+            var value = prop.GetValue(target);
             yield return new Node
             {
                 Key = key, Display = display, Category = category, CategoryKey = categoryKey, Order = order, Description = desc, Type = prop.PropertyType,
@@ -296,6 +397,7 @@ public sealed partial class PropertyGrid : DockPanel
                 Choices = dynamicChoices ?? choices?.GetChoices(target.GetType()),
                 IsFontName = prop.GetCustomAttribute<FontNameAttribute>() != null,
                 Suggestions = suggestions, Inactive = inactive,
+                Mixed = counterparts != null && _others.Where((o, i) => !SameValue(counterparts[i].GetValue(o), value)).Any(),
             };
         }
     }
@@ -364,7 +466,10 @@ public sealed partial class PropertyGrid : DockPanel
             _title.Text = "";
             return;
         }
-        _title.Text = Title ?? _target switch
+        _title.Text = Title ?? (_others.Count > 0
+            // Several objects edited together: how many, by name.
+            ? Tr.F("{0} objects: {1}", _others.Count + 1, string.Join(", ", _others.Prepend(_target)))
+            : null) ?? _target switch
         {
             Entity e => Tr.F("{0} ({1})", Tr.T(e.TypeName), e.Id),
             MachineOp op => $"{Tr.T(op.DisplayType)}: {op.Name}",
@@ -522,6 +627,7 @@ public sealed partial class PropertyGrid : DockPanel
             {
                 ValueChanging?.Invoke(this, EventArgs.Empty);
                 p.State = s;
+                foreach (var other in node.OtherParams) other.State = s;
                 ValueChanged?.Invoke(this, node.Key);
                 Rebuild();
             };
@@ -582,17 +688,17 @@ public sealed partial class PropertyGrid : DockPanel
             DockPanel.SetDock(button, Dock.Right);
             panel.Children.Add(button);
             var ids = (value as List<int>) ?? [];
-            panel.Children.Add(TextEditor(node, string.Join(", ", ids), readOnly, isDefault, s => ParseIds(s)));
+            panel.Children.Add(TextEditor(node, node.Mixed ? "" : string.Join(", ", ids), readOnly, isDefault, s => ParseIds(s)));
             return panel;
         }
 
         if (node.IsComposite)
             // Summaries are enum names ("None", "Automatic") or values ("10 x 20 x 5", "(none)").
-            return new TextBlock { Text = value?.ToString() is { } summary ? Tr.T(Humanize(summary)) : "", Margin = new Thickness(4, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.DimGray };
+            return new TextBlock { Text = !node.Mixed && value?.ToString() is { } summary ? Tr.T(Humanize(summary)) : "", Margin = new Thickness(4, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.DimGray };
 
         if (t == typeof(bool))
         {
-            var cb = new CheckBox { IsChecked = value is true, IsEnabled = !readOnly, Margin = new Thickness(4, 0), MinHeight = 18, Padding = new Thickness(2, 0) };
+            var cb = new CheckBox { IsChecked = node.Mixed ? null : value is true, IsEnabled = !readOnly, Margin = new Thickness(4, 0), MinHeight = 18, Padding = new Thickness(2, 0) };
             cb.IsCheckedChanged += (_, _) => Apply(node, cb.IsChecked == true);
             return cb;
         }
@@ -606,6 +712,8 @@ public sealed partial class PropertyGrid : DockPanel
                 .Select(n => new KeyValuePair<string, string>(n, Tr.T(EnumText(t, n)))).ToList();
             var current = value?.ToString() ?? "";
             if (node.Choices != null) choices = ChoicesWithCurrent(choices, current);
+            // Different values of the objects edited together: nothing chosen, any choice goes to all of them.
+            if (node.Mixed) current = "\0mixed";
             // A value from the file that BamCam does not know (issue 14): shown as it is, not as the stand-in default.
             var unknown = node.Param?.UnknownText;
             if (unknown != null)
@@ -675,6 +783,7 @@ public sealed partial class PropertyGrid : DockPanel
 
         string text = value switch
         {
+            _ when node.Mixed => "",
             null => "",
             double d => d.ToString("0.######", Inv),
             Point3 p => $"{F(p.X)},{F(p.Y)},{F(p.Z)}",

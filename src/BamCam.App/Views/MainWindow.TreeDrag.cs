@@ -12,7 +12,8 @@ namespace BamCam.App.Views;
 
 /// <summary>
 /// Drag and drop in the drawing tree: drawing objects onto another layer (or onto an object of it), machining
-/// operations onto a part (to its end) or onto another operation (before or after it, also in another part).
+/// operations onto a part (to its end) or onto another operation (before or after it, also in another part); with Ctrl
+/// held (Option on a Mac) operations are copied there instead.
 /// </summary>
 public partial class MainWindow
 {
@@ -47,28 +48,42 @@ public partial class MainWindow
         _treeDragItem = item;
         // Pressed on one of several selected objects (not on the expander, without Ctrl or Shift): the selection stays,
         // so that all of them can be dragged; a click without dragging selects that one object on release.
+        // Ctrl (Option on a Mac) pressed on a selected operation: the selection stays too, to copy it by dragging (a click
+        // without dragging then takes it out of the selection, as a Ctrl+click does).
         var selected = SelectedTags().ToList();
-        if (e.ClickCount == 1 && selected.Count > 1 && selected.Contains(item.Tag!)
-            && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Shift | KeyModifiers.Meta)) == 0
+        var plain = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Shift | KeyModifiers.Meta)) == 0;
+        var copying = item.Tag is MachineOp && Copying(e.KeyModifiers) && (e.KeyModifiers & KeyModifiers.Shift) == 0;
+        if (e.ClickCount == 1 && selected.Contains(item.Tag!) && (plain && selected.Count > 1 || copying)
             && (e.Source as Visual)?.FindAncestorOfType<Avalonia.Controls.Primitives.ToggleButton>(includeSelf: true) == null)
         {
             _treeClickedInSelection = item;
+            _treeClickToggles = copying && (e.KeyModifiers & KeyModifiers.Control) != 0;
             e.Handled = true;
         }
     }
 
     // The selected item pressed without changing the selection (see OnTreePointerPressed), until released or dragged.
     private TreeViewItem? _treeClickedInSelection;
+    private bool _treeClickToggles;
+
+    /// <summary>Dragging copies operations with Ctrl held (Option on a Mac, where Ctrl+click is the right click).</summary>
+    private static bool Copying(KeyModifiers modifiers) => (modifiers & (KeyModifiers.Control | KeyModifiers.Alt)) != 0;
 
     private void OnTreePointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         _treeDragStart = null;
         if (_treeClickedInSelection is not { } item) return;
         _treeClickedInSelection = null;
+        item.Focus();
+        // A Ctrl+click without dragging: this one out of the selection.
+        if (_treeClickToggles)
+        {
+            DrawingTree.SelectedItems.Remove(item);
+            return;
+        }
         // A click without dragging: as the tree does it, only this object.
         DrawingTree.SelectedItems.Clear();
         DrawingTree.SelectedItems.Add(item);
-        item.Focus();
     }
 
     private async void OnTreePointerMoved(object? sender, PointerEventArgs e)
@@ -95,7 +110,7 @@ public partial class MainWindow
 #pragma warning disable CS0618 // DataObject: the drag only names its kind; the objects are kept here
         var data = new DataObject();
         data.Set(TreeDragFormat, item.Tag is Entity ? "entities" : "operations");
-        await DragDrop.DoDragDrop(e, data, DragDropEffects.Move);
+        await DragDrop.DoDragDrop(e, data, item.Tag is MachineOp ? DragDropEffects.Move | DragDropEffects.Copy : DragDropEffects.Move);
 #pragma warning restore CS0618
         MarkDropTarget(null);
         _treeDragTags = [];
@@ -136,7 +151,8 @@ public partial class MainWindow
     private void OnTreeDragOver(object? sender, DragEventArgs e)
     {
         var target = DropTarget(e);
-        e.DragEffects = target == null ? DragDropEffects.None : DragDropEffects.Move;
+        e.DragEffects = target == null ? DragDropEffects.None
+            : _treeDragTags[0] is MachineOp && Copying(e.KeyModifiers) ? DragDropEffects.Copy : DragDropEffects.Move;
         MarkDropTarget(target == null ? null : ItemAt(e.Source));
         e.Handled = true;
     }
@@ -173,6 +189,15 @@ public partial class MainWindow
         }
         if (part == null) return;
         var ops = _treeDragTags.OfType<MachineOp>().ToList();
+        if (Copying(e.KeyModifiers))
+        {
+            // Ctrl held at the drop: copies (reported in the cnc-aus-holz.at forum), in the order of the parts.
+            var inOrder = doc.Parts.SelectMany(p => p.Operations).Where(ops.Contains).ToList();
+            List<MachineOp> copies = [];
+            _session.Execute(T("Copy MOP"), () => copies = doc.CopyOperations(inOrder, part, index));
+            Log(F("{0} machining operation(s) copied into {1}.", copies.Count, part.Name));
+            return;
+        }
         _session.Execute(T("Move MOP"), () => doc.MoveOperations(ops, part, index));
     }
 }

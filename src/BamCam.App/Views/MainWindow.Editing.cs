@@ -103,6 +103,8 @@ public partial class MainWindow
             Log(T("Drawing objects can only be chosen for machining operations of the drawing."));
             return;
         }
+        // Operations edited together with it in the properties get the same objects.
+        var together = ReferenceEquals(Properties.SelectedObject, op) ? Properties.OtherObjects.OfType<MachineOp>().ToList() : [];
         var missing = list.Where(id => doc.FindEntity(id) == null).ToList();
         if (missing.Count > 0) Log(F("{0}: objects {1} do not exist and will be removed when applying.", op.Name, string.Join(", ", missing)));
         _pickingOp = op;
@@ -130,15 +132,24 @@ public partial class MainWindow
                     .SelectMany(s => _session.SelectedContours(s) is { } keys ? ContourRefs(s, keys) : []).ToList();
                 _session.Execute(T("Set MOP objects"), () =>
                 {
-                    list.Clear();
-                    list.AddRange(ids);
-                    if (!ofObjects) return;
-                    op.Contours.Clear();
-                    op.Contours.AddRange(contours);
+                    foreach (var o in together.Prepend(op))
+                    {
+                        var l = ReferenceEquals(o, op) ? list : listProperty?.GetValue(o) as List<int> ?? o.PrimitiveIds;
+                        l.Clear();
+                        l.AddRange(ids);
+                        if (!ofObjects) continue;
+                        o.Contours.Clear();
+                        o.Contours.AddRange(contours);
+                    }
                 });
                 _session.ClearSelection();
                 _session.Inspect(op);
-                Log(F("{0}: {1} drawing object(s).", op.Name, ids.Count));
+                if (together.Count > 0)
+                {
+                    Properties.SetSelectedObjects(op, together);
+                    SyncTreeSelection();
+                }
+                foreach (var o in together.Prepend(op)) Log(F("{0}: {1} drawing object(s).", o.Name, ids.Count));
             },
             () =>
             {

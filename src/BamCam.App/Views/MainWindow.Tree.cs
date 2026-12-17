@@ -124,7 +124,10 @@ public partial class MainWindow
             var wanted = _treeFocus != null && ReferenceEquals(_session.Inspected, _treeFocus) ? [_treeFocus]
                 : _session.Selection.Count > 0
                 ? _session.Selection.Cast<object>().ToList()
-                : _session.Inspected != null ? [_session.Inspected] : [];
+                : _session.Inspected != null
+                // Operations edited together stay selected with it (the tree is built again after each change).
+                ? [_session.Inspected, .. ReferenceEquals(Properties.SelectedObject, _session.Inspected) ? Properties.OtherObjects : []]
+                : [];
             DrawingTree.SelectedItems.Clear();
             foreach (var o in wanted)
                 if (_treeItems.TryGetValue(o, out var item))
@@ -159,6 +162,18 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>
+    /// The inspected object in the properties; an operation selected in the tree together with others is edited with
+    /// them (their common values; reported in the cnc-aus-holz.at forum).
+    /// </summary>
+    private void ShowInspectedInProperties()
+    {
+        var inspected = _session.Inspected ?? _session.Document;
+        var tags = SelectedTags().ToList();
+        var others = inspected is MachineOp op && tags.Contains(op) ? tags.OfType<MachineOp>().Where(o => o != op).Cast<object>().ToList() : [];
+        Properties.SetSelectedObjects(inspected, others);
+    }
+
     private IEnumerable<object> SelectedTags() =>
         DrawingTree.SelectedItems.OfType<TreeViewItem>().Select(i => i.Tag).Where(t => t != null)!;
 
@@ -186,6 +201,8 @@ public partial class MainWindow
                     _clipboardOp ??= null;
                 }
                 _session.Inspect(tag);
+                // The same object inspected with others now selected with it (no change of the inspected object).
+                ShowInspectedInProperties();
             }
         }
         finally
@@ -412,6 +429,7 @@ public partial class MainWindow
                 Sep();
                 ToggleEnabled(part, () => part.Enabled, "Enable", "Disable", "Enable {0} Parts", "Disable {0} Parts", T("Toggle part"));
                 Add(T("Set As Active Part"), () => { doc.ActivePartName = part.Name; _session.NotifyChanged(); });
+                Add(T("Paste"), () => _ = Paste(part));
                 Add(T("Rename"), () => _ = RenameSelected());
                 Add(T("Delete"), () => _session.Execute(T("Delete part"), () => doc.Parts.Remove(part)));
                 break;
@@ -438,7 +456,9 @@ public partial class MainWindow
                         GenerateToolpaths(new PostScope(Operation: plasma));
                     });
                 }
-                Add(T("Copy"), () => _clipboardOp = op.CloneOp());
+                // The operations selected with it in the tree too; Paste puts them after the operation or into the part chosen then.
+                Add(T("Copy"), () => _ = CopyOperations(SelectedTags().Contains(op) ? SelectedOperations()! : [op]));
+                Add(T("Paste"), () => _ = Paste(op));
                 Add(T("Paste Format"), () => { _session.Inspect(op); PasteFormat(); });
                 Add(T("Duplicate"), () =>
                 {
