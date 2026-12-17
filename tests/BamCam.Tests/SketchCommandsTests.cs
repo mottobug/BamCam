@@ -226,6 +226,90 @@ public class SketchCommandsTests
         Assert.Equal(2 * 90 - 6 + 3 * Math.Sqrt(2), Assert.Single(s.Outlines()).Length, 6);
     }
 
+    /// <summary>A quarter disc: a line along X, the arc of radius 20 round the origin, a line down Y.</summary>
+    private static (Sketch S, SketchGeometry Bottom, SketchGeometry Arc, SketchGeometry Left) QuarterDisc()
+    {
+        var s = Sketch.CreateNew();
+        var bottom = s.AddLine(new(0, 0), new(20, 0));
+        var arc = s.AddArc(new(0, 0), new(20, 0), new(0, 20));
+        var left = s.AddLine(new(0, 20), new(0, 0));
+        s.AddConstraint(ConstraintKind.Coincident, [bottom.Points[1], arc.Points[1]]);
+        s.AddConstraint(ConstraintKind.Coincident, [arc.Points[2], left.Points[0]]);
+        s.AddConstraint(ConstraintKind.Coincident, [left.Points[1], bottom.Points[0]]);
+        s.AddConstraint(ConstraintKind.Coincident, [arc.Points[0], bottom.Points[0]]);
+        return (s, bottom, arc, left);
+    }
+
+    [Fact]
+    public void Fillet_between_a_line_and_an_arc_touches_both()
+    {
+        var (s, bottom, arc, _) = QuarterDisc();
+        var made = SketchCommands.RoundCorners(s, [bottom.Id, arc.Id], "3", chamfer: false, out var error);
+        Assert.Null(error);
+        var r = SketchCommands.Settle(s, made, out error);
+        Assert.Null(error);
+        Assert.True(r.Solved);
+        var round = s.Geometry.Last(g => g.Kind == SketchGeometryKind.Arc);
+        var (center, radius) = s.CircleOf(round);
+        // Inside the disc: 3 above the line and 3 inside the arc of radius 20.
+        Assert.Equal(3, radius, 6);
+        Assert.True(center.AlmostEquals(new Point2(Math.Sqrt(17 * 17 - 9), 3), 1e-6), $"{center}");
+        // The arc keeps its centre and radius, its end moves to where the round touches it.
+        Assert.Equal(20, s.CircleOf(arc).Radius, 6);
+        Assert.True(s.P(arc.Points[1]).AlmostEquals(center * (20.0 / 17), 1e-6), $"{s.P(arc.Points[1])}");
+        Assert.True(s.P(bottom.Points[1]).AlmostEquals(new Point2(center.X, 0), 1e-6));
+        Assert.True(Assert.Single(s.Outlines()).Closed);
+    }
+
+    [Fact]
+    public void Chamfer_between_a_line_and_an_arc_cuts_the_same_distance_from_the_corner()
+    {
+        var (s, bottom, arc, _) = QuarterDisc();
+        var made = SketchCommands.RoundCorners(s, [bottom.Points[1]], "4", chamfer: true, out var error);
+        Assert.Null(error);
+        Assert.True(SketchCommands.Settle(s, made, out _).Solved);
+        Assert.True(s.P(bottom.Points[1]).AlmostEquals(new Point2(16, 0), 1e-6));
+        var onArc = s.P(arc.Points[1]);
+        Assert.Equal(4, Point2.Distance(onArc, new Point2(20, 0)), 6);
+        Assert.Equal(20, onArc.Length, 6);
+        Assert.True(onArc.Y > 0);
+    }
+
+    [Fact]
+    public void Fillet_between_two_arcs_lies_inside_both()
+    {
+        // A lens of two arcs of radius 10, their centres 10 apart; the corners at (5, ±8.66).
+        var s = Sketch.CreateNew();
+        var h = Math.Sqrt(75);
+        var right = s.AddArc(new(0, 0), new(5, -h), new(5, h));
+        var left = s.AddArc(new(10, 0), new(5, h), new(5, -h));
+        s.AddConstraint(ConstraintKind.Coincident, [right.Points[2], left.Points[1]]);
+        s.AddConstraint(ConstraintKind.Coincident, [left.Points[2], right.Points[1]]);
+        var made = SketchCommands.RoundCorners(s, [right.Points[2]], "1", chamfer: false, out var error);
+        Assert.Null(error);
+        Assert.True(SketchCommands.Settle(s, made, out error).Solved, error);
+        var round = s.Geometry.Last(g => g.Kind == SketchGeometryKind.Arc);
+        var (center, radius) = s.CircleOf(round);
+        Assert.Equal(1, radius, 6);
+        // 9 from both centres.
+        Assert.True(center.AlmostEquals(new Point2(5, Math.Sqrt(81 - 25)), 1e-6), $"{center}");
+        Assert.Equal(10, s.CircleOf(right).Radius, 6);
+        Assert.Equal(10, s.CircleOf(left).Radius, 6);
+        Assert.True(Assert.Single(s.Outlines()).Closed);
+    }
+
+    [Fact]
+    public void Fillet_where_a_line_runs_on_into_an_arc_gives_a_reason()
+    {
+        // A line going on smoothly into an arc has no corner to round.
+        var s = Sketch.CreateNew();
+        var line = s.AddLine(new(0, 0), new(10, 0));
+        var arc = s.AddArc(new(10, 5), new(10, 0), new(15, 5));
+        s.AddConstraint(ConstraintKind.Coincident, [line.Points[1], arc.Points[1]]);
+        Assert.Empty(SketchCommands.RoundCorners(s, [line.Points[1]], "1", chamfer: false, out var error));
+        Assert.False(string.IsNullOrEmpty(error));
+    }
+
     [Fact]
     public void Fillet_too_large_or_without_corner_gives_a_reason()
     {

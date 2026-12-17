@@ -346,9 +346,11 @@ operations machine, and drawings also store them as plain polylines, so CamBam s
   **Two ways:** select first, then click the constraint (only those that fit the selection can be clicked, the others
   are greyed out); or click the constraint first, then the points and lines it applies to: it is added as soon as they
   fit, and stays chosen for the next ones (the prompt line says what to click) until `Esc` or *Select*.
-- **Fillet** (`G`) and **Chamfer** (`N`): select corners (points where two lines meet, or two lines that meet) and give
-  the radius or the length cut off each line, a number or a formula. The lines are shortened and joined by a tangent
-  arc or a straight chamfer; the radius or chamfer length becomes a dimension you can change later. The old corner
+- **Fillet** (`G`) and **Chamfer** (`N`): select corners (points where two lines or arcs meet, or two lines or arcs
+  that meet) and give the radius or the length cut off each line, a number or a formula. The lines and arcs are
+  shortened and joined by a tangent arc or a straight chamfer; the radius or chamfer length becomes a dimension you can
+  change later. On an arc the chamfer length is the straight distance from the corner; a round between a line and an
+  arc, or between two arcs, touches both and keeps their centres and radii. The old corner
   stays as a construction point on both lines, and what held it (dimensions, a corner on the origin, the length of
   a side) holds it still, so the size of the part does not change.
 - **Dimensions** (`D`), one tool as Smart Dimension in SolidWorks: click (or select before) what to measure, then the

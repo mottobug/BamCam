@@ -315,15 +315,20 @@ public static class SketchCommands
         return (best.Item1, best.Item2);
     }
 
-    /// <summary>A corner where two lines meet: the lines and their end points there.</summary>
+    /// <summary>A corner where two lines or arcs meet: the two and their end points there.</summary>
     private readonly record struct Corner(SketchGeometry A, int PointA, SketchGeometry B, int PointB);
 
-    /// <summary>The corners in the selection: selected points where two lines meet, or two selected lines that meet.</summary>
+    /// <summary>
+    /// The corners in the selection: selected points where two lines or arcs meet, or two selected lines or arcs that
+    /// meet.
+    /// </summary>
     private static List<Corner> Corners(Sketch s, IReadOnlyList<int> selection)
     {
         const double tol = 1e-6;
-        var lines = s.Geometry.Where(g => g.Kind == SketchGeometryKind.Line).ToList();
-        IEnumerable<(SketchGeometry Line, int Point)> Ends(SketchGeometry l) => [(l, l.Points[0]), (l, l.Points[1])];
+        var lines = s.Geometry.Where(g => g.Kind is SketchGeometryKind.Line or SketchGeometryKind.Arc).ToList();
+        // The end points: of a line both, of an arc its start and end (not its centre).
+        IEnumerable<(SketchGeometry Line, int Point)> Ends(SketchGeometry l) =>
+            l.Kind == SketchGeometryKind.Arc ? [(l, l.Points[1]), (l, l.Points[2])] : [(l, l.Points[0]), (l, l.Points[1])];
         Corner? At(int point)
         {
             var here = lines.SelectMany(Ends).Where(e => Point2.Distance(s.P(e.Point), s.P(point)) <= tol).ToList();
@@ -333,7 +338,7 @@ public static class SketchCommands
             return a.Line != null && b.Line != null && here.Count == 2 ? new Corner(a.Line, a.Point, b.Line, b.Point) : null;
         }
         var result = new List<Corner>();
-        var selectedLines = selection.Select(s.Geo).Where(g => g is { Kind: SketchGeometryKind.Line }).Cast<SketchGeometry>().ToList();
+        var selectedLines = selection.Select(s.Geo).Where(g => g is { Kind: SketchGeometryKind.Line or SketchGeometryKind.Arc }).Cast<SketchGeometry>().ToList();
         if (selectedLines.Count == 2)
         {
             foreach (var ea in Ends(selectedLines[0]))
@@ -359,7 +364,7 @@ public static class SketchCommands
         var corners = Corners(s, selection);
         if (corners.Count == 0)
         {
-            error = T("Select corners: points where two lines meet, or two lines that meet.");
+            error = T("Select corners: points where two lines or arcs meet, or two lines or arcs that meet.");
             return [];
         }
         double value;
@@ -383,30 +388,70 @@ public static class SketchCommands
         foreach (var (a, pa, b, pb) in corners)
         {
             var c = s.P(pa);
-            var farA = s.P(a.Points[0] == pa ? a.Points[1] : a.Points[0]);
-            var farB = s.P(b.Points[0] == pb ? b.Points[1] : b.Points[0]);
-            var u = farA - c;
-            var v = farB - c;
-            if (u.Length < 1e-9 || v.Length < 1e-9) continue;
-            var lenA = u.Length;
-            var lenB = v.Length;
-            u = u.Normalized();
-            v = v.Normalized();
+            Point2 u, v, ta, tb;
+            // Centre of the round (two lines: from the angle further down).
+            Point2? roundCenter = null;
+            if (a.Kind == SketchGeometryKind.Line && b.Kind == SketchGeometryKind.Line)
+            {
+                var farA = s.P(a.Points[0] == pa ? a.Points[1] : a.Points[0]);
+                var farB = s.P(b.Points[0] == pb ? b.Points[1] : b.Points[0]);
+                u = farA - c;
+                v = farB - c;
+                if (u.Length < 1e-9 || v.Length < 1e-9) continue;
+                var lenA = u.Length;
+                var lenB = v.Length;
+                u = u.Normalized();
+                v = v.Normalized();
+                var lineAngle = Math.Acos(Math.Clamp(Point2.Dot(u, v), -1, 1));
+                if (lineAngle < 1e-6 || lineAngle > Math.PI - 1e-6)
+                {
+                    error = T("The lines at the corner are in line: nothing to round.");
+                    continue;
+                }
+                // Distance from the corner along each line to where the round or chamfer starts.
+                var t = chamfer ? value : value / Math.Tan(lineAngle / 2);
+                if (t >= lenA - 1e-9 || t >= lenB - 1e-9)
+                {
+                    error = T("The radius or chamfer is too large for the lines at the corner.");
+                    continue;
+                }
+                ta = c + u * t;
+                tb = c + v * t;
+            }
+            else
+            {
+                // A line and an arc or two arcs: the directions in which they leave the corner.
+                u = Away(s, a, pa);
+                v = Away(s, b, pb);
+                var cross = Point2.Cross(u, v);
+                if (Math.Abs(cross) < 1e-9)
+                {
+                    error = Point2.Dot(u, v) < 0
+                        ? T("The lines or arcs at the corner run on into each other smoothly: nothing to round.")
+                        : T("The lines or arcs at the corner leave it in the same direction: nothing to round.");
+                    continue;
+                }
+                if (chamfer)
+                {
+                    // Cut off at the given distance from the corner (straight, as the chamfer dimension measures it).
+                    if (ChamferPoint(s, a, pa, value) is not { } ca || ChamferPoint(s, b, pb, value) is not { } cb)
+                    {
+                        error = T("The radius or chamfer is too large for the lines or arcs at the corner.");
+                        continue;
+                    }
+                    (ta, tb) = (ca, cb);
+                }
+                else
+                {
+                    if (RoundTouches(s, a, pa, b, pb, u, v, value) is not var (center, touchA, touchB))
+                    {
+                        error = T("The radius or chamfer is too large for the lines or arcs at the corner.");
+                        continue;
+                    }
+                    (ta, tb, roundCenter) = (touchA, touchB, center);
+                }
+            }
             var angle = Math.Acos(Math.Clamp(Point2.Dot(u, v), -1, 1));
-            if (angle < 1e-6 || angle > Math.PI - 1e-6)
-            {
-                error = T("The lines at the corner are in line: nothing to round.");
-                continue;
-            }
-            // Distance from the corner along each line to where the round or chamfer starts.
-            var t = chamfer ? value : value / Math.Tan(angle / 2);
-            if (t >= lenA - 1e-9 || t >= lenB - 1e-9)
-            {
-                error = T("The radius or chamfer is too large for the lines at the corner.");
-                continue;
-            }
-            var ta = c + u * t;
-            var tb = c + v * t;
 
             // The old corner as a construction point on both lines; constraints of the corner go to it.
             var corner = s.AddPointGeometry(c, construction: true);
@@ -416,7 +461,7 @@ public static class SketchCommands
             {
                 foreach (var (line, end) in new[] { (a, pa), (b, pb) })
                 {
-                    if (k.Refs[0] != line.Id) continue;
+                    if (k.Refs[0] != line.Id || line.Kind != SketchGeometryKind.Line) continue;
                     var far = line.Points[0] == end ? line.Points[1] : line.Points[0];
                     k.Refs = [end, far];
                     // Horizontal / vertical distances keep their direction: from the line's first point to its second.
@@ -453,7 +498,7 @@ public static class SketchCommands
             else
             {
                 var bis = (u + v).Normalized();
-                var center = c + bis * (value / Math.Sin(angle / 2));
+                var center = roundCenter ?? c + bis * (value / Math.Sin(angle / 2));
                 // Counter-clockwise the short way round.
                 var (start, end, ps, pe) = Sketch.ArcSweep(center, ta, tb) <= Math.PI ? (ta, tb, pa, pb) : (tb, ta, pb, pa);
                 var arc = s.AddArc(center, start, end, a.Construction && b.Construction);
@@ -469,6 +514,119 @@ public static class SketchCommands
         }
         if (made.Count > 0) error = null;
         return made;
+    }
+
+    /// <summary>The direction in which a line or arc leaves the corner at its end point <paramref name="end"/>.</summary>
+    private static Point2 Away(Sketch s, SketchGeometry g, int end)
+    {
+        var c = s.P(end);
+        if (g.Kind == SketchGeometryKind.Line) return (s.P(g.Points[0] == end ? g.Points[1] : g.Points[0]) - c).Normalized();
+        // An arc runs counter-clockwise from its start: onwards from the start, backwards from the end.
+        var radial = (c - s.P(g.Points[0])).Normalized();
+        return end == g.Points[1] ? radial.Perp : -radial.Perp;
+    }
+
+    /// <summary>Whether <paramref name="p"/> lies on the line or arc between its end <paramref name="end"/> and its other end.</summary>
+    private static bool OnElement(Sketch s, SketchGeometry g, int end, Point2 p)
+    {
+        if (g.Kind == SketchGeometryKind.Line)
+        {
+            var c = s.P(end);
+            var d = s.P(g.Points[0] == end ? g.Points[1] : g.Points[0]) - c;
+            var k = Point2.Dot(p - c, d) / Math.Max(d.LengthSquared, 1e-24);
+            return k > 1e-9 && k < 1 - 1e-9;
+        }
+        var (o, start, stop) = (s.P(g.Points[0]), s.P(g.Points[1]), s.P(g.Points[2]));
+        var total = Sketch.ArcSweep(o, start, stop);
+        var part = end == g.Points[1] ? Sketch.ArcSweep(o, start, p) : Sketch.ArcSweep(o, p, stop);
+        return part > 1e-9 && part < total - 1e-9;
+    }
+
+    /// <summary>The point of a line or arc at the straight distance <paramref name="distance"/> from its end <paramref name="end"/>, or null.</summary>
+    private static Point2? ChamferPoint(Sketch s, SketchGeometry g, int end, double distance)
+    {
+        var c = s.P(end);
+        if (g.Kind == SketchGeometryKind.Line)
+        {
+            var p = c + Away(s, g, end) * distance;
+            return OnElement(s, g, end, p) ? p : null;
+        }
+        var (o, r) = s.CircleOf(g);
+        return CircleCircle(o, r, c, distance).Where(p => OnElement(s, g, end, p)).Cast<Point2?>().FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The round of radius <paramref name="r"/> in the corner between two lines or arcs that leave it in the directions
+    /// <paramref name="u"/> and <paramref name="v"/>: its centre and where it touches each of them, or null when it does
+    /// not fit. Its centre lies on the curves at distance r beside both (a parallel line, a circle r larger or smaller),
+    /// on the side of the corner between u and v.
+    /// </summary>
+    private static (Point2 Center, Point2 TouchA, Point2 TouchB)? RoundTouches(Sketch s, SketchGeometry a, int pa, SketchGeometry b, int pb,
+        Point2 u, Point2 v, double r)
+    {
+        var c = s.P(pa);
+        var turn = Math.Sign(Point2.Cross(u, v));
+        // Into the corner, square to each of them at the corner.
+        var nA = u.Perp * turn;
+        var nB = v.Perp * -turn;
+        // Each one as the curve at distance r beside it: (point and direction of a line) or (centre and radius of a circle).
+        (Point2 P, Point2 D, double R, bool Circle)? Beside(SketchGeometry g, Point2 dir, Point2 n)
+        {
+            if (g.Kind == SketchGeometryKind.Line) return (c + n * r, dir, 0, false);
+            var (o, radius) = s.CircleOf(g);
+            // The round lies inside the arc's circle where the corner opens towards its centre.
+            var inside = Point2.Dot(n, o - c) > 0;
+            var rr = inside ? radius - r : radius + r;
+            return rr > 1e-9 ? (o, default, rr, true) : null;
+        }
+        if (Beside(a, u, nA) is not { } ca || Beside(b, v, nB) is not { } cb) return null;
+        var candidates = (ca.Circle, cb.Circle) switch
+        {
+            (true, true) => CircleCircle(ca.P, ca.R, cb.P, cb.R),
+            (false, true) => LineCircle(ca.P, ca.D, cb.P, cb.R),
+            (true, false) => LineCircle(cb.P, cb.D, ca.P, ca.R),
+            _ => [],
+        };
+        Point2 Touch(SketchGeometry g, Point2 center, Point2 n)
+        {
+            if (g.Kind == SketchGeometryKind.Line) return center - n * r;
+            var (o, radius) = s.CircleOf(g);
+            return o + (center - o).Normalized() * radius;
+        }
+        // Nearest first to where it would be between two lines in these directions.
+        var angle = Math.Acos(Math.Clamp(Point2.Dot(u, v), -1, 1));
+        var guess = c + (u + v).Normalized() * (r / Math.Sin(angle / 2));
+        foreach (var center in candidates.OrderBy(p => Point2.Distance(p, guess)))
+        {
+            var ta = Touch(a, center, nA);
+            var tb = Touch(b, center, nB);
+            if (OnElement(s, a, pa, ta) && OnElement(s, b, pb, tb)) return (center, ta, tb);
+        }
+        return null;
+    }
+
+    /// <summary>Where the line through <paramref name="p"/> in the direction <paramref name="d"/> (unit) crosses a circle.</summary>
+    private static List<Point2> LineCircle(Point2 p, Point2 d, Point2 o, double r)
+    {
+        var f = p - o;
+        var b = Point2.Dot(f, d);
+        var disc = b * b - (f.LengthSquared - r * r);
+        if (disc < -1e-12) return [];
+        var root = Math.Sqrt(Math.Max(disc, 0));
+        return [p + d * (-b - root), p + d * (-b + root)];
+    }
+
+    /// <summary>Where two circles cross (one point twice where they touch).</summary>
+    private static List<Point2> CircleCircle(Point2 o1, double r1, Point2 o2, double r2)
+    {
+        var d = o2 - o1;
+        var dist = d.Length;
+        if (dist < 1e-12 || dist > r1 + r2 + 1e-9 || dist < Math.Abs(r1 - r2) - 1e-9) return [];
+        var a = (r1 * r1 - r2 * r2 + dist * dist) / (2 * dist);
+        var h = Math.Sqrt(Math.Max(r1 * r1 - a * a, 0));
+        var m = o1 + d * (a / dist);
+        var n = d.Perp / dist * h;
+        return [m + n, m - n];
     }
 
     /// <summary>

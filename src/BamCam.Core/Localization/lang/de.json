@@ -2514,9 +2514,12 @@
   "Mirror: select the geometry to mirror (not only the line to mirror about).": "Spiegeln: Wählen Sie die zu spiegelnde Geometrie aus (nicht nur die Spiegellinie).",
   "Radius (value or formula):": "Radius (Wert oder Formel):",
   "Chamfer length along each line (value or formula):": "Fasenlänge entlang jeder Linie (Wert oder Formel):",
-  "Select corners: points where two lines meet, or two lines that meet.": "Wählen Sie Ecken: Punkte, an denen zwei Linien zusammentreffen, oder zwei Linien, die sich treffen.",
+  "Select corners: points where two lines or arcs meet, or two lines or arcs that meet.": "Wählen Sie Ecken: Punkte, an denen zwei Linien oder Bögen zusammentreffen, oder zwei Linien oder Bögen, die sich treffen.",
   "The lines at the corner are in line: nothing to round.": "Die Linien an der Ecke liegen in einer Flucht: nichts zu verrunden.",
   "The radius or chamfer is too large for the lines at the corner.": "Radius oder Fase ist zu groß für die Linien an der Ecke.",
+  "The radius or chamfer is too large for the lines or arcs at the corner.": "Radius oder Fase ist zu groß für die Linien oder Bögen an der Ecke.",
+  "The lines or arcs at the corner run on into each other smoothly: nothing to round.": "Die Linien oder Bögen an der Ecke gehen tangential ineinander über: nichts zu verrunden.",
+  "The lines or arcs at the corner leave it in the same direction: nothing to round.": "Die Linien oder Bögen verlassen die Ecke in derselben Richtung: nichts zu verrunden.",
   "The size must be greater than 0.": "Der Wert muss größer als 0 sein.",
 
   // Achsen- und Kurzbezeichnungen bleiben gleich
