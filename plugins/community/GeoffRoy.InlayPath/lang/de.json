@@ -1,0 +1,8 @@
+// German texts of the Inlay Path plugin (BamCam translates these English texts of the plugin itself). The menu entry,
+// prompts and messages also come in German from the plugin's code.
+{
+  "Inlay Path": "Inlay-Pfad",
+  "_Inlay Path...": "_Inlay-Pfad...",
+  "Cutter diameter": "Fräserdurchmesser",
+  "Round every corner of the selected closed shapes with the cutter radius, so that the outline can be cut exactly on the inside and on the outside (for inlays)": "Alle Ecken der ausgewählten geschlossenen Formen mit dem Fräserradius abrunden, damit die Kontur innen und außen exakt gefräst werden kann (für Intarsien)"
+}
