@@ -287,9 +287,18 @@ public partial class MainWindow
     /// <summary>The outlines of the selected drawing objects (not meshes), or null with a message.</summary>
     private List<Path2>? SelectedOutlines(bool closedOnly)
     {
-        var paths = Selected.Where(e => e is not SurfaceEntity).SelectMany(e => e.ToPaths())
-            .Where(p => p.Count >= 2 && (!closedOnly || p.Closed)).ToList();
-        if (paths.Count == 0)
+        var all = Selected.Where(e => e is not SurfaceEntity).SelectMany(e => e.ToPaths()).Where(p => p.Count >= 2).ToList();
+        var paths = all.Where(p => !closedOnly || p.Closed).ToList();
+        // Open outlines left out say so, with where their ends are: a gap or a line lying twice in a sketch is otherwise
+        // hard to find (an outline left out turns the holes inside it into bodies of their own).
+        var open = closedOnly ? all.Where(p => !p.Closed).ToList() : [];
+        if (open.Count > 0)
+        {
+            static string At(Point3 p) => $"({p.X.ToString("0.###", CultureInfo.CurrentCulture)}; {p.Y.ToString("0.###", CultureInfo.CurrentCulture)})";
+            var ends = string.Join(", ", open.Take(4).Select(p => At(p.StartPoint) + " – " + At(p.EndPoint))) + (open.Count > 4 ? ", …" : "");
+            Log(F("{0} open outline(s) left out: only closed outlines can be used here. Their ends: {1}. In a sketch, Check Sketch shows open ends and lines lying twice.", open.Count, ends));
+        }
+        if (paths.Count == 0 && open.Count == 0)
             Log(closedOnly ? T("Select one or more closed shapes (polylines, circles, rectangles, regions, text) first.")
                 : T("Select one or more shapes first."));
         return paths.Count == 0 ? null : paths;

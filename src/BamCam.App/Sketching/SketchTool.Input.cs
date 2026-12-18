@@ -60,34 +60,52 @@ public sealed partial class SketchTool
 
     // ------------------------------------------------------------------ hit testing
 
-    private Hit HitAt(Point screen)
+    /// <summary>
+    /// Points or geometry lying on top of each other where the last click was (e.g. a line drawn twice), and which of
+    /// them that click took: a click at the same place takes the next one, so that the one below can be selected too.
+    /// </summary>
+    private (Point At, List<int> Ids, int Index)? _stacked;
+
+    /// <param name="click">A click (not hovering): at the place of the last click, with several things lying on top of
+    /// each other there, it takes the next of them.</param>
+    private Hit HitAt(Point screen, bool click = false)
     {
         foreach (var (rect, id) in _labels)
             if (rect.Inflate(2).Contains(screen)) return new Hit(null, null, id);
+        // Points: the nearest (the ends meeting at a corner lie on top of each other and stand for the same place).
         int? point = null;
-        var best = 7.0;
+        var bestPoint = 7.0;
         foreach (var p in _s.Points)
         {
             var d = Distance(ToScreen(p.Position), screen);
-            if (d < best)
+            if (d < bestPoint)
             {
-                best = d;
+                bestPoint = d;
                 point = p.Id;
             }
         }
         if (point != null) return new Hit(point, null, null);
-        int? geo = null;
-        var bestGeo = Pixels(6);
-        foreach (var g in _s.Geometry.Where(g => g.Kind != SketchGeometryKind.Point))
+        // Geometry: everything as near as the nearest (within half a pixel) is a candidate, e.g. a line drawn twice.
+        var local = ToLocal(Host.View.ToWorld(screen));
+        var geos = _s.Geometry.Where(g => g.Kind != SketchGeometryKind.Point).Select(g => (g.Id, D: _s.DistanceTo(g, local)))
+            .Where(x => x.D < Pixels(6)).ToList();
+        if (geos.Count == 0) return new Hit(null, null, null);
+        var best = geos.Min(x => x.D);
+        var candidates = geos.Where(x => x.D <= best + Pixels(0.5)).Select(x => x.Id).ToList();
+        var index = 0;
+        if (candidates.Count > 1)
         {
-            var d = _s.DistanceTo(g, ToLocal(Host.View.ToWorld(screen)));
-            if (d < bestGeo)
+            var same = _stacked is { } st && Distance(st.At, screen) < 4 && st.Ids.SequenceEqual(candidates);
+            if (click)
             {
-                bestGeo = d;
-                geo = g.Id;
+                index = same ? (_stacked!.Value.Index + 1) % candidates.Count : 0;
+                if (!same) _log(F("{0} lines, arcs or circles lie on top of each other here: click again at the same place to take the next one.", candidates.Count));
+                _stacked = (screen, candidates, index);
             }
+            else if (same) index = _stacked!.Value.Index;
         }
-        return new Hit(null, geo, null);
+        else if (click) _stacked = null;
+        return new Hit(null, candidates[index], null);
     }
 
     private static double Distance(Point a, Point b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
@@ -692,7 +710,7 @@ public sealed partial class SketchTool
         _pressLocal = ToLocal(Host.View.ToWorld(screen));
         _pressSnapped = ToLocal(world);
         _moved = false;
-        _pressHit = HitAt(screen);
+        _pressHit = HitAt(screen, click: true);
         _drag = DragKind.None;
         if (_pressHit.Constraint is { } cid && _s.Constraint(cid) is { IsDimension: true } dim)
         {

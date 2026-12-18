@@ -159,7 +159,9 @@ selected.
 - **Surface ▸ Extrude:** the walls the outlines sweep when moved up (+) or down (−) by a height, as an open mesh
   without top and bottom, in a number of rows of triangles. Open outlines give a single wall.
 - **Surface ▸ Extrude Solid:** closed outlines (with their holes, such as letters) as a closed body with walls, top
-  and bottom, facing outwards, ready for STL export or as a model for the 3D profile.
+  and bottom, facing outwards, ready for STL export or as a model for the 3D profile. Open outlines are left out, and
+  the message window says how many and where their ends are (Solid, Fill and Fill Region): an outer outline left out
+  turns the holes inside it into bodies of their own. In a sketch, *Check Sketch* finds open ends and lines lying twice.
 - **Surface ▸ Fill:** closed outlines as a flat mesh without thickness.
 - **Fill Region:** closed outlines filled with polylines, a margin inside the outlines and a step over apart: Inside
   Offsets (growing from the holes), Outside Offsets (from the outer wall inwards), Inside + Outside Offsets, or
@@ -330,6 +332,8 @@ operations machine, and drawings also store them as plain polylines, so CamBam s
   *Construction* (`X`) makes the selected or the next geometry construction geometry (dashed): it helps with constraints
   but is not part of the outlines. The cross is the sketch origin, fixed at 0, 0.
 - **Select** (`S`): click points, lines, circles, constraint symbols or dimensions (Ctrl or Shift adds), or drag a box.
+  Where lines, arcs or circles lie on top of each other (one drawn twice), another click at the same place takes the
+  next of them, so that the one below can be selected and deleted too; the message window says how many lie there.
   Dragging a point or a line moves it and everything that depends on it (with grid and object snap: a dragged point goes
   to the snapped position, a line moves by snapped steps); dragging a circle changes its radius; dragging
   a dimension moves its label. `Del` deletes the selection, `Ctrl+Z` / `Ctrl+Y` undo and redo the steps of the sketch.

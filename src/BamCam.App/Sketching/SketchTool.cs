@@ -350,7 +350,7 @@ public sealed partial class SketchTool : ViewTool
     private void PickAt(Point screen)
     {
         if (_pick is not { } pick) return;
-        var hit = HitAt(screen);
+        var hit = HitAt(screen, click: true);
         var id = hit.Point ?? hit.Geo;
         if (pick.Dimension)
         {
