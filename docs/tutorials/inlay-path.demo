@@ -1,0 +1,54 @@
+# BamCam tutorial: the community plugin Inlay Path by Geoffrey G Roy – an arrow with sharp corners made into an inlay
+# path, then cut as the pocket (inside) and as the plug (outside) with the same 6 mm cutter.
+# Steps: see docs/tutorials/README.md. The plugin is installed from its ZIP of the release (in a recording it is loaded
+# from the plugins folder next to the program).
+
+title de: Plugin Inlay-Pfad: Tasche und Einleger, die passen | en: Inlay Path plugin: a pocket and a plug that fit
+order 21
+size 1280 720
+fps 25
+pace 1.4
+
+open ../../examples_to_test/Inlay path (video).cb
+zoom
+caption de: Das Community-Plugin Inlay-Pfad von Geoffrey Roy macht aus einer Form einen Weg für Intarsien | en: The community plugin Inlay Path by Geoffrey Roy makes a path for inlays from a shape
+wait 0.5
+caption de: Ein Fräser kann keine spitze Ecke fräsen: innen rundet er die äußeren Ecken, außen die inneren | en: A cutter cannot cut a sharp corner: inside it rounds the outer corners, outside the inner ones
+wait 0.5
+caption de: Tasche und Einleger aus derselben spitzen Form passen deshalb nicht zusammen | en: So a pocket and a plug cut from the same sharp shape do not fit
+wait 0.5
+caption de: Diesen Pfeil auswählen | en: Select this arrow
+click 20,10
+wait 0.5
+
+caption de: Dann Plugins, Inlay-Pfad, mit dem Durchmesser des Fräsers: 6 mm | en: Then Plugins, Inlay Path, with the diameter of the cutter: 6 mm
+say de: Dann Plugins, Inlay-Pfad, mit dem Durchmesser des Fräsers: 6 Millimeter | en: Then Plugins, Inlay Path, with the diameter of the cutter: 6 millimeters
+answer 6
+menu de: Plugins > Inlay-Pfad... | en: Plugins > Inlay Path...
+wait 1
+wheel 45,10 3
+caption de: Jede Ecke ist jetzt mit dem Fräserradius gerundet, die äußeren wie die inneren | en: Every corner is now rounded with the cutter radius, the outer ones and the inner ones
+wait 1.5
+zoom
+highlight tree
+caption de: Der Inlay-Pfad liegt auf einer neuen Ebene und ist ausgewählt | en: The inlay path is on a new layer and selected
+wait 1
+highlight none
+
+caption de: Für die Tasche ein Profil innen, mit demselben 6-mm-Fräser | en: For the pocket a profile inside, with the same 6 mm cutter
+say de: Für die Tasche ein Profil innen, mit demselben 6-Millimeter-Fräser | en: For the pocket a profile inside, with the same 6 millimeter cutter
+menu Machining > Profile
+property InsideOutside Inside
+property ToolDiameter 6
+property TargetDepth -3
+caption de: Für den Einleger ein Profil außen, mit demselben Fräser | en: For the plug a profile outside, with the same cutter
+menu Machining > Profile
+property InsideOutside Outside
+property ToolDiameter 6
+property TargetDepth -3
+button Generate toolpaths (Ctrl+T)
+wait 1.5
+caption de: Beide Profile folgen dem Inlay-Pfad genau, ohne Rest in den Ecken: Tasche und Einleger haben dieselbe Form und passen | en: Both profiles follow the inlay path exactly, with nothing left in the corners: pocket and plug have the same shape and fit
+wait 1
+caption de: Was schmaler als der Fräser ist, ändert das Plugin und sagt es im Meldungsfenster: vor dem Fräsen prüfen | en: Where something is narrower than the cutter, the plugin changes it and says so in the messages: check before cutting
+wait 1.5
