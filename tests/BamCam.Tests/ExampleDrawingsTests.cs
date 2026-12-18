@@ -671,6 +671,27 @@ public class ExampleDrawingsTests
     }
 
     [Fact]
+    public void Turning_sketch_example_revolves_into_a_closed_body()
+    {
+        // Draw ▸ Surface ▸ Revolve Solid on the sketch, round the spindle axis: the turned part for a 3D print.
+        var doc = TurningSketch();
+        var sketch = doc.AllEntities().OfType<SketchEntity>().Single();
+        var body = BamCam.Core.Cad.SurfaceBuilder.RevolveSolid(sketch.ToPaths(), Point2.Zero, new Point2(1, 0), out var notes);
+        // The profile is drawn open (face, outside, bore): closed down to the axis, which is said.
+        Assert.Single(notes);
+        Assert.NotEmpty(body.Faces);
+        var v = body.Vertices;
+        double volume = 0;
+        for (var i = 0; i + 2 < body.Faces.Count; i += 3)
+            volume += Point3.Dot(v[body.Faces[i]], Point3.Cross(v[body.Faces[i + 1]], v[body.Faces[i + 2]])) / 6;
+        // Less than the bar of radius 15 and 56 long it is turned from, more than the core of radius 5.5 in it.
+        Assert.InRange(volume, Math.PI * 5.5 * 5.5 * 56, Math.PI * 15 * 15 * 56);
+        // Its length and its largest radius (the body, 28 across) as drawn.
+        Assert.Equal(-56, v.Min(p => p.X), 6);
+        Assert.Equal(14, v.Max(p => p.Z), 3);
+    }
+
+    [Fact]
     public void Turning_sketch_example_roughs_a_thicker_bar_from_its_diameter()
     {
         // The turning operations take the radius of the stock: a bar of 40 instead of 30 is faced and roughed from 20.

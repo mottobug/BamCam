@@ -93,6 +93,126 @@ public static class SurfaceBuilder
         return mesh.ToEntity();
     }
 
+    /// <summary>
+    /// A closed body of revolution: the outlines turned once round the axis through <paramref name="axisPoint"/> in the
+    /// direction <paramref name="axisDirection"/> (in the XY plane). Closed outlines keep their holes; an open profile
+    /// (a turned part drawn as face, outside and bore) is closed down to the axis from both its ends. The outlines should
+    /// lie on one side of the axis; where they cross it, only the side with more area is turned. <paramref name="notes"/>
+    /// say what was done so. The triangles face outwards, so that it can be saved as STL.
+    /// </summary>
+    public static SurfaceEntity RevolveSolid(IEnumerable<Path2> outlines, Point2 axisPoint, Point2 axisDirection, out List<string> notes)
+    {
+        notes = [];
+        var mesh = new MeshWriter();
+        var d = axisDirection.Normalized();
+        var n = d.Perp;
+        // In the plane of the section: a along the axis, r away from it.
+        Point2 Local(Point2 p) => new(Point2.Dot(p - axisPoint, d), Point2.Dot(p - axisPoint, n));
+        // Closed outlines as they are; an open profile (as a turned part is usually drawn: face, outside, bore) is closed
+        // down to the axis square from both its ends, as the turning operations see the material under it.
+        var closedOff = false;
+        var parts = new List<Path2>();
+        foreach (var p in outlines.Where(p => p.Count >= 2))
+        {
+            var pts = Clean(p.Flatten(ArcTolerance), p.Closed).Select(Local).ToList();
+            if (pts.Count < 2) continue;
+            if (!p.Closed)
+            {
+                pts.Add(new Point2(pts[^1].X, 0));
+                pts.Add(new Point2(pts[0].X, 0));
+            }
+            var section = Path2.FromPoints(Clean(pts, true), closed: true);
+            if (section.Count < 3 || Math.Abs(section.SignedArea()) <= 1e-12) continue; // e.g. a line on the axis
+            parts.Add(section);
+            closedOff |= !p.Closed;
+        }
+        if (parts.Count == 0) return mesh.ToEntity();
+        // Overlapping pieces count even-odd: the area under the outside less the area under the bore is the material.
+        var sections = parts.Count == 1 ? parts : parts.Skip(1).Aggregate(new List<Path2> { parts[0] }, (acc, p) => Polygons.Xor(acc, [p]));
+        if (sections.Count == 0) return mesh.ToEntity();
+        if (closedOff) notes.Add("Open outlines are closed down to the axis square from both their ends.");
+
+        // The side of the axis the material is on (the profile of a lathe drawing lies below it).
+        var points = sections.SelectMany(p => p.Vertices).Select(v => v.Point.Y).ToList();
+        var (low, high) = (points.Min(), points.Max());
+        var reach = Math.Max(Math.Abs(low), Math.Abs(high));
+        var aMin = sections.SelectMany(p => p.Vertices).Min(v => v.Point.X) - 1;
+        var aMax = sections.SelectMany(p => p.Vertices).Max(v => v.Point.X) + 1;
+        Path2 HalfPlane(double side) => Path2.FromPoints(
+            [new(aMin, 0), new(aMax, 0), new(aMax, side * (reach + 1)), new(aMin, side * (reach + 1))], closed: true);
+        double side;
+        if (low >= -1e-6) side = 1;
+        else if (high <= 1e-6) side = -1;
+        else
+        {
+            // Across the axis: the side with more of it (a whole silhouette drawn on both sides gives the same body).
+            var above = Polygons.Intersection(sections, [HalfPlane(1)]).Sum(p => Math.Abs(p.SignedArea()));
+            var below = Polygons.Intersection(sections, [HalfPlane(-1)]).Sum(p => Math.Abs(p.SignedArea()));
+            side = above >= below ? 1 : -1;
+            sections = Polygons.Intersection(sections, [HalfPlane(side)]);
+            notes.Add("The outlines cross the axis: only the part on one side of it is turned.");
+        }
+        // Material at r ≥ 0.
+        sections = sections.Select(p => p.Transformed(Matrix4.Scale(1, side, 1))).ToList();
+        var normal3 = new Point3(n.X * side, n.Y * side, 0);
+        var axis3 = new Point3(d.X, d.Y, 0);
+        var up = new Point3(0, 0, 1);
+        var origin3 = new Point3(axisPoint.X, axisPoint.Y, 0);
+
+        // Steps round: within the chord tolerance at the largest radius, at least 36, a multiple of 4 so that the body
+        // reaches its full radius in both directions across the axis (its size as drawn).
+        var rMax = Math.Max(reach, 1e-6);
+        var stepAngle = 2 * Math.Acos(Math.Clamp(1 - ArcTolerance / rMax, -1, 1));
+        var steps = Math.Clamp((int)Math.Ceiling(2 * Math.PI / Math.Max(stepAngle, 1e-6)), 36, 720);
+        steps = (steps + 3) / 4 * 4;
+        var cos = new double[steps + 1];
+        var sin = new double[steps + 1];
+        for (var k = 0; k <= steps; k++)
+        {
+            cos[k] = Math.Cos(2 * Math.PI * k / steps);
+            sin[k] = Math.Sin(2 * Math.PI * k / steps);
+        }
+        Point3 At(Point2 p, int k)
+        {
+            var r = Math.Max(0, p.Y);
+            return origin3 + axis3 * p.X + normal3 * (r * cos[k]) + up * (r * sin[k]);
+        }
+
+        foreach (var shape in Polygons.BuildShapes(sections, ArcTolerance))
+        {
+            // Outer outline counter-clockwise, holes clockwise: the material is on the left, outwards is on the right.
+            var rings = shape.Holes.Select(h => Polygons.EnsureOrientation(h, ccw: false)).Prepend(Polygons.EnsureOrientation(shape.Outer, ccw: true));
+            foreach (var ring in rings)
+            {
+                var pts = Clean(ring.Flatten(ArcTolerance), true);
+                for (var i = 0; i < pts.Count; i++)
+                {
+                    var a = pts[i];
+                    var b = pts[(i + 1) % pts.Count];
+                    if (a.Y < 1e-9 && b.Y < 1e-9) continue; // along the axis: no area
+                    var edge = b - a;
+                    for (var k = 0; k < steps; k++)
+                    {
+                        // Outwards at the middle of the band: across the edge, turned with it.
+                        var mid = Math.PI * (2 * k + 1) / steps;
+                        var radial = normal3 * Math.Cos(mid) + up * Math.Sin(mid);
+                        var outward = axis3 * edge.Y + radial * -edge.X;
+                        void Face(Point3 p, Point3 q, Point3 s)
+                        {
+                            var cross = Point3.Cross(q - p, s - p);
+                            if (cross.Length < 1e-14) return; // at the axis: a point, no triangle
+                            if (Point3.Dot(cross, outward) < 0) mesh.Triangle(p, s, q);
+                            else mesh.Triangle(p, q, s);
+                        }
+                        Face(At(a, k), At(b, k), At(b, k + 1));
+                        Face(At(a, k), At(b, k + 1), At(a, k + 1));
+                    }
+                }
+            }
+        }
+        return mesh.ToEntity();
+    }
+
     /// <summary>The closed outlines (with their holes) as flat meshes without thickness, facing up.</summary>
     public static SurfaceEntity Fill(IEnumerable<Path2> outlines)
     {

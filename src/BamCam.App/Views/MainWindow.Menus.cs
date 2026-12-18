@@ -355,6 +355,7 @@ public partial class MainWindow
         Sub("S_urface",
             Item("_Extrude...", () => _ = DrawExtrude(solid: false)),
             Item("Extrude _Solid...", () => _ = DrawExtrude(solid: true)),
+            Item("_Revolve Solid", DrawRevolve),
             Item("_Fill", DrawFill)),
         Item("Fill Re_gion...", () => _ = DrawFillRegion()),
         Sub("_More",

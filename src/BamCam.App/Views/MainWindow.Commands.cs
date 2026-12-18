@@ -322,6 +322,41 @@ public partial class MainWindow
         AddSurface(title, mesh);
     }
 
+    /// <summary>
+    /// Draw > Surface > Revolve Solid: the selected closed outlines turned once round an axis, as a closed body (e.g. a
+    /// turned part for 3D printing). In a drawing with turning operations the axis is the spindle axis (along X through
+    /// the machining origin); otherwise two clicks give it.
+    /// </summary>
+    private void DrawRevolve()
+    {
+        if (SelectedOutlines(closedOnly: false) is not { } paths) return;
+        var doc = _session.Document;
+        void Make(Point2 at, Point2 direction)
+        {
+            if (direction.Length < 1e-9)
+            {
+                Log(T("Revolve Solid: the two points of the axis are the same."));
+                return;
+            }
+            var mesh = Core.Cad.SurfaceBuilder.RevolveSolid(paths, at, direction, out var notes);
+            foreach (var note in notes) Log(T(note));
+            AddSurface(T("Revolve Solid"), mesh);
+        }
+        var turned = doc.Parts.SelectMany(p => p.Operations).OfType<TurningOp>().FirstOrDefault();
+        if (turned != null)
+        {
+            var part = doc.Parts.First(p => p.Operations.Contains(turned));
+            var origin = part.MachiningOrigin.Point?.XY ?? doc.Machining.MachiningOrigin.Point?.XY ?? Point2.Zero;
+            Log(F("Revolve Solid: about the spindle axis (along X through {0}; {1}).", origin.X.ToString("0.###", CultureInfo.CurrentCulture), origin.Y.ToString("0.###", CultureInfo.CurrentCulture)));
+            Make(origin, new Point2(1, 0));
+            return;
+        }
+        // The axis by two points; the second click after the first tool has ended.
+        View.SetTool(new PickPointTool(T("Revolve Solid: click the first point of the axis"), first =>
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                View.SetTool(new PickPointTool(T("Revolve Solid: click the second point of the axis"), second => Make(first, second - first))))));
+    }
+
     /// <summary>Draw > Surface > Fill: the selected closed outlines as flat meshes.</summary>
     private void DrawFill()
     {

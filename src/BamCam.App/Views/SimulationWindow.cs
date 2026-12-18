@@ -349,10 +349,10 @@ public sealed class SimulationWindow : Window
         return panel;
     }
 
-    /// <summary>Cell size, tolerance, export and the colours of rest material belong to milling only.</summary>
+    /// <summary>Cell size, tolerance and the colours of rest material belong to milling only; the export is there for both.</summary>
     private void ShowMode()
     {
-        _cellRow.IsVisible = _exports.IsVisible = _millLegend.IsVisible = !_turning;
+        _cellRow.IsVisible = _millLegend.IsVisible = !_turning;
         _turnLegend.IsVisible = _turning;
     }
 
@@ -663,12 +663,19 @@ public sealed class SimulationWindow : Window
     /// <summary>The material at the move shown, as a mesh; null (with a note) while the simulation is still running.</summary>
     private SurfaceEntity? CurrentSurface()
     {
-        if (_turning || _field is not { } field) return null;
         if (_busy)
         {
             _info.Text = T("Please wait until the simulation has stopped.");
             return null;
         }
+        if (_turning)
+        {
+            // The turned part as it is at the move shown: its section (lathe coordinates) turned round the spindle axis.
+            if (_frame is not { } frame || _section.Count == 0) return null;
+            var section = _section.Select(p => p.Transformed(Matrix4.Scale(1, frame.Side, 1) * Matrix4.Translation(frame.Origin.X, frame.Origin.Y, 0)));
+            return Core.Cad.SurfaceBuilder.RevolveSolid(section, frame.Origin, new Point2(1, 0), out _);
+        }
+        if (_field is not { } field) return null;
         // On a rotary axis: the cylinder where the first checked part has its axis, at the angle 0.
         if (_rotary && _ops.FirstOrDefault(o => o.Box.IsChecked == true).Op is { } first && _doc.Parts.FirstOrDefault(p => p.Operations.Contains(first)) is { } part)
             return RotarySimulation.ToSurface(field, _doc, part, maxNodes: 1500);

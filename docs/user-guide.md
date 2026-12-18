@@ -162,6 +162,13 @@ selected.
   and bottom, facing outwards, ready for STL export or as a model for the 3D profile. Open outlines are left out, and
   the message window says how many and where their ends are (Solid, Fill and Fill Region): an outer outline left out
   turns the holes inside it into bodies of their own. In a sketch, *Check Sketch* finds open ends and lines lying twice.
+- **Surface ▸ Revolve Solid:** the outlines turned once round an axis as a closed body, e.g. a turned part for 3D
+  printing. In a drawing with turning operations the axis is the spindle axis (along X through the machining origin);
+  otherwise click two points of the axis. A profile drawn open, as turned parts are (face, outside, bore), is closed
+  down to the axis square from both its ends, so that the body is the material the turning operations see; closed
+  outlines keep their holes. Outlines drawn on both sides of the axis are turned from one side. The body does not
+  follow later changes of the outlines. In the turning simulation, *Add to Drawing* and *Save STL* give the turned
+  part as it is at the move shown.
 - **Surface ▸ Fill:** closed outlines as a flat mesh without thickness.
 - **Fill Region:** closed outlines filled with polylines, a margin inside the outlines and a step over apart: Inside
   Offsets (growing from the holes), Outside Offsets (from the outer wall inwards), Inside + Outside Offsets, or
