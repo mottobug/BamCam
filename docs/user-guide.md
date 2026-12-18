@@ -159,7 +159,10 @@ selected.
 - **Surface ▸ Extrude:** the walls the outlines sweep when moved up (+) or down (−) by a height, as an open mesh
   without top and bottom, in a number of rows of triangles. Open outlines give a single wall.
 - **Surface ▸ Extrude Solid:** closed outlines (with their holes, such as letters) as a closed body with walls, top
-  and bottom, facing outwards, ready for STL export or as a model for the 3D profile. Open outlines are left out, and
+  and bottom, facing outwards, ready for STL export or as a model for the 3D profile. *Edge radius at the top* and *at the
+  bottom* (0 = sharp, the last values are offered again) round those edges with a quarter circle: towards the face the
+  outline goes in, holes go out, in steps within 0.01. The radii together must not be more than the height, and an
+  outline narrower than twice the radius cannot be rounded (the message window says so). Open outlines are left out, and
   the message window says how many and where their ends are (Solid, Fill and Fill Region): an outer outline left out
   turns the holes inside it into bodies of their own. In a sketch, *Check Sketch* finds open ends and lines lying twice.
 - **Surface ▸ Revolve Solid:** the outlines turned once round an axis as a closed body, e.g. a turned part for 3D

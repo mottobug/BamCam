@@ -94,6 +94,102 @@ public static class SurfaceBuilder
     }
 
     /// <summary>
+    /// As <see cref="ExtrudeSolid(IEnumerable{Path2}, double)"/>, with the edges at the top and at the bottom rounded with
+    /// <paramref name="topRadius"/> and <paramref name="bottomRadius"/> (0 = sharp): towards the top (or bottom) face the
+    /// outline goes in along a quarter circle, holes as well, in steps within the chord tolerance. Null, with the reason in
+    /// <paramref name="error"/>, when the radii do not fit the height or would close narrow places of an outline.
+    /// </summary>
+    public static SurfaceEntity? ExtrudeSolid(IEnumerable<Path2> outlines, double height, double topRadius, double bottomRadius, out string? error)
+    {
+        error = null;
+        topRadius = Math.Max(0, topRadius);
+        bottomRadius = Math.Max(0, bottomRadius);
+        if (topRadius <= 1e-9 && bottomRadius <= 1e-9) return ExtrudeSolid(outlines, height);
+        if (topRadius + bottomRadius > Math.Abs(height) + 1e-9)
+        {
+            error = "The edge radii together are larger than the height.";
+            return null;
+        }
+        var mesh = new MeshWriter();
+        foreach (var (shape, z) in ShapesByHeight(outlines))
+        {
+            var (low, high) = height >= 0 ? (z, z + height) : (z + height, z);
+            // The layers from the bottom up: (height, how far the outline is in there). A quarter circle at each edge.
+            var layers = new List<(double Z, double Inset)>();
+            void Quarter(double radius, bool top)
+            {
+                var steps = Math.Clamp((int)Math.Ceiling(Math.PI / 2 / (2 * Math.Acos(Math.Clamp(1 - ArcTolerance / radius, -1, 1)))), 3, 48);
+                for (var k = 0; k <= steps; k++)
+                {
+                    var angle = Math.PI / 2 * k / steps;
+                    // Bottom: from the bottom face (inset r) out to the wall; top: from the wall in to the top face.
+                    var (zz, inset) = top
+                        ? (high - radius + radius * Math.Sin(angle), radius * (1 - Math.Cos(angle)))
+                        : (low + radius - radius * Math.Cos(angle), radius * (1 - Math.Sin(angle)));
+                    layers.Add((zz, inset));
+                }
+            }
+            if (bottomRadius > 1e-9) Quarter(bottomRadius, top: false);
+            else layers.Add((low, 0));
+            if (topRadius > 1e-9)
+            {
+                // The straight wall between the two roundings (if any) comes from the band between their layers.
+                if (high - topRadius > layers[^1].Z + 1e-9) layers.Add((high - topRadius, 0));
+                Quarter(topRadius, top: true);
+            }
+            else layers.Add((high, 0));
+            // Consecutive layers at the same height and inset (where the wall has no straight part) are one.
+            layers = layers.Where((l, i) => i == 0 || Math.Abs(l.Z - layers[i - 1].Z) > 1e-9 || Math.Abs(l.Inset - layers[i - 1].Inset) > 1e-9).ToList();
+
+            // The rings of each layer: outer counter-clockwise first, then the holes clockwise, as points.
+            var rings = new List<List<List<Point2>>>();
+            foreach (var (_, inset) in layers)
+            {
+                var shapes = inset <= 1e-9 ? [shape] : Polygons.InsetShape(shape, inset);
+                if (shapes.Count != 1 || shapes[0].Holes.Count != shape.Holes.Count)
+                {
+                    error = "The edge radius is too large for narrow places of the outline: they would close or come apart.";
+                    return null;
+                }
+                var s = shapes[0];
+                var layer = new List<List<Point2>> { Clean(Polygons.EnsureOrientation(s.Outer, ccw: true).Flatten(ArcTolerance), true) };
+                // The holes in the order of the layer before (by their centres), so that each wall joins the same hole.
+                var holes = s.Holes.Select(h => Clean(Polygons.EnsureOrientation(h, ccw: false).Flatten(ArcTolerance), true)).ToList();
+                if (rings.Count > 0)
+                {
+                    var before = rings[^1].Skip(1).Select(Centre).ToList();
+                    holes = before.Select(c => holes.MinBy(h => Point2.Distance(Centre(h), c))!).ToList();
+                    if (holes.Distinct().Count() != holes.Count)
+                    {
+                        error = "The edge radius is too large for narrow places of the outline: they would close or come apart.";
+                        return null;
+                    }
+                }
+                layer.AddRange(holes);
+                rings.Add(layer);
+            }
+
+            // Walls between consecutive layers, then the bottom and the top face.
+            for (var k = 0; k + 1 < layers.Count; k++)
+                for (var r = 0; r < rings[k].Count; r++)
+                    mesh.Loft(rings[k][r], layers[k].Z, rings[k + 1][r], layers[k + 1].Z);
+            void Face(List<List<Point2>> layer, double at, bool up)
+            {
+                var outer = Path2.FromPoints(layer[0], closed: true);
+                var holes = layer.Skip(1).Select(h => Path2.FromPoints(h, closed: true)).ToList();
+                foreach (var (a, b, c) in Triangulate(outer, holes))
+                    if (up) mesh.Triangle(new Point3(a.X, a.Y, at), new Point3(b.X, b.Y, at), new Point3(c.X, c.Y, at));
+                    else mesh.Triangle(new Point3(a.X, a.Y, at), new Point3(c.X, c.Y, at), new Point3(b.X, b.Y, at));
+            }
+            Face(rings[0], layers[0].Z, up: false);
+            Face(rings[^1], layers[^1].Z, up: true);
+        }
+        return mesh.ToEntity();
+    }
+
+    private static Point2 Centre(List<Point2> ring) => new(ring.Average(p => p.X), ring.Average(p => p.Y));
+
+    /// <summary>
     /// A closed body of revolution: the outlines turned once round the axis through <paramref name="axisPoint"/> in the
     /// direction <paramref name="axisDirection"/> (in the XY plane). Closed outlines keep their holes; an open profile
     /// (a turned part drawn as face, outside and bore) is closed down to the axis from both its ends. The outlines should
@@ -266,6 +362,47 @@ public static class SurfaceBuilder
                 {
                     _faces.AddRange([bottom[i], top[j], bottom[j]]);
                     _faces.AddRange([bottom[i], top[i], top[j]]);
+                }
+            }
+        }
+
+        /// <summary>
+        /// A band of triangles between the closed ring <paramref name="a"/> at <paramref name="za"/> and the ring
+        /// <paramref name="b"/> above it at <paramref name="zb"/>, turned the same way but with any number of points: they
+        /// are matched by their share of the length round, from the point of b nearest to the start of a. Facing to the
+        /// right of the rings (outwards for an outline counter-clockwise, a hole clockwise).
+        /// </summary>
+        public void Loft(List<Point2> a, double za, List<Point2> b, double zb)
+        {
+            if (a.Count < 2 || b.Count < 2) return;
+            var start = Enumerable.Range(0, b.Count).MinBy(k => Point2.Distance(b[k], a[0]));
+            b = [.. b.Skip(start), .. b.Take(start)];
+            static double[] Shares(List<Point2> ring)
+            {
+                var t = new double[ring.Count + 1];
+                for (var k = 1; k <= ring.Count; k++) t[k] = t[k - 1] + Point2.Distance(ring[k - 1], ring[k % ring.Count]);
+                for (var k = 1; k <= ring.Count; k++) t[k] /= Math.Max(t[ring.Count], 1e-12);
+                return t;
+            }
+            var (ta, tb) = (Shares(a), Shares(b));
+            Point3 A(int k) => new(a[k % a.Count].X, a[k % a.Count].Y, za);
+            Point3 B(int k) => new(b[k % b.Count].X, b[k % b.Count].Y, zb);
+            void Face(Point3 p, Point3 q, Point3 r)
+            {
+                if (Point3.Cross(q - p, r - p).Length > 1e-14) Triangle(p, q, r);
+            }
+            var (i, j) = (0, 0);
+            while (i < a.Count || j < b.Count)
+            {
+                if (j >= b.Count || (i < a.Count && ta[i + 1] <= tb[j + 1]))
+                {
+                    Face(A(i), A(i + 1), B(j));
+                    i++;
+                }
+                else
+                {
+                    Face(A(i), B(j + 1), B(j));
+                    j++;
                 }
             }
         }

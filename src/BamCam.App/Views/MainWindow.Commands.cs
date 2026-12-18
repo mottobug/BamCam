@@ -304,6 +304,8 @@ public partial class MainWindow
         return paths.Count == 0 ? null : paths;
     }
 
+    private static double _extrudeTopRadius, _extrudeBottomRadius;
+
     /// <summary>Draw > Surface > Extrude / Extrude Solid: walls (or a closed body) from the selected outlines.</summary>
     private async Task DrawExtrude(bool solid)
     {
@@ -317,8 +319,22 @@ public partial class MainWindow
             var s = await Dialogs.PromptNumber(this, title, T("Extrusion steps (rows of triangles):"), 1);
             if (s is not { } stepCount) return;
             steps = Math.Clamp((int)Math.Round(stepCount), 1, 1000);
+            AddSurface(title, Core.Cad.SurfaceBuilder.Extrude(paths, h, steps));
+            return;
         }
-        var mesh = solid ? Core.Cad.SurfaceBuilder.ExtrudeSolid(paths, h) : Core.Cad.SurfaceBuilder.Extrude(paths, h, steps);
+        // Rounded edges at the top and the bottom (0 = sharp), as the last time.
+        var top = await Dialogs.PromptNumber(this, title, T("Edge radius at the top (0 = sharp):"), _extrudeTopRadius);
+        if (top is not { } topRadius || topRadius < 0) return;
+        var bottom = await Dialogs.PromptNumber(this, title, T("Edge radius at the bottom (0 = sharp):"), _extrudeBottomRadius);
+        if (bottom is not { } bottomRadius || bottomRadius < 0) return;
+        (_extrudeTopRadius, _extrudeBottomRadius) = (topRadius, bottomRadius);
+        var body = await Task.Run(() => Core.Cad.SurfaceBuilder.ExtrudeSolid(paths, h, topRadius, bottomRadius, out var error) is { } made
+            ? (made, (string?)null) : (null, error));
+        if (body.Item1 is not { } mesh)
+        {
+            Log(F("{0}: {1}", title, T(body.Item2 ?? "")));
+            return;
+        }
         AddSurface(title, mesh);
     }
 

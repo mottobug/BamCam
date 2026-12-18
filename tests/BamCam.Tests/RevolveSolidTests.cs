@@ -11,7 +11,7 @@ public class RevolveSolidTests
         Path2.FromPoints([new(x0, y0), new(x1, y0), new(x1, y1), new(x0, y1)], closed: true);
 
     /// <summary>The volume enclosed (positive when the triangles face outwards).</summary>
-    private static double Volume(SurfaceEntity s)
+    internal static double Volume(SurfaceEntity s)
     {
         var v = s.Vertices;
         double sum = 0;
@@ -21,7 +21,7 @@ public class RevolveSolidTests
     }
 
     /// <summary>Every edge belongs to exactly two triangles, running opposite ways: a closed, consistently turned body.</summary>
-    private static void AssertClosed(SurfaceEntity s)
+    internal static void AssertClosed(SurfaceEntity s)
     {
         var edges = new Dictionary<(string, string), int>();
         // + 0.0 turns -0 into 0, which would be another key.
