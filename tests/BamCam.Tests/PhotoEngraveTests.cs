@@ -122,4 +122,37 @@ public class PhotoEngraveTests
         Assert.Equal(PhotoPattern.Spiral, readOp.Pattern.Value);
         Assert.Equal(1.4, readOp.Gamma.Value, 9);
     }
+
+    [Fact]
+    public void Maximum_depth_is_auto_so_that_black_fills_the_spacing()
+    {
+        var op = new PhotoEngraveOp();
+        op.LineSpacing.Set(1.5);
+        op.VBitAngle.Set(60);
+        Assert.Equal(ParamState.Auto, op.MaxDepth.State);
+        // 60°: a groove is 2 · tan 30° ≈ 1.155 times as wide as deep.
+        Assert.Equal(1.5 / (2 * Math.Tan(Math.PI / 6)), op.EffectiveMaxDepth, 9);
+        Assert.Equal(1.5, op.MaxGrooveWidth, 9);
+        Assert.Equal(Math.Round(op.EffectiveMaxDepth, 4), op.AutoValue(CadDocument.CreateNew(), nameof(PhotoEngraveOp.MaxDepth)));
+        // A value typed in replaces it.
+        op.MaxDepth.Set(0.8);
+        Assert.Equal(0.8, op.EffectiveMaxDepth, 9);
+        Assert.Null(op.AutoValue(CadDocument.CreateNew(), nameof(PhotoEngraveOp.MaxDepth)));
+    }
+
+    [Fact]
+    public void Tone_correction_makes_mid_grey_look_mid_grey()
+    {
+        var op = new PhotoEngraveOp();
+        // sRGB 128 sends back about 22 % of the light: about 78 % of the area must be dark.
+        Assert.Equal(0.784, op.Darkness(128 / 255.0), 3);
+        Assert.Equal(1, op.Darkness(0), 9);
+        Assert.Equal(0, op.Darkness(1), 9);
+        op.ToneCorrection.Set(false);
+        Assert.Equal(1 - 128 / 255.0, op.Darkness(128 / 255.0), 9);
+        // Inverted, the light grooves show the light of the picture.
+        op.ToneCorrection.Set(true);
+        op.Invert.Set(true);
+        Assert.Equal(0.216, op.Darkness(128 / 255.0), 3);
+    }
 }

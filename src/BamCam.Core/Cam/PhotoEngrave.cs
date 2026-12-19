@@ -50,8 +50,15 @@ public sealed class PhotoEngraveOp : MachineOp
     [Param(62, "Photo"), DisplayName("V-Bit Angle"), Description("Included angle of the V-bit in degrees: with the depth it gives how wide a groove is.")]
     public CamParam<double> VBitAngle { get; set; } = new(60);
 
-    [Param(63, "Photo"), DisplayName("Maximum Depth"), Description("Depth of the grooves where the picture is black.")]
-    public CamParam<double> MaxDepth { get; set; } = new(1);
+    [Param(63, "Photo"), DisplayName("Maximum Depth"),
+     Description("Depth of the grooves where the picture is black. Auto: so deep that the widest groove is as wide as the line spacing, so that black becomes fully dark.")]
+    public CamParam<double> MaxDepth { get; set; } = new(1, ParamState.Auto);
+
+    /// <summary>The maximum depth used: Auto from the line spacing and the V-bit angle, else the value.</summary>
+    [Browsable(false)]
+    public double EffectiveMaxDepth =>MaxDepth.State == ParamState.Auto
+        ? Math.Max(LineSpacing.Value, 0) / (2 * Math.Tan(Angles.ToRadians(Math.Clamp(VBitAngle.Value, 1, 179) / 2)))
+        : MaxDepth.Value;
 
     [Param(64, "Photo"), DisplayName("Minimum Depth"),
      Description("Depth of the grooves where the picture is white; 0 = the tool lifts just above the surface there, so white stays uncut.")]
@@ -82,6 +89,21 @@ public sealed class PhotoEngraveOp : MachineOp
     [Param(72, "Photo"), DisplayName("Resolution"), Description("Distance between the points along the grooves.")]
     public CamParam<double> Resolution { get; set; } = new(0.2);
 
+    [Param(73, "Photo"), DisplayName("Tone Correction"),
+     Description("Grooves as wide as the eye needs them: from a distance the eye averages the light, so a mid grey needs far more dark area than half. Off: the depth follows the grey value directly (mid tones come out much lighter).")]
+    public CamParam<bool> ToneCorrection { get; set; } = new(true);
+
+    /// <summary>
+    /// How deep a place is cut, 0 … 1, for a grey value (0 = black … 1 = white). With tone correction the share of the
+    /// area the grooves cover matches the light of the picture (linear luminance), as the eye averages it from a distance.
+    /// </summary>
+    public double Darkness(double grey)
+    {
+        var v = Math.Clamp(grey, 0, 1);
+        if (ToneCorrection.Value) v = v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+        return Invert.Value ? v : 1 - v;
+    }
+
     public override string? InactiveReason(string parameter) => parameter switch
     {
         nameof(Angle) or nameof(Zigzag) when Pattern.Value is PhotoPattern.Circles or PhotoPattern.Spiral =>
@@ -93,7 +115,7 @@ public sealed class PhotoEngraveOp : MachineOp
 
     /// <summary>Width of the widest groove: at the maximum depth with the V-bit angle.</summary>
     [Category("Photo"), DisplayName("Widest Groove"), Description("Width of the deepest grooves, from the maximum depth and the V-bit angle: at most the line spacing.")]
-    public double MaxGrooveWidth => 2 * Math.Max(MaxDepth.Value, MinDepth.Value) * Math.Tan(Angles.ToRadians(Math.Clamp(VBitAngle.Value, 1, 179) / 2));
+    public double MaxGrooveWidth => 2 * Math.Max(EffectiveMaxDepth, MinDepth.Value) *Math.Tan(Angles.ToRadians(Math.Clamp(VBitAngle.Value, 1, 179) / 2));
 }
 
 /// <summary>Toolpaths of the photo engraving.</summary>
@@ -127,7 +149,7 @@ internal static class PhotoEngraveGenerator
         var mb = new MoveBuilder(tp, ctx.Clearance, ctx.FastPlunge);
         var surface = ctx.StockSurface;
         var mt = op.MOPTransform.Value;
-        var (minDepth, maxDepth) = (Math.Max(0, op.MinDepth.Value), Math.Max(0, op.MaxDepth.Value));
+        var (minDepth, maxDepth) = (Math.Max(0, op.MinDepth.Value), Math.Max(0, op.EffectiveMaxDepth));
         var gamma = Math.Max(op.Gamma.Value, 0.01);
         foreach (var image in images)
         {
@@ -141,8 +163,7 @@ internal static class PhotoEngraveGenerator
             var world = image.Transform * mt;
             Point3 At(Point2 local)
             {
-                var dark = 1 - Math.Clamp(image.BrightnessAt(local), 0, 1);
-                if (op.Invert.Value) dark = 1 - dark;
+                var dark = op.Darkness(image.BrightnessAt(local));
                 var depth = minDepth + (maxDepth - minDepth) * Math.Pow(dark, gamma);
                 // White with no minimum depth: just above the surface, so it stays uncut.
                 var z = depth < 1e-4 ? surface + Lift : surface - depth;

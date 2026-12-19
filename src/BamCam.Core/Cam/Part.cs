@@ -512,11 +512,15 @@ public abstract class MachineOp
 
     /// <summary>
     /// The value an Auto parameter has from the stock (of the part, else of the machining options), as the toolpath is
-    /// computed with it: Stock Surface the top of the stock (for turning its radius), Target Depth its bottom. Null when
+    /// computed with it: Stock Surface the top of the stock (for turning its radius), Target Depth its bottom; the maximum
+    /// depth of a photo engraving from its line spacing and V-bit angle. Null when
     /// the parameter is not Auto, has no such value, or there is no stock.
     /// </summary>
     public object? AutoValue(CadDocument doc, string name)
     {
+        // Photo engraving: the maximum depth from the line spacing and the V-bit (no stock needed).
+        if (this is PhotoEngraveOp { MaxDepth.State: ParamState.Auto } photo && name == nameof(PhotoEngraveOp.MaxDepth))
+            return Math.Round(photo.EffectiveMaxDepth, 4);
         var part = doc.Parts.FirstOrDefault(p => p.Operations.Contains(this));
         var stock = part is { Stock.IsEmpty: false } ? part.Stock : doc.Machining.Stock;
         if (stock.IsEmpty) return null;

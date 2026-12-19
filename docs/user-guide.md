@@ -657,8 +657,12 @@ Special operations:
   *Maximum Depth* is the depth at black, *Minimum Depth* at white (0: the tool runs just above the surface there, so
   white stays uncut), *Gamma* shapes the step between them and *Invert* makes light deep. *Line Spacing* is the
   distance between the grooves: the widest groove (shown as *Widest Groove*, from the maximum depth and the *V-Bit
-  Angle*) should not be wider, or the grooves run into each other (the message window says so). *Resolution* is the
-  distance between the points along a groove. The simulation shows the grooves with the V-bit. CamBam opens a drawing
+  Angle*) should not be wider, or the grooves run into each other (the message window says so). The maximum depth is
+  *Auto* at first: just so deep that the widest groove fills the line spacing, so that black becomes fully dark; a value
+  typed in replaces it. *Tone Correction* (on at first) makes the grooves as wide as the eye needs them: from a distance
+  it averages the light, so a mid grey needs about four fifths of the area dark, not half; off, the depth follows the
+  grey value directly and the mid tones come out much lighter. Details much smaller than twice the line spacing get
+  lost: a smaller spacing shows finer ones. *Resolution* is the distance between the points along a groove. The simulation shows the grooves with the V-bit. CamBam opens a drawing
   without this operation.
 - **Face Milling** (Machining ▸ Face Milling) levels a face: in zigzag lines at an *Angle* (0 along X, 90 along Y)
   or in one spiral path from the outside inwards (*Pattern* Spiral; where the area narrows into parts, rings one after

@@ -58,7 +58,7 @@ public partial class MainWindow
         try
         {
             var (png, w, h) = ImageImport.LoadForDrawing(path);
-            var width = await Dialogs.PromptNumber(this, T("Import Photo"), F("{0}: {1} x {2} pixels. Width in the drawing:", Path.GetFileName(path), w, h), 100);
+            var width = await Dialogs.PromptNumber(this, T("Import Photo"), F("{0}: {1} x {2} pixels. Width in the drawing ({3}):", Path.GetFileName(path), w, h, UnitsSuffix), 100);
             if (width is not { } wd || wd <= 0) return;
             var image = new ImageEntity
             {
@@ -67,8 +67,8 @@ public partial class MainWindow
             };
             _session.Execute(T("Import photo"), () => _session.Document.AddEntity(image));
             _session.Select([image]);
-            Log(F("Photo {0}: {1} x {2}. Select it and use Machining > Photo Engrave (V-Bit).", Path.GetFileName(path),
-                image.Width.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture), image.Height.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture)));
+            Log(F("Photo {0}: {1} x {2} {3}. Select it and use Machining > Photo Engrave (V-Bit).", Path.GetFileName(path),
+                image.Width.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture), image.Height.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture), UnitsSuffix));
             View.ZoomToFit();
         }
         catch (Exception ex)
