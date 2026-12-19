@@ -221,6 +221,10 @@ public sealed class LatheOp : SurfaceSpeedTurningOp
     [Param(74, "Lathe"), DisplayName("Turning Side"),
      Description("External: the profile is the outside of the part. Internal (boring): the profile is the wall of a bore; Stock Surface is the radius of the pre-drilled hole and Clearance Plane a radius inside it, where the tool retracts to.")]
     public CamParam<TurningSide> TurningSide { get; set; } = new(Cam.TurningSide.External);
+
+    [Param(75, "Lathe"), DisplayName("Turning Direction"),
+     Description("Longitudinal: passes along the axis, stepping down towards it. Face: a contour in the front face (a groove, a step, a profile that ends at a bore): passes across, stepping into the part along Z from the front of the stock, then one pass along the contour. Right hand cuts towards the axis, left hand away from it; the approach angle of the insert is measured from that feed direction (a neutral V35 insert pointing at the face: 72.5). Clearance Plane is then as far in front of the face as it is outside the stock surface.")]
+    public CamParam<TurningDirection> TurningDirection { get; set; } = new(Cam.TurningDirection.Longitudinal);
 }
 
 /// <summary>

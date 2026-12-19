@@ -36,6 +36,12 @@ public enum TurningSide { External, Internal }
 /// <summary>Who allows for the tool nose radius: BamCam in the tool path, or the control (G41/G42).</summary>
 public enum NoseCompensation { Computed, Machine }
 
+/// <summary>
+/// Along the axis (passes along Z, stepping down in X), or on the face (passes across, along X, stepping into the part
+/// along Z): a contour in the front face, such as an O-ring groove (issue 63).
+/// </summary>
+public enum TurningDirection { Longitudinal, Face }
+
 /// <summary>Thread on the outside of the part or inside a bore.</summary>
 public enum ThreadType { External, Internal }
 

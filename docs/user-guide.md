@@ -614,8 +614,17 @@ Special operations:
   is followed at the steepest angle the insert can take; the material left there is reported with its Z range and
   shown in the simulation. Grooving blades can have a *Corner Radius* (0 = square corners); BamCam warns when the
   plunges are further apart than the flat of the blade and would leave ridges. Without an insert shape the tool is
-  its nose radius, as before. Use a lathe post processor such as
-  *LinuxCNC Turn*.
+  its nose radius, as before.
+  **Contours in the front face** (an O-ring or V groove, a step, a profile that ends at a bore): set *Turning
+  Direction* of the Lathe operation to *Face*. Draw the face profile from its inner end (the bore, or the axis) to the
+  outside of the stock. Roughing then cuts passes across the face, stepping into the part along Z by *Depth Increment*
+  from the front of the stock, plunging axially into grooves, down to the deepest point of the profile; then one pass
+  along the contour, with the nose radius allowed for as in longitudinal turning. Right hand cuts towards the axis,
+  left hand away from it, and the *Approach Angle* of an insert counts from that radial feed: a neutral V35 insert
+  pointing at the face has 72.5°. Where the insert cannot follow the profile (the upright walls at the rim of a half
+  round groove for a V35) the warning names the radii. *Clearance Plane* lies as far in front of the face as it is
+  outside the *Stock Surface* (at least 1). Face turning is for the outside only (*Turning Side* External).
+  Use a lathe post processor such as *LinuxCNC Turn*.
 - **Drag knife** for vinyl and foil: set the blade offset; corners get swivel arcs.
 - **Thread milling** (Machining ▸ Thread Milling): select circles (or points with a *Thread Diameter*). Internal or
   external, pitch, right- or left-hand, bottom up or top down, radial passes; the thread depth is the ISO depth unless

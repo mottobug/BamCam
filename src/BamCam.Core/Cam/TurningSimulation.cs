@@ -93,7 +93,7 @@ public static class TurningSimulation
                     if (pos is { } drive) removed.AddRange(ThreadGrooves(Lathe(drive), Lathe(m.To), m.Thread));
                 }
                 else if (points.Count > 0 && m.Kind != MoveKind.Rapid)
-                    removed.AddRange(Swept(op, r, points, frame.Radius + 1, tool));
+                    removed.AddRange(Swept(op, r, points, frame.Radius + 1, frame.Section.Vertices.Max(v => v.Point.X) + 1, tool));
                 result.Add(new TurnMove(op, m, index, m.To, side,
                     removed.Where(p => p.Count >= 3).Select(p => Polygons.EnsureOrientation(p, ccw: true)).ToList()));
                 pos = m.To;
@@ -114,8 +114,17 @@ public static class TurningSimulation
 
     private static bool Internal(MachineOp op) => op is LatheOp { TurningSide.Value: TurningSide.Internal };
 
+    /// <summary>Face turning: the insert is laid out as for longitudinal turning, with Z and X swapped.</summary>
+    private static bool Face(MachineOp op) => op is LatheOp { TurningDirection.Value: TurningDirection.Face };
+
+    /// <summary>The insert outline around the nose centre in lathe coordinates (swapped for face turning).</summary>
+    private static Path2? InsertOf(MachineOp op, ToolDefinition? tool, double r) =>
+        LatheInsert.Outline(tool, r, LeftHand(op), !Face(op) && Internal(op)) is { } insert
+            ? Face(op) ? insert.Transformed(LatheGenerator.Swap) : insert
+            : null;
+
     /// <summary>What the tool sweeps along the points of one move (lathe coordinates).</summary>
-    private static IEnumerable<Path2> Swept(MachineOp op, double r, List<Point2> points, double top, ToolDefinition? tool)
+    private static IEnumerable<Path2> Swept(MachineOp op, double r, List<Point2> points, double top, double front, ToolDefinition? tool)
     {
         switch (op)
         {
@@ -132,7 +141,7 @@ public static class TurningSimulation
                 foreach (var (a, b) in points.Zip(points.Skip(1)))
                     yield return Box(Math.Min(a.X, b.X), Math.Max(a.X, b.X) + 2 * r, Math.Min(a.Y, b.Y), top);
                 break;
-            case not LatheDrillOp when LatheInsert.Outline(tool, r, LeftHand(op), Internal(op)) is { } insert:
+            case not LatheDrillOp when InsertOf(op, tool, r) is { } insert:
             {
                 // The whole insert around the nose centre, along the path of the nose centre.
                 var toCenter = NoseOffset(op, r);
@@ -157,6 +166,15 @@ public static class TurningSimulation
                 // the nose for external turning, towards the axis for internal turning. What is there goes as the tool
                 // passes; otherwise a skin outside the nose stayed on the part (one cut of 1 mm with a 0.8 mm nose left
                 // 0.2 mm of the stock all along).
+                // Face turning: the insert lies in front of the nose (towards +Z), out of the face.
+                if (Face(op))
+                {
+                    var ahead = Math.Max(front, centres.Max(p => p.X) + r);
+                    foreach (var (a, b) in centres.Zip(centres.Skip(1)))
+                        if (Math.Abs(b.Y - a.Y) > 1e-9)
+                            yield return Path2.FromPoints([a, new Point2(ahead, a.Y), new Point2(ahead, b.Y), b], true);
+                    break;
+                }
                 var behind = Internal(op) ? 0.0 : top;
                 foreach (var (a, b) in centres.Zip(centres.Skip(1)))
                     if (Math.Abs(b.X - a.X) > 1e-9)
@@ -173,6 +191,8 @@ public static class TurningSimulation
     private static Point2 NoseOffset(MachineOp op, double r)
     {
         var dir = op is LatheOp lathe && lathe.LatheCutDirection.Value == LatheCutDirection.LeftHand ? 1.0 : -1.0;
+        // Face turning: the same in the swapped frame, the tip ahead in X (cutting direction) and below in Z.
+        if (Face(op)) return new Point2(r, -dir * r);
         return new Point2(-dir * r, op is LatheOp { TurningSide.Value: TurningSide.Internal } ? -r : r);
     }
 
@@ -287,7 +307,7 @@ public static class TurningSimulation
             case LatheGrooveOp:
                 Poly(t, t + new Point2(2 * r, 0), t + new Point2(2 * r, length), t + new Point2(0, length), t);
                 break;
-            case not (LatheDrillOp or LatheThreadOp) when LatheInsert.Outline(tool, op.EffectiveToolDiameter(doc) / 2, LeftHand(op), Internal(op)) is { } insert:
+            case not (LatheDrillOp or LatheThreadOp) when InsertOf(op, tool, op.EffectiveToolDiameter(doc) / 2) is { } insert:
                 // The real insert in its holder angle, around the nose centre.
                 Outline(insert, t + NoseOffset(op, op.EffectiveToolDiameter(doc) / 2));
                 break;
@@ -310,12 +330,15 @@ public static class TurningSimulation
                 const int n = 32;
                 for (var k = 0; k < n; k++)
                     Poly(c + Point2.FromAngle(2 * Math.PI * k / n, r), c + Point2.FromAngle(2 * Math.PI * (k + 1) / n, r));
-                // The insert behind the nose, away from the work: one flank upright, the other leaning back.
-                var up = op is LatheOp { TurningSide.Value: TurningSide.Internal } ? -1.0 : 1.0;
-                var back = NoseOffset(op, r).X >= 0 ? 1.0 : -1.0;
-                Poly(c + new Point2(-back * r, 0), c + new Point2(-back * r, up * length));
-                Poly(c + new Point2(back * r, 0), c + new Point2(back * (r + length * 0.4), up * length));
-                Poly(c + new Point2(-back * r, up * length), c + new Point2(back * (r + length * 0.4), up * length));
+                // The insert behind the nose, away from the work: one flank upright, the other leaning back. Face
+                // turning: the same with Z and X swapped (the insert towards +Z, out of the face).
+                var face = Face(op);
+                var up = !face && op is LatheOp { TurningSide.Value: TurningSide.Internal } ? -1.0 : 1.0;
+                var back = (face ? NoseOffset(op, r).Y : NoseOffset(op, r).X) >= 0 ? 1.0 : -1.0;
+                Point2 L(double along, double across) => c + (face ? new Point2(across, along) : new Point2(along, across));
+                Poly(L(-back * r, 0), L(-back * r, up * length));
+                Poly(L(back * r, 0), L(back * (r + length * 0.4), up * length));
+                Poly(L(-back * r, up * length), L(back * (r + length * 0.4), up * length));
                 break;
             }
         }

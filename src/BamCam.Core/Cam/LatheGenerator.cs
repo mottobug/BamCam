@@ -48,10 +48,27 @@ internal static class LatheGenerator
             // and the tool tip is on the outward side of the nose.
             var k = bore ? profile.Flatten(ToolpathGenerator.ChordTolerance).Max(p => p.Y) : 0;
             if (bore) profile = profile.Transformed(Matrix4.Scale(1, -1, 1) * Matrix4.Translation(0, k, 0));
-            Point3 ToDrawing(double z, double x) => new(origin.X + z, origin.Y + (bore ? k - x : x) * side, 0);
-            var stockSurface = bore ? k - ctx.StockSurface : ctx.StockSurface;
+            // Face turning works in a frame with Z and X swapped, measured from the deepest point of the profile
+            // (z' = x, x' = z - back): the face contour then is a longitudinal one, the material between it and x' = 0,
+            // the passes run along z' (across the face) and step down in x' (into the part).
+            var face = op.TurningDirection.Value == TurningDirection.Face;
+            if (face && bore)
+            {
+                tp.Warnings.Add(Tr.F("{0}: face turning works on the outside only (Turning Side External).", op.Name));
+                continue;
+            }
+            var back = face ? profile.Flatten(ToolpathGenerator.ChordTolerance).Min(p => p.X) : 0;
+            if (face) profile = profile.Transformed(Matrix4.Translation(-back, 0, 0) * Swap);
+            Point3 ToDrawing(double z, double x) => face
+                ? new(origin.X + x + back, origin.Y + z * side, 0)
+                : new(origin.X + z, origin.Y + (bore ? k - x : x) * side, 0);
+            // Face: the front of the stock (else of the profile), and the clearance as far in front of it as the
+            // Clearance Plane is outside the stock surface (at least 1).
+            var front = (stock.IsEmpty ? profile.Flatten(ToolpathGenerator.ChordTolerance).Max(p => p.Y) + back : stock.PMax.X - origin.X) - back;
+            var stockSurface = face ? front : bore ? k - ctx.StockSurface : ctx.StockSurface;
             // Inside a bore the clearance radius lies below the stock surface (ctx.Clearance is raised above it).
-            var clearanceX = bore ? k - op.ClearancePlane.Value : ctx.Clearance;
+            var clearanceX = face ? front + Math.Max(ctx.Clearance - ctx.StockSurface, 1)
+                : bore ? k - op.ClearancePlane.Value : ctx.Clearance;
             if (bore && (ctx.StockSurface >= k || op.ClearancePlane.Value >= ctx.StockSurface))
                 tp.Warnings.Add(Tr.F("{0}: internal turning needs Stock Surface (radius of the pre-drilled hole) below the bore and Clearance Plane below Stock Surface.", op.Name));
 
@@ -79,7 +96,10 @@ internal static class LatheGenerator
                     if (CenterContour(profile, blocked, d, analytic: false) is { } riding) contour = riding;
                     var tool = ctx.LibraryTool!;
                     foreach (var (z0, z1) in gouges)
-                        tp.Warnings.Add(Tr.F("{0}: the insert ({1}, approach angle {2}°, down at most {3}°) cannot follow the profile between Z {4} and Z {5}; material is left there.",
+                        // Face turning: the frame's Z is the radius.
+                        tp.Warnings.Add(Tr.F(face
+                                ? "{0}: the insert ({1}, approach angle {2}°, down at most {3}°) cannot follow the profile between radius {4} and radius {5}; material is left there."
+                                : "{0}: the insert ({1}, approach angle {2}°, down at most {3}°) cannot follow the profile between Z {4} and Z {5}; material is left there.",
                             op.Name, tool.InsertShape, tool.ApproachAngle.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture),
                             LatheInsert.MaxPlungeAngle(tool).ToString("0.#", System.Globalization.CultureInfo.CurrentCulture),
                             z0.ToString("0.###", System.Globalization.CultureInfo.CurrentCulture), z1.ToString("0.###", System.Globalization.CultureInfo.CurrentCulture)));
@@ -89,12 +109,14 @@ internal static class LatheGenerator
             }
             if (dir > 0) contour = contour.Reversed();
 
-            var moves = new LatheMoves(tp, ToDrawing, clearanceX, ctx.PlungeFeed, ctx.CutFeed, r, dir, bore ? -side : side);
+            // Arcs turn round where the frame is mirrored against the drawing (below the axis, in a bore, on the face).
+            var moves = new LatheMoves(tp, ToDrawing, clearanceX, ctx.PlungeFeed, ctx.CutFeed, r, dir, (bore ^ face) ? -side : side);
             if (roughing && increment > 0)
             {
                 var pts = profile.Flatten(ToolpathGenerator.ChordTolerance);
                 var zMin = pts.Min(p => p.X);
-                var zMax = (stock.IsEmpty ? pts.Max(p => p.X) + d : stock.PMax.X) + r;
+                // Face: across from the outside of the stock (its radius).
+                var zMax = (face ? ctx.StockSurface : stock.IsEmpty ? pts.Max(p => p.X) + d : stock.PMax.X) + r;
                 var ring = blocked ?? ExactOutline(profile, outline, d);
                 for (var tip = stockSurface - increment; tip + r > 1e-9; tip -= increment)
                 {
@@ -113,8 +135,8 @@ internal static class LatheGenerator
                 }
                 if (dir > 0) programmed = programmed.Reversed();
                 // External turning towards the chuck (right hand) has the tool on the right of the path: G42; boring
-                // towards the chuck G41.
-                var right = (dir < 0) ^ bore;
+                // towards the chuck G41; facing towards the axis (right hand) G41, the frame being mirrored.
+                var right = (dir < 0) ^ bore ^ face;
                 moves.CompensatedContourPass(contour, programmed, right ? CutterSide.Right : CutterSide.Left, approach, leadOut);
             }
             else
@@ -123,6 +145,9 @@ internal static class LatheGenerator
             }
         }
     }
+
+    /// <summary>Swaps Z and X (lathe coordinates): the frame of face turning, and back.</summary>
+    internal static readonly Matrix4 Swap = Matrix4.Mirror(Point2.Zero, new Point2(1, 1));
 
     /// <summary>The profile itself, ordered by decreasing Z like <see cref="CenterContour"/>.</summary>
     private static Path2 ByDecreasingZ(Path2 profile)
