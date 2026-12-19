@@ -41,9 +41,12 @@ public static class TurningSimulation
     /// <summary>The stock section of the drawing; null without stock or without turning moves.</summary>
     public static Frame? FrameOf(CadDocument doc, IReadOnlyList<(TurningOp Op, Toolpath Toolpath)> jobs)
     {
-        var stock = doc.Machining.Stock;
-        if (stock.IsEmpty || jobs.Count == 0) return null;
-        var origin = doc.Machining.MachiningOrigin.Point?.XY ?? Point2.Zero;
+        if (jobs.Count == 0) return null;
+        // The stock and the machining origin of the part (as the toolpaths take them), else of the machining options.
+        var part = doc.Parts.FirstOrDefault(p => p.Operations.Contains(jobs[0].Op));
+        var stock = part is { Stock.IsEmpty: false } ? part.Stock : doc.Machining.Stock;
+        if (stock.IsEmpty) return null;
+        var origin = part?.MachiningOrigin.Point?.XY ?? doc.Machining.MachiningOrigin.Point?.XY ?? Point2.Zero;
         var radius = Math.Max(Math.Abs(stock.PMax.Y), Math.Max(Math.Abs(stock.PMin.Y), stock.PMax.Z));
         if (radius <= 0 || stock.PMax.X <= stock.PMin.X) return null;
         var section = Path2.FromPoints(

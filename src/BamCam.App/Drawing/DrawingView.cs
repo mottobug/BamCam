@@ -887,13 +887,16 @@ public sealed partial class DrawingView : Control, IToolHost
     private void RenderStock(DrawingContext dc)
     {
         var doc = _session!.Document;
-        var stock = doc.Machining.Stock;
+        // Turning: the stock and the machining origin of the part with the turning operations when it has its own (as
+        // the toolpaths and the remaining stock take them), else those of the machining options.
+        var turnedPart = doc.Parts.FirstOrDefault(p => p.Operations.OfType<TurningOp>().Any());
+        var stock = turnedPart is { Stock.IsEmpty: false } ? turnedPart.Stock : doc.Machining.Stock;
         if (stock.IsEmpty) return;
         var a = stock.Min;
         var b = stock.Max;
         // Turning: the stock is given in lathe coordinates around the machining origin (Z along drawing X,
         // radius across); CamBam's passes start at its end (verified with lathe-test.cb).
-        if (doc.Parts.SelectMany(p => p.Operations).OfType<TurningOp>().Any() && doc.Machining.MachiningOrigin.Point is { } o)
+        if (turnedPart != null && (turnedPart.MachiningOrigin.Point ?? doc.Machining.MachiningOrigin.Point) is { } o)
         {
             a += new Point3(o.X, o.Y, 0);
             b += new Point3(o.X, o.Y, 0);

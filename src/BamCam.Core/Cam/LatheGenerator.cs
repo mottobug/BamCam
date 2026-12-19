@@ -63,8 +63,9 @@ internal static class LatheGenerator
                 ? new(origin.X + x + back, origin.Y + z * side, 0)
                 : new(origin.X + z, origin.Y + (bore ? k - x : x) * side, 0);
             // Face: the front of the stock (else of the profile), and the clearance as far in front of it as the
-            // Clearance Plane is outside the stock surface (at least 1).
-            var front = (stock.IsEmpty ? profile.Flatten(ToolpathGenerator.ChordTolerance).Max(p => p.Y) + back : stock.PMax.X - origin.X) - back;
+            // Clearance Plane is outside the stock surface (at least 1). The stock of a turned part is given in lathe
+            // coordinates, from the machining origin.
+            var front = (stock.IsEmpty ? profile.Flatten(ToolpathGenerator.ChordTolerance).Max(p => p.Y) + back : stock.PMax.X) - back;
             var stockSurface = face ? front : bore ? k - ctx.StockSurface : ctx.StockSurface;
             // Inside a bore the clearance radius lies below the stock surface (ctx.Clearance is raised above it).
             var clearanceX = face ? front + Math.Max(ctx.Clearance - ctx.StockSurface, 1)

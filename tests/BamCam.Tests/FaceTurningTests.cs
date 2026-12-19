@@ -130,6 +130,46 @@ public sealed class FaceTurningTests : IDisposable
     }
 
     [Fact]
+    public void A_machining_origin_elsewhere_moves_the_toolpath_with_it()
+    {
+        // The stock of a turned part counts from the machining origin: the part drawn 50 further along X with the
+        // origin there gives the same toolpath, 50 further along.
+        var (doc, op) = Groove();
+        var (moved, movedOp) = Groove();
+        var profile = moved.AllEntities().OfType<PolylineEntity>().Single();
+        profile.ApplyTransform(Matrix4.Translation(50, 0, 0));
+        moved.Machining.MachiningOrigin = new OptionalPoint(new Point3(50, 0, 0));
+        var a = ToolpathGenerator.Generate(doc, op).Moves.Where(m => m.IsMotion).Select(m => m.To).ToList();
+        var b = ToolpathGenerator.Generate(moved, movedOp).Moves.Where(m => m.IsMotion).Select(m => m.To).ToList();
+        Assert.Equal(a.Count, b.Count);
+        for (var i = 0; i < a.Count; i++)
+        {
+            Assert.Equal(a[i].X + 50, b[i].X, 6);
+            Assert.Equal(a[i].Y, b[i].Y, 6);
+        }
+    }
+
+    [Fact]
+    public void The_remaining_stock_takes_stock_and_origin_of_the_part()
+    {
+        // Stock and machining origin only on the part (the machining options without stock), the part drawn 50 along.
+        var (doc, op) = Groove();
+        doc.ActivePart.Stock = doc.Machining.Stock;
+        doc.Machining.Stock = new Stock();
+        doc.ActivePart.MachiningOrigin = new OptionalPoint(new Point3(50, 0, 0));
+        doc.AllEntities().OfType<PolylineEntity>().Single().ApplyTransform(Matrix4.Translation(50, 0, 0));
+        var remaining = TurningSimulation.Remaining(doc, new Dictionary<MachineOp, Toolpath> { [op] = ToolpathGenerator.Generate(doc, op) });
+        Assert.NotEmpty(remaining);
+        bool Material(double x, double y) => remaining.Any(p => p.Contains(new Point2(x, y), 1e-6));
+        // Around the drawing's X 50: the groove cut, the part behind the face left, the stock end at X 50 - 30.
+        Assert.False(Material(50.5, 8));
+        Assert.False(Material(48.5, 12));
+        Assert.True(Material(49.9, 8));
+        Assert.True(Material(25, 17));
+        Assert.False(Material(19, 17));
+    }
+
+    [Fact]
     public void The_direction_is_saved_with_the_drawing()
     {
         var (doc, _) = Groove();
