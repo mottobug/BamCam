@@ -1127,7 +1127,9 @@ public partial class MainWindow
         if ((ops.Any(o => !_session.Toolpaths.ContainsKey(o.Op)) || doc.Machining.RebuildToolpathBeforePost == RebuildToolpath.Always)
             && !await GenerateToolpathsAsync(scope)) return;
 
-        var outFile =scope.Operation != null ? "" : scope.Part?.OutFile ?? doc.Machining.OutFile;
+        // An operation has no output file of its own: the one chosen for it last, while BamCam runs.
+        var outFile = scope.Operation != null ? _operationOutFiles.TryGetValue(scope.Operation, out var chosenBefore) ? chosenBefore : ""
+            : scope.Part?.OutFile ?? doc.Machining.OutFile;
         string? path = string.IsNullOrWhiteSpace(outFile) ? null : ExpandOutFile(outFile);
         var showDialog = path == null || !Path.IsPathRooted(path) || _settings.OutFilePrompt == OutFilePrompt.Always;
         if (!showDialog && _settings.OutFilePrompt == OutFilePrompt.IfExists && File.Exists(path))
@@ -1151,12 +1153,13 @@ public partial class MainWindow
             });
             if (file?.TryGetLocalPath() is not { } chosen) return;
             path = chosen;
-            if (scope == PostScope.All)
-            {
-                var dir = doc.FilePath != null ? Path.GetDirectoryName(doc.FilePath) : null;
-                var rel = dir != null && Path.GetDirectoryName(path) == dir ? Path.GetFileName(path) : path;
-                _session.Execute(T("Set output file"), () => doc.Machining.OutFile = rel);
-            }
+            // Remembered, so that the next time it is written again without the dialog (as Out File Prompt says): the
+            // whole drawing and a part in their Out File (saved with the drawing), an operation while BamCam runs.
+            var dir = doc.FilePath != null ? Path.GetDirectoryName(doc.FilePath) : null;
+            var rel = dir != null && Path.GetDirectoryName(path) == dir ? Path.GetFileName(path) : path;
+            if (scope.Operation != null) _operationOutFiles.AddOrUpdate(scope.Operation, path);
+            else if (scope.Part is { } part) _session.Execute(T("Set output file"), () => part.OutFile = rel);
+            else _session.Execute(T("Set output file"), () => doc.Machining.OutFile = rel);
         }
 
         var (post, result) = PostDrawing(scope);
@@ -1251,6 +1254,9 @@ public partial class MainWindow
     }
 
     private string? _lastGCodePath;
+
+    /// <summary>The G-code file chosen for an operation posted on its own, while BamCam runs (an operation has no Out File).</summary>
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Core.Cam.MachineOp, string> _operationOutFiles = new();
 
     private void EditGCode()
     {

@@ -500,7 +500,11 @@ Everything can be undone with `Ctrl+Z`.
    from the options applies) and **produce G-code** (`Ctrl+W`). This posts the whole drawing, as in CamBam; the
    right-click menu of a part or operation posts just that one. With *G-code Follows Selection* (Tools ▸ Options,
    CAM) `Ctrl+W` and the toolbar button post the part or operation selected in the drawing tree instead. The title
-   of the save dialog always says what is being posted. With comments in round brackets (the default), brackets
+   of the save dialog always says what is being posted. The file chosen there is remembered: for the whole drawing in
+   the *Out File* of the machining options, for a part in its *Out File* (both saved with the drawing), for an
+   operation while BamCam runs. The next time BamCam writes it again; *Out File Prompt* (Tools ▸ Options, CAM) says
+   whether it asks first: *If Exists* (the default) asks before it overwrites the file, *Never* writes it without a
+   question, *Always* shows the save dialog. With comments in round brackets (the default), brackets
    inside a comment, for example from an operation name or a tool comment, are written as square ones: many
    controls do not take nested comments. New and duplicated operations get names without brackets.
 
