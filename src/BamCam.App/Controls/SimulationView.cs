@@ -166,10 +166,11 @@ public sealed class SimulationView : Control
         var d = e.GetPosition(this) - _dragStart;
         if (_rotating)
         {
-            // Seen upside down (Z pointing down on the screen), turning about Z runs the other way: the object keeps
-            // following the mouse.
+            // Turning about Z: the side facing the viewer follows the mouse (dragged to the right it goes to the right),
+            // as when the object is turned by hand; before it went the other way, as if the camera were moved. Seen
+            // upside down (Z pointing down on the screen), turning about Z runs the other way, so that it still follows.
             var yawSign = Math.Sin(_dragFrom.Pitch) < 0 ? -1 : 1;
-            _yaw = _dragFrom.Yaw - yawSign * d.X * 0.01;
+            _yaw = _dragFrom.Yaw + yawSign * d.X * 0.01;
             var pitch = _dragFrom.Pitch - d.Y * 0.01;
             if (_turned != null || Rotary != null)
                 // A turned or wrapped part is a closed body: it tilts all round, without a stop.
