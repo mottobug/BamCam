@@ -925,6 +925,42 @@ public sealed partial class DrawingView : Control, IToolHost
 
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<SurfaceEntity, SurfaceRaster> _surfaceRasters = [];
 
+    /// <summary>The pictures of image objects, decoded once (with the data they were made from).</summary>
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<ImageEntity, Tuple<string, Avalonia.Media.Imaging.Bitmap?>> _images = [];
+
+    /// <summary>
+    /// The picture of an image object where it lies (moved, turned, scaled), under its outline; seen edge-on it is only
+    /// the outline.
+    /// </summary>
+    private void DrawImage(DrawingContext dc, ImageEntity image)
+    {
+        if (!_images.TryGetValue(image, out var cached) || !ReferenceEquals(cached.Item1, image.ImageData))
+        {
+            Avalonia.Media.Imaging.Bitmap? bitmap = null;
+            try
+            {
+                if (image.ImageData.Length > 0) bitmap = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(Convert.FromBase64String(image.ImageData)));
+            }
+            catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException or NotSupportedException)
+            {
+                bitmap = null;
+            }
+            cached = Tuple.Create(image.ImageData, bitmap);
+            _images.AddOrUpdate(image, cached);
+        }
+        if (cached.Item2 is not { } picture) return;
+        Point Screen(double x, double y) => _view.ToScreen(image.Transform.Transform(new Point3(x, y, 0)));
+        var (w, h) = (image.Width, image.Height);
+        var topLeft = Screen(0, h);
+        var right = Screen(w, h) - topLeft;
+        var down = Screen(0, 0) - topLeft;
+        if (Math.Abs(right.X * down.Y - right.Y * down.X) < 1) return; // edge-on
+        var (pw, ph) = (picture.PixelSize.Width, picture.PixelSize.Height);
+        var m = new Matrix(right.X / pw, right.Y / pw, down.X / ph, down.Y / ph, topLeft.X, topLeft.Y);
+        using (dc.PushTransform(m))
+            dc.DrawImage(picture, new Rect(0, 0, pw, ph));
+    }
+
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Toolpath, ToolpathRaster> _toolpathRasters = [];
 
     private double RenderScaling =>TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
@@ -987,6 +1023,7 @@ public sealed partial class DrawingView : Control, IToolHost
                 if (ent.Hidden) continue;
                 var selected = session.IsSelected(ent) || (highlightIds?.Contains(ent.Id) ?? false);
                 if (layer.IsClamp) DrawClamp(dc, ent, LayerColour(layer, anySelected), layer.ClampHeight, tol);
+                if (ent is ImageEntity image) DrawImage(dc, image);
                 // A sketch of which only some outlines are selected (or machined by the operation shown): those stand out.
                 if (selected && ent is SketchEntity sketch && ChosenOutlines(sketch) is { } chosen)
                 {

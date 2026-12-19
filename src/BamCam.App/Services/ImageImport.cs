@@ -57,6 +57,43 @@ public static class ImageImport
     public static float[,] LoadGray(string path, int maxSide = 2000)
     {
         using var original = SKBitmap.Decode(path) ?? throw new InvalidDataException("Unsupported or damaged image file.");
+        return Gray(original, maxSide);
+    }
+
+    /// <summary>An encoded image (PNG, JPEG, ...) as brightness, as <see cref="LoadGray"/>; null when it cannot be read.</summary>
+    public static float[,]? DecodeGray(byte[] data)
+    {
+        using var bitmap = SKBitmap.Decode(data);
+        return bitmap == null ? null : Gray(bitmap, int.MaxValue);
+    }
+
+    /// <summary>
+    /// An image file for an image object of the drawing: scaled down to <paramref name="maxSide"/> pixels and encoded
+    /// as PNG (so that drawings stay small and any format reads back), with its size in pixels.
+    /// </summary>
+    public static (byte[] Png, int Width, int Height) LoadForDrawing(string path, int maxSide = 1500)
+    {
+        using var original = SKBitmap.Decode(path) ?? throw new InvalidDataException("Unsupported or damaged image file.");
+        var bitmap = original;
+        if (Math.Max(original.Width, original.Height) > maxSide)
+        {
+            var f = (double)maxSide / Math.Max(original.Width, original.Height);
+            bitmap = original.Resize(new SKImageInfo(Math.Max(1, (int)(original.Width * f)), Math.Max(1, (int)(original.Height * f))), SKFilterQuality.Medium) ?? original;
+        }
+        try
+        {
+            using var image = SKImage.FromBitmap(bitmap);
+            using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+            return (png.ToArray(), bitmap.Width, bitmap.Height);
+        }
+        finally
+        {
+            if (!ReferenceEquals(bitmap, original)) bitmap.Dispose();
+        }
+    }
+
+    private static float[,] Gray(SKBitmap original, int maxSide)
+    {
         var bitmap = original;
         if (Math.Max(original.Width, original.Height) > maxSide)
         {

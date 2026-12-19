@@ -142,6 +142,9 @@ public static class MillingSimulation
             VEngraveOp v => new SimTool(v.TipDiameter.Value / 2 + (Math.Abs(v.StockSurface.Value - v.TargetDepth.Value) + 0.5)
                 * Math.Tan(Angles.ToRadians(Math.Clamp(v.VAngle.Value, 1, 179) / 2)), ToolProfile.VCutter, veeAngle: v.VAngle.Value, tipRadius: v.TipDiameter.Value / 2),
             Profile3DOp p3 => new SimTool(radius, p3.ToolProfile.Value, p3.CornerRadius.Value),
+            // Photo engraving: the V-bit as wide as its cone at the deepest groove.
+            PhotoEngraveOp photo => new SimTool(photo.MaxGrooveWidth / 2 + 0.5 * Math.Tan(Angles.ToRadians(Math.Clamp(photo.VBitAngle.Value, 1, 179) / 2)),
+                ToolProfile.VCutter, veeAngle: photo.VBitAngle.Value),
             // Plasma: every cut goes through the sheet, as wide as the kerf.
             PlasmaOp plasma => new SimTool(Math.Max(plasma.KerfWidth.Value, 0.01) / 2, ToolProfile.EndMill) { Through = true },
             _ => new SimTool(radius, op.ToolProfile.Value, veeAngle: ToolVeeAngle(doc, op)),

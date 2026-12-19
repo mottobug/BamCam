@@ -10,6 +10,8 @@ public partial class MainWindow
     private void InitScripts()
     {
         ScriptEntity.Runner = ScriptRunner.Run;
+        // Image objects (photo engraving) read their pictures with the image library of the application.
+        ImageEntity.Decoder = Services.ImageImport.DecodeGray;
         ScriptEntity.IsAllowed = hash => _settings.ApprovedScripts.Contains(hash) || _triedScripts.Contains(hash);
     }
 

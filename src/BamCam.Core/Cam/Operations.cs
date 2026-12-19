@@ -287,6 +287,7 @@ public static class MachineOpFactory
         "BamCamThreadMill" => new ThreadMillOp(),
         "BamCamHelixProfile" => new HelixProfileOp(),
         "BamCamLollipopEngrave" => new LollipopEngraveOp(),
+        "BamCamPhotoEngrave" => new PhotoEngraveOp(),
         "BamCamTap" => new TapOp(),
         "BamCamFaceMilling" => new FaceMillingOp(),
         _ => null,

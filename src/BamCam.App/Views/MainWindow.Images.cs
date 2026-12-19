@@ -48,6 +48,35 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>
+    /// File ▸ Import Image ▸ As Photo: the picture as an image object in the drawing (lower left corner at the origin,
+    /// the width asked for), for the photo engraving with a V-bit.
+    /// </summary>
+    private async void ImportPhoto()
+    {
+        if (await PickImage() is not { } path) return;
+        try
+        {
+            var (png, w, h) = ImageImport.LoadForDrawing(path);
+            var width = await Dialogs.PromptNumber(this, T("Import Photo"), F("{0}: {1} x {2} pixels. Width in the drawing:", Path.GetFileName(path), w, h), 100);
+            if (width is not { } wd || wd <= 0) return;
+            var image = new ImageEntity
+            {
+                Width = wd, FileName = Path.GetFileName(path), PixelWidth = w, PixelHeight = h,
+                ImageData = Convert.ToBase64String(png),
+            };
+            _session.Execute(T("Import photo"), () => _session.Document.AddEntity(image));
+            _session.Select([image]);
+            Log(F("Photo {0}: {1} x {2}. Select it and use Machining > Photo Engrave (V-Bit).", Path.GetFileName(path),
+                image.Width.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture), image.Height.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture)));
+            View.ZoomToFit();
+        }
+        catch (Exception ex)
+        {
+            Log(F("Error opening {0}: {1}", path, ex.Message));
+        }
+    }
+
     /// <summary>File ▸ Import Image ▸ Trace Outlines: the outlines of dark (or light) areas become closed polylines or splines.</summary>
     private async void TraceImage()
     {
