@@ -69,7 +69,15 @@ public sealed class AppSettings
     [Category("Colors"), DisplayName("Toolpath Arc Color")] public RgbColor ToolpathArcColor { get; set; } = new(0, 220, 0);
     [Category("Colors"), DisplayName("Toolpath Rapid Color")] public RgbColor ToolpathRapidColor { get; set; } = new(255, 69, 0);
     [Category("Colors"), DisplayName("Cut Width Color")] public RgbColor CutWidthColor { get; set; } = new(0, 139, 139);
-    [Category("Colors"), DisplayName("Default Layer Color")] public RgbColor DefaultLayerColor { get; set; } = RgbColor.DefaultLayer;
+    [Category("Colors"), DisplayName("Default Layer Color"),
+     Description("Colour of the layers of new drawings and of new layers. Light grey stands apart from the red and green axes; CamBam's yellow green (127,255,0) is close to the green Y axis.")]
+    public RgbColor DefaultLayerColor { get; set; } = NewLayerColor;
+
+    /// <summary>The default colour of new layers: light grey, apart from the axes (CamBam's yellow green was all but the Y axis).</summary>
+    public static readonly RgbColor NewLayerColor = new(220, 220, 220);
+
+    /// <summary>1 once the layer colour of settings saved before light grey was the default has been looked at.</summary>
+    [Browsable(false)] public int LayerColorVersion { get; set; }
 
     // ---- Grid ----
     [Category("Grid"), DisplayName("Grid Info (Metric)")]
@@ -236,6 +244,13 @@ public sealed class AppSettings
     /// <summary>Repairs values that would break the UI (from hand-edited or older files).</summary>
     public void Sanitize()
     {
+        // Settings saved while yellow green was the default layer colour: still that default, they get light grey once;
+        // a colour chosen in the options stays.
+        if (LayerColorVersion < 1)
+        {
+            if (DefaultLayerColor == RgbColor.DefaultLayer) DefaultLayerColor = NewLayerColor;
+            LayerColorVersion = 1;
+        }
         GridMetric ??= new AppSettings().GridMetric;
         GridInches ??= new AppSettings().GridInches;
         foreach (var g in new[] { GridMetric, GridInches })

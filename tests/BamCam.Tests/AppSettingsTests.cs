@@ -15,6 +15,24 @@ public class AppSettingsTests : IDisposable
     }
 
     [Fact]
+    public void The_old_yellow_green_layer_colour_becomes_light_grey_once()
+    {
+        Directory.CreateDirectory(_dir);
+        // Saved before light grey was the default: still CamBam's yellow green.
+        File.WriteAllText(FilePath, """{ "DefaultLayerColor": "127,255,0" }""");
+        var old = AppSettings.Load(FilePath, out _);
+        Assert.Equal(AppSettings.NewLayerColor, old.DefaultLayerColor);
+        Assert.Equal(new AppSettings().DefaultLayerColor, AppSettings.NewLayerColor);
+
+        // Chosen again afterwards, or another colour chosen before: it stays.
+        old.DefaultLayerColor = RgbColor.DefaultLayer;
+        old.Save(FilePath);
+        Assert.Equal(RgbColor.DefaultLayer, AppSettings.Load(FilePath, out _).DefaultLayerColor);
+        File.WriteAllText(FilePath, """{ "DefaultLayerColor": "255,0,255" }""");
+        Assert.Equal(new RgbColor(255, 0, 255), AppSettings.Load(FilePath, out _).DefaultLayerColor);
+    }
+
+    [Fact]
     public void Settings_survive_save_and_load()
     {
         var s = new AppSettings

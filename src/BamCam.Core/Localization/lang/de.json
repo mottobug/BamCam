@@ -1323,6 +1323,7 @@
   "Toolpath Rapid Color": "Farbe Eilgänge",
   "Cut Width Color": "Farbe Schnittbreite",
   "Default Layer Color": "Standard-Layerfarbe",
+  "Colour of the layers of new drawings and of new layers. Light grey stands apart from the red and green axes; CamBam's yellow green (127,255,0) is close to the green Y axis.": "Farbe der Layer neuer Zeichnungen und neuer Layer. Hellgrau hebt sich von der roten und der grünen Achse ab; das Gelbgrün von CamBam (127,255,0) liegt nahe an der grünen Y-Achse.",
   "Grid Info (Metric)": "Raster (metrisch)",
   "Grid Info (Inches)": "Raster (Zoll)",
   "Major Scale": "Grobes Raster",
