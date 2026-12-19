@@ -30,8 +30,8 @@ caption de: Die Kugel hat 3 mm, die Linie wird von vorn auf die Dose gelegt | en
 property ToolDiameter 3
 property ClearancePlane 25
 property Direction Front
-caption de: Graviert wird 0,3 mm tief, senkrecht zur Oberfläche gemessen | en: It engraves 0.3 mm deep, measured square to the surface
 say de: Graviert wird 0,3 Millimeter tief, senkrecht zur Oberfläche gemessen | en: It engraves 0.3 millimeters deep, measured square to the surface
+caption de: Graviert wird 0,3 mm tief, senkrecht zur Oberfläche gemessen | en: It engraves 0.3 mm deep, measured square to the surface
 property EngraveDepth 0.3
 caption de: Ein Hals von 2 mm, 8 mm lang, darüber ein Schaft von 6 mm | en: A neck of 2 mm, 8 mm long, above it a shank of 6 mm
 property NeckDiameter 2

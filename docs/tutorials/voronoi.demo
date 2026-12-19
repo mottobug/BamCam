@@ -13,16 +13,16 @@ open ../../examples_to_test/Voronoi (video).cb
 zoom
 caption de: Das Community-Plugin Voronoi-Muster von Geoffrey Roy füllt eine geschlossene Form mit Zellen | en: The community plugin Voronoi Pattern by Geoffrey Roy fills a closed shape with cells
 wait 0.5
-caption de: Hier eine Platte von 120 mal 80 mm mit runden Ecken: sie auswählen | en: Here a panel of 120 by 80 mm with rounded corners: select it
 say de: Hier eine Platte von 120 mal 80 Millimetern mit runden Ecken: sie auswählen | en: Here a panel of 120 by 80 millimeters with rounded corners: select it
+caption de: Hier eine Platte von 120 mal 80 mm mit runden Ecken: sie auswählen | en: Here a panel of 120 by 80 mm with rounded corners: select it
 click 60,0
 wait 0.5
 
 caption de: Dann Plugins, Voronoi-Muster: ein Fenster mit den Werten und einer Vorschau | en: Then Plugins, Voronoi Pattern: a window with the values and a preview
 menu de: Plugins > Voronoi-Muster... | en: Plugins > Voronoi Pattern...
 wait 0.5
-caption de: Die Ausgangspunkte liegen auf einem Sechseckraster, 14 mm auseinander | en: The seed points lie on a hexagonal grid, 14 mm apart
 say de: Die Ausgangspunkte liegen auf einem Sechseckraster, 14 Millimeter auseinander | en: The seed points lie on a hexagonal grid, 14 millimeters apart
+caption de: Die Ausgangspunkte liegen auf einem Sechseckraster, 14 mm auseinander | en: The seed points lie on a hexagonal grid, 14 mm apart
 value Grid Hexagonal
 value Spacing 14
 caption de: Ohne Zufallsversatz entstehen regelmäßige Waben | en: Without perturbation they make a regular honeycomb
@@ -32,8 +32,8 @@ caption de: Mit Zufallsversatz werden die Zellen unregelmäßig, wie gewachsen |
 value Perturbation 0.6
 value Seed 7
 wait 1
-caption de: Mit einer Stegbreite von 3 mm werden die Zellen zu Taschen mit Stegen dazwischen | en: With a border thickness of 3 mm the cells become pockets with walls between them
 say de: Mit einer Stegbreite von 3 Millimetern werden die Zellen zu Taschen mit Stegen dazwischen | en: With a border thickness of 3 millimeters the cells become pockets with walls between them
+caption de: Mit einer Stegbreite von 3 mm werden die Zellen zu Taschen mit Stegen dazwischen | en: With a border thickness of 3 mm the cells become pockets with walls between them
 value Thickness 3
 caption de: Zu kleine Zellen am Rand lässt die Mindestgröße weg | en: The minimum size leaves out cells at the edge that are too small
 value MinimumSize 5
@@ -45,8 +45,8 @@ caption de: Die Zellen liegen auf einer neuen Ebene und sind ausgewählt | en: T
 wait 1
 highlight none
 
-caption de: Gleich eine Tasche daraus: Bearbeitung, Tasche, mit einem 3-mm-Fräser, 3 mm tief | en: Make a pocket of them right away: Machining, Pocket, with a 3 mm tool, 3 mm deep
 say de: Gleich eine Tasche daraus: Bearbeitung, Tasche, mit einem 3-Millimeter-Fräser, 3 Millimeter tief | en: Make a pocket of them right away: Machining, Pocket, with a 3 millimeter tool, 3 millimeters deep
+caption de: Gleich eine Tasche daraus: Bearbeitung, Tasche, mit einem 3-mm-Fräser, 3 mm tief | en: Make a pocket of them right away: Machining, Pocket, with a 3 mm tool, 3 mm deep
 menu Machining > Pocket
 property ToolDiameter 3
 property TargetDepth -3

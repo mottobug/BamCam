@@ -21,8 +21,8 @@ caption de: Diesen Pfeil auswählen | en: Select this arrow
 click 20,10
 wait 0.5
 
-caption de: Dann Plugins, Inlay-Pfad, mit dem Durchmesser des Fräsers: 6 mm | en: Then Plugins, Inlay Path, with the diameter of the cutter: 6 mm
 say de: Dann Plugins, Inlay-Pfad, mit dem Durchmesser des Fräsers: 6 Millimeter | en: Then Plugins, Inlay Path, with the diameter of the cutter: 6 millimeters
+caption de: Dann Plugins, Inlay-Pfad, mit dem Durchmesser des Fräsers: 6 mm | en: Then Plugins, Inlay Path, with the diameter of the cutter: 6 mm
 answer 6
 menu de: Plugins > Inlay-Pfad... | en: Plugins > Inlay Path...
 wait 1
@@ -35,8 +35,8 @@ caption de: Der Inlay-Pfad liegt auf einer neuen Ebene und ist ausgewählt | en:
 wait 1
 highlight none
 
-caption de: Für die Tasche ein Profil innen, mit demselben 6-mm-Fräser | en: For the pocket a profile inside, with the same 6 mm cutter
 say de: Für die Tasche ein Profil innen, mit demselben 6-Millimeter-Fräser | en: For the pocket a profile inside, with the same 6 millimeter cutter
+caption de: Für die Tasche ein Profil innen, mit demselben 6-mm-Fräser | en: For the pocket a profile inside, with the same 6 mm cutter
 menu Machining > Profile
 property InsideOutside Inside
 property ToolDiameter 6

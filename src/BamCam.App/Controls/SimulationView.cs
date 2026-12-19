@@ -110,6 +110,10 @@ public sealed class SimulationView : Control
     private bool _fine;
     private DispatcherTimer? _fineTimer;
 
+    /// <summary>Always the full grid at all pixels: a recording (demo mode) draws every frame itself, and would else
+    /// only ever get the coarse picture.</summary>
+    public static bool AlwaysFine { get; set; }
+
     private void FineLater()
     {
         _fineTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) =>
@@ -217,7 +221,7 @@ public sealed class SimulationView : Control
         _fine = false;
         // While the view moves or the simulation plays: half the pixels each way, drawn larger; once it rests, the full
         // picture follows.
-        var quick = !fine && _turned == null;
+        var quick = !fine && !AlwaysFine && _turned == null;
         _renderScale = quick ? 0.5 : 1;
         var (rw, rh) = quick ? (Math.Max(2, w / 2), Math.Max(2, h / 2)) : (w, h);
         ref var bitmap = ref quick ? ref _quickBitmap : ref _bitmap;
@@ -232,9 +236,20 @@ public sealed class SimulationView : Control
             else
             {
                 var nodes = quick ? QuickNodes : FineNodes;
-                (pixels, toolLines) = Rotary is { } rotary
-                    ? DrawTurned(CachedRotaryModel(_field!, rotary, nodes), rw, rh, RotaryTool(rotary))
-                    : Draw(_field!, rw, rh, nodes);
+                if (Rotary is { } rotary)
+                    (pixels, toolLines) = DrawTurned(CachedRotaryModel(_field!, rotary, nodes), rw, rh, RotaryTool(rotary));
+                else if (quick)
+                    (pixels, toolLines) = Draw(_field!, rw, rh, nodes);
+                else
+                {
+                    // At rest: twice the pixels each way, then each 2 x 2 averaged. Fine grooves (an engraving) a few
+                    // pixels apart then show their mean brightness instead of stripes of top and wall.
+                    _renderScale = 2;
+                    var (big, lines) = Draw(_field!, rw * 2, rh * 2, nodes);
+                    _renderScale = 1;
+                    pixels = HalfSize(big, rw, rh);
+                    toolLines = lines.Select(l => (l.Item1 / 2, l.Item2 / 2)).ToList();
+                }
                 if (quick) FineLater();
             }
         }
@@ -317,7 +332,12 @@ public sealed class SimulationView : Control
     {
         // Display grid: at most about maxNodes x maxNodes nodes; each node shows the lowest cell of its block, so that
         // narrow grooves stay visible. The heights may change meanwhile (simulation thread): copied once here.
-        var step = Math.Max(1, (int)Math.Ceiling(Math.Max(f.Nx, f.Ny) / (double)maxNodes));
+        // Not finer than the pixels the longer side of the stock covers: with several cells to a pixel, each pixel showed
+        // whichever little triangle it hit, a flat top or a steep groove wall, and close grooves (a photo engraving)
+        // turned into dots. Zoomed in, the grid gets finer again.
+        var pixelsAcross = _zoom * 0.8 * Math.Min(width, height);
+        maxNodes = Math.Min(maxNodes, Math.Max(16, (int)Math.Ceiling(pixelsAcross)));
+        var step =Math.Max(1, (int)Math.Ceiling(Math.Max(f.Nx, f.Ny) / (double)maxNodes));
         var nx = (f.Nx - 1) / step + 1;
         var ny = (f.Ny - 1) / step + 1;
         var z = new float[nx * ny];
@@ -368,8 +388,12 @@ public sealed class SimulationView : Control
             var depth = -ry * sp + zz * cp;
             return (width / 2.0 + _pan.X * _renderScale + rx * scale, height / 2.0 + _pan.Y * _renderScale - up * scale, depth);
         }
-        // Light from the viewer, a little from the upper left (world coordinates of the view axes).
+        // Two lights. One from straight above the stock (below it when the view looks at the underside): slopes are the
+        // darker the steeper they are, so the walls of V grooves show dark, as on the real piece, and an engraving shows
+        // its picture. A weaker one from the viewer, a little from the upper left (world coordinates of the view axes),
+        // so that walls and the sides of the stock stay visible.
         (double X, double Y, double Z) toViewer = (-sy * sp, -cy * sp, cp), up = (sy * cp, cy * cp, sp), right = (cy, -sy, 0);
+        var above = cp >= 0 ? 1.0 : -1.0;
         var light = Normalize(0.8 * toViewer.X + 0.4 * up.X - 0.3 * right.X, 0.8 * toViewer.Y + 0.4 * up.Y - 0.3 * right.Y,
             0.8 * toViewer.Z + 0.4 * up.Z - 0.3 * right.Z);
 
@@ -386,10 +410,16 @@ public sealed class SimulationView : Control
         for (var i = 0; i < nx; i++)
             projected[j * nx + i] = Project(i * cell, j * cell, z[j * nx + i]);
 
-        int Shade(double nx_, double ny_, double nz, (int R, int G, int B) baseColor)
+        // Cavities (grooves, engravings) darker, as shadows: lit almost from the viewer they would hardly show.
+        var shadow = Cavities(z, nx, ny, cell, MillimetersPerUnit);
+
+        int Shade(double nx_, double ny_, double nz, (int R, int G, int B) baseColor, double dim = 0)
         {
             var n = Normalize(nx_, ny_, nz);
-            var lambert = 0.35 + 0.65 * Math.Max(0, n.X * light.X + n.Y * light.Y + n.Z * light.Z);
+            // From above squared: a slope of 60° (the wall of a 60° V-bit groove) gets a quarter of the light of a flat face.
+            var fromAbove = Math.Max(0, n.Z * above);
+            var fromViewer = Math.Max(0, n.X * light.X + n.Y * light.Y + n.Z * light.Z);
+            var lambert = (0.25 + 0.4 * fromAbove * fromAbove + 0.45 * fromViewer) * (1 - CavityShade * dim);
             return Argb((int)(baseColor.R * lambert), (int)(baseColor.G * lambert), (int)(baseColor.B * lambert));
         }
 
@@ -435,7 +465,8 @@ public sealed class SimulationView : Control
             if (z[a] <= under[a] + Through && z[b] <= under[b] + Through && z[c] <= under[c] + Through && z[d] <= under[d] + Through) continue;
             var dzdx = (z[b] + z[d] - z[a] - z[c]) / (2 * cell);
             var dzdy = (z[c] + z[d] - z[a] - z[b]) / (2 * cell);
-            var color = Shade(-dzdx, -dzdy, 1, ColorOf(Deviation(a, b, c, d), f));
+            var color = Shade(-dzdx, -dzdy, 1, ColorOf(Deviation(a, b, c, d), f),
+                shadow == null ? 0 : (shadow[a] + shadow[b] + shadow[c] + shadow[d]) / 4);
             Triangle(projected[a], projected[b], projected[d], color);
             Triangle(projected[a], projected[d], projected[c], color);
             // The underside, seen from below (only when the view is turned under the stock, or through a hole).
@@ -481,6 +512,73 @@ public sealed class SimulationView : Control
             lines.RemoveAll(l => !double.IsFinite(l.Item1.X + l.Item1.Y + l.Item2.X + l.Item2.Y));
         }
         return (pixels, lines);
+    }
+
+    /// <summary>A picture of 2w x 2h pixels at w x h, each pixel the mean of its 2 x 2 (opaque BGRA).</summary>
+    private static int[] HalfSize(int[] big, int w, int h)
+    {
+        var result = new int[w * h];
+        var bw = w * 2;
+        Parallel.For(0, h, y =>
+        {
+            for (var x = 0; x < w; x++)
+            {
+                int r = 0, g = 0, b = 0;
+                var k = 2 * y * bw + 2 * x;
+                foreach (var p in (ReadOnlySpan<int>)[big[k], big[k + 1], big[k + bw], big[k + bw + 1]])
+                {
+                    r += (p >> 16) & 0xFF;
+                    g += (p >> 8) & 0xFF;
+                    b += p & 0xFF;
+                }
+                result[y * w + x] = Argb(r / 4, g / 4, b / 4);
+            }
+        });
+        return result;
+    }
+
+    /// <summary>Drawing units per millimetre is 1 / this: the size of the surroundings a cavity is measured against.</summary>
+    public double MillimetersPerUnit { get; set; } = 1;
+
+    // How far round a node its surroundings reach, how deep below their mean a node is fully in shadow (both in mm), and
+    // how much darker it then is.
+    private const double CavityRadius = 1.5, CavityDepth = 0.8, CavityShade = 0.4;
+
+    /// <summary>
+    /// How much each node lies in a cavity, 0 … 1: how far it is below the mean height of the square round it (about
+    /// <see cref="CavityRadius"/> each way). Grooves and engravings show dark, like shadows; a large flat floor does not
+    /// (only near its walls a little). Null when a node is wider than the surroundings.
+    /// </summary>
+    private static float[]? Cavities(float[] z, int nx, int ny, double cell, double mmPerUnit)
+    {
+        var unitsPerMm = 1 / Math.Max(mmPerUnit, 1e-9);
+        var r = (int)Math.Round(CavityRadius * unitsPerMm / cell);
+        if (r < 1) return null;
+        // Summed heights: the mean of any rectangle in four lookups.
+        var sum = new double[(nx + 1) * (ny + 1)];
+        for (var j = 0; j < ny; j++)
+        {
+            double row = 0;
+            for (var i = 0; i < nx; i++)
+            {
+                row += z[j * nx + i];
+                sum[(j + 1) * (nx + 1) + i + 1] = sum[j * (nx + 1) + i + 1] + row;
+            }
+        }
+        var depth = CavityDepth * unitsPerMm;
+        var result = new float[nx * ny];
+        Parallel.For(0, ny, j =>
+        {
+            int j0 = Math.Max(0, j - r), j1 = Math.Min(ny, j + r + 1);
+            for (var i = 0; i < nx; i++)
+            {
+                int i0 = Math.Max(0, i - r), i1 = Math.Min(nx, i + r + 1);
+                var total = sum[j1 * (nx + 1) + i1] - sum[j0 * (nx + 1) + i1] - sum[j1 * (nx + 1) + i0] + sum[j0 * (nx + 1) + i0];
+                var mean = total / ((i1 - i0) * (j1 - j0));
+                result[j * nx + i] = (float)Math.Clamp((mean - z[j * nx + i]) / depth, 0, 1);
+            }
+        });
+        return result;
     }
 
     /// <summary>

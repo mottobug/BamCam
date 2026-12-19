@@ -38,6 +38,7 @@ One step per line; `#` starts a comment. Coordinates are drawing coordinates in 
 | `grid on` | Shows the grid of the drawing (a recording starts without it: it reaches far beyond the drawing); `grid off` hides it again |
 | `property ToolDiameter 6` | Sets a property of what the properties show (the name of the property in the code): scrolls to its row, types the value and enters it; a choice by the name of its value in the code (`property MoldHalf Lower`), typed as the list shows it in the language of the video. Without a value (`property Note`) it only scrolls to the row and points at it, also at a value that is only shown |
 | `gcode` | Produces the G-code with the toolbar button (into the recording's folder, without a file dialog) and shows the start of the file |
+| `simresolution Fine` | Sets the resolution of the open simulation window (`Coarse`, `Normal`, `Fine`, `VeryFine`); the simulation starts again |
 | `close` | Closes the windows BamCam opened (the simulation) and the G-code shown |
 | `highlight tree` | Frames a part of the window and dims the rest: `menu`, `toolbar`, `tree`, `properties`, `drawing`, `messages`, `status`; `none` ends it |
 | `wheel x,y 4` | The mouse wheel at a drawing coordinate: steps in (+) or out (−) |

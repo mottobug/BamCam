@@ -44,6 +44,17 @@ public sealed class SimulationWindow : Window
         [("Coarse", 2), ("Normal", 1), ("Fine", 0.5), ("Very fine", 0.25), ("Own size", 0)];
     private readonly ComboBox _resolution = new() { MinWidth = 100 };
 
+    /// <summary>Chooses a resolution by its English name (Coarse, Normal, Fine, VeryFine), as a recording script does;
+    /// the simulation starts again. False for an unknown name.</summary>
+    public bool SelectResolution(string name)
+    {
+        var index = Array.FindIndex(Resolutions, r => r.Factor > 0
+            && string.Equals(r.Text.Replace(" ", ""), name.Replace(" ", ""), StringComparison.OrdinalIgnoreCase));
+        if (index < 0) return false;
+        _resolution.SelectedIndex = index;
+        return true;
+    }
+
     // Above the target by more than this: rest material; below it: cut too deep (half a cell, set with the field).
     private readonly TextBlock _restNote = new() { TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Brushes.DimGray };
     private readonly Button _play = new() { Content = "▷", MinWidth = 36 };
@@ -96,6 +107,10 @@ public sealed class SimulationWindow : Window
         _doc = doc;
         _toolpaths = toolpaths;
         _addSurface = addSurface;
+        _view.MillimetersPerUnit = doc.Units switch
+        {
+            DrawingUnits.Inches => 25.4, DrawingUnits.Thousandths => 0.0254, DrawingUnits.Centimeters => 10, DrawingUnits.Meters => 1000, _ => 1,
+        };
         Title = T("3D Simulation");
         Width = 1100;
         Height = 740;

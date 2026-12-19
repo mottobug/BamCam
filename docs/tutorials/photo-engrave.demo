@@ -1,0 +1,62 @@
+# BamCam tutorial: photo engraving with a V-bit – a picture as an image object, engraved in grooves that are deeper
+# where it is darker: lines, a spiral and waves, with the simulation.
+# Steps: see docs/tutorials/README.md. The picture is made by BamCam's tests (no third-party content).
+
+title de: Foto-Gravur mit dem V-Fräser | en: Photo engraving with a V-bit
+order 22
+size 1280 720
+fps 25
+pace 1.4
+
+open ../../examples_to_test/Photo engrave (video).cb
+zoom
+caption de: Mit der Foto-Gravur graviert BamCam ein Bild mit einem V-Fräser in Rillen | en: With the photo engraving BamCam engraves a picture with a V-bit in grooves
+wait 0.5
+say de: Das Bild kommt mit Datei, Bild importieren, Als Foto in die Zeichnung, hier 120 Millimeter breit | en: The picture comes into the drawing with File, Import Image, As Photo, here 120 millimeters wide
+caption de: Das Bild kommt mit Datei, Bild importieren, Als Foto in die Zeichnung, hier 120 mm breit | en: The picture comes into the drawing with File, Import Image, As Photo, here 120 mm wide
+wait 0.5
+caption de: Das Bild auswählen | en: Select the picture
+click 60,0
+wait 0.5
+
+caption de: Dann Bearbeitung, Foto-Gravur: dunkle Stellen werden tief und damit breit, helle flach | en: Then Machining, Photo Engrave: dark parts become deep and so wide, light ones shallow
+menu Machining > Photo Engrave (V-Bit)
+caption de: Die Rillen liegen 1,5 mm auseinander | en: The grooves are 1.5 mm apart
+property LineSpacing 1.5
+property Resolution 0.15
+caption de: Die maximale Tiefe steht auf Auto: bei Schwarz füllt die breiteste Rille genau den Abstand | en: The maximum depth is Auto: at black the widest groove just fills the spacing
+property MaxDepth
+property MaxGrooveWidth
+wait 1
+caption de: Die Tonwertkorrektur macht die Rillen so breit, wie das Auge sie braucht: Mitteltöne werden nicht zu hell | en: The tone correction makes the grooves as wide as the eye needs them: mid tones do not come out too light
+property ToneCorrection
+wait 1
+button Generate toolpaths (Ctrl+T)
+wait 1.5
+axis ISO
+wheel 30,40 3
+caption de: Schräg von oben sieht man es: die Rillen laufen hin und zurück, ihre Tiefe folgt der Helligkeit | en: Seen from an angle: the grooves run back and forth, their depth follows the brightness
+wait 1.5
+axis XY
+zoom
+
+caption de: Die Simulation zeigt die Rillen: wo das Bild dunkel ist, sind sie tief und breit | en: The simulation shows the grooves: where the picture is dark they are deep and wide
+button 3D simulation (Ctrl+Shift+T)
+simresolution Fine
+wait 14
+close
+
+caption de: Andere Muster: eine Spirale von der Mitte nach außen | en: Other patterns: a spiral from the centre outwards
+property Pattern Spiral
+button Generate toolpaths (Ctrl+T)
+wait 2
+caption de: Oder Wellenlinien | en: Or wavy lines
+property Pattern Waves
+button Generate toolpaths (Ctrl+T)
+wait 2
+caption de: Gamma über 1 hellt die Mitteltöne auf, Invertieren macht Hell tief statt Dunkel | en: A gamma above 1 makes the mid tones lighter, Invert makes light deep instead of dark
+property Gamma 1.2
+button Generate toolpaths (Ctrl+T)
+wait 1.5
+caption de: Auf einer hellen Platte mit dunkel ausgelegten Rillen entsteht so das Bild | en: On a light board with the grooves filled dark this makes the picture
+wait 1.5

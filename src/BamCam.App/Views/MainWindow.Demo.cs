@@ -119,6 +119,8 @@ public partial class MainWindow
         Tr.SetLanguage(language);
         _demoLanguage = language;
         _demoTitle = Path.GetFileNameWithoutExtension(script);
+        // Every frame is drawn by Snap: the simulation would else always show its coarse picture while it moves.
+        BamCam.App.Controls.SimulationView.AlwaysFine = true;
         Directory.CreateDirectory(_demoOut);
         foreach (var old in Directory.GetFiles(_demoOut, "f*.png")) File.Delete(old);
         if (Directory.Exists(Path.Combine(_demoOut, "speech"))) Directory.Delete(Path.Combine(_demoOut, "speech"), recursive: true);
@@ -284,6 +286,16 @@ public partial class MainWindow
                     await Task.Delay(200);
                     Snap(0.3);
                     break;
+                case "simresolution":
+                {
+                    // simresolution Coarse|Normal|Fine|VeryFine: the resolution of the open simulation window.
+                    var simulation = OwnedWindows.OfType<SimulationWindow>().FirstOrDefault()
+                        ?? throw new FormatException("No simulation window open for 'simresolution'.");
+                    if (!simulation.SelectResolution(arg)) throw new FormatException($"Unknown simulation resolution '{arg}'.");
+                    await Task.Delay(200);
+                    Snap(0.5 * _demoPace);
+                    break;
+                }
                 case "sketch":
                     NewSketch();
                     await Task.Delay(300);
