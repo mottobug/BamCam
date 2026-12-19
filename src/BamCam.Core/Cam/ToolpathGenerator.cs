@@ -263,7 +263,12 @@ internal sealed class GenContext
     public IEnumerable<(Entity Entity, Path2 Path)> SourcePaths()
     {
         var mt = Op.MOPTransform.Value;
-        foreach (var (e, p) in Op.SourcePaths(Doc, id => Warnings.Add(Tr.F("{0}: drawing object {1} not found.", Op.Name, id))))
+        void Warn(string text)
+        {
+            if (!Warnings.Contains(text)) Warnings.Add(text);
+        }
+        foreach (var (e, p) in Op.SourcePaths(Doc, id => Warn(Tr.F("{0}: drawing object {1} not found.", Op.Name, id)),
+                     id => Warn(Tr.F("{0}: the outlines chosen of sketch {1} are no longer in it (their edges were deleted in the sketch). Choose the objects again: Primitive IDs [...].", Op.Name, id))))
             yield return (e, mt.IsIdentity ? p : p.Transformed(mt));
     }
 

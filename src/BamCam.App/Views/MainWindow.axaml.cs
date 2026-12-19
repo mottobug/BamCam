@@ -42,6 +42,8 @@ public partial class MainWindow : Window
         {
             _treeFocus = null; // a new selection in the drawing shows in the tree again
             SyncTreeSelection();
+            // Objects picked in the drawing tree count for the objects of an operation as well: the prompt says how many.
+            if (View.Tool is Drawing.PickObjectsTool pick) View.SetPrompt(pick.Prompt);
             _numericTransform?.SelectionChanged();
         };
         _session.InspectedChanged += (_, _) =>

@@ -8,12 +8,16 @@ namespace BamCam.App.Drawing;
 
 /// <summary>
 /// Re-selection of the drawing objects of a machining operation (Primitive IDs [...] / Select Drawing Objects):
-/// the current objects start selected; click, Ctrl+click and window selection change the set.
-/// Enter or a middle click applies, Esc (or switching to another tool) cancels.
+/// the current objects start selected; click, Ctrl+click and window selection change the set, in the drawing or in the
+/// drawing tree (an object, or a layer for all its objects). Enter or a middle click applies, Esc (or switching to
+/// another tool) cancels.
 /// </summary>
 public sealed class PickObjectsTool(string operationName, Action<IReadOnlyCollection<Entity>> apply, Action cancel) : SelectTool
 {
     private bool _done;
+
+    /// <summary>Enter and Esc reach it also when the drawing tree has the focus (after picking there).</summary>
+    public override bool WantsPlainKeys => true;
 
     public override string Prompt =>
         F("{0}: {1} object(s) selected. Click / Ctrl+click / window to change, Enter or middle click = apply, Esc = cancel",

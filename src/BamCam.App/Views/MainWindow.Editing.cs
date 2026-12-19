@@ -162,7 +162,7 @@ public partial class MainWindow
 
     /// <summary>The chosen outlines and edges of a sketch (keys of <see cref="SketchEntity.ChosenPaths"/>) as an operation keeps them.</summary>
     private static IEnumerable<ContourRef> ContourRefs(SketchEntity sketch, IEnumerable<int> keys) =>
-        keys.Select(k => ContourRef.FromKey(sketch.Id, k));
+        ContourRef.ForKeys(sketch, keys);
 
     /// <summary>After editing Primitive IDs as text: report ids that are not in the drawing.</summary>
     private void CheckPrimitiveIds(MachineOp op)

@@ -311,6 +311,25 @@ public readonly record struct ContourRef(int Entity, int Geometry, bool Edge = f
     /// <summary>The reference for a key of <see cref="Model.SketchEntity.ChosenPaths"/>.</summary>
     public static ContourRef FromKey(int entity, int key) =>
         Model.SketchEntity.EdgeOf(key) is { } edge ? new ContourRef(entity, edge, true) : new ContourRef(entity, key);
+
+    /// <summary>
+    /// References for chosen outlines and edges of a sketch: an outline by every geometry it is made of, so that it
+    /// stays chosen when one of its edges is deleted in the sketch (an outline by one edge alone got lost with it).
+    /// </summary>
+    public static List<ContourRef> ForKeys(Model.SketchEntity sketch, IEnumerable<int> keys)
+    {
+        var outlines = sketch.Contours();
+        var result = new List<ContourRef>();
+        foreach (var key in keys)
+        {
+            var refs = Model.SketchEntity.EdgeOf(key) == null && outlines.FirstOrDefault(c => c.Key == key) is { Geometry.Count: > 0 } outline
+                ? outline.Geometry.Order().Select(g => new ContourRef(sketch.Id, g))
+                : [FromKey(sketch.Id, key)];
+            foreach (var r in refs)
+                if (!result.Contains(r)) result.Add(r);
+        }
+        return result;
+    }
 }
 
 /// <summary>Marks a <see cref="CamParam{T}"/> property with its file/grid order and category.</summary>
@@ -375,9 +394,10 @@ public abstract class MachineOp
     /// The shapes this operation machines, in drawing coordinates (without <see cref="MOPTransform"/>), each with the
     /// drawing object it comes from, in the order of <see cref="PrimitiveIds"/>. With <see cref="JoinShapes"/> open
     /// shapes whose ends meet are one shape, at the place and with the object of its first piece. Ids not in the
-    /// drawing go to <paramref name="missing"/>.
+    /// drawing go to <paramref name="missing"/>; sketches of which none of the chosen outlines is left (their edges were
+    /// deleted in the sketch) to <paramref name="lostOutlines"/>.
     /// </summary>
-    public IEnumerable<(Entity Entity, Path2 Path)> SourcePaths(CadDocument doc, Action<int>? missing = null)
+    public IEnumerable<(Entity Entity, Path2 Path)> SourcePaths(CadDocument doc, Action<int>? missing = null, Action<int>? lostOutlines = null)
     {
         var all = new List<(Entity Entity, Path2 Path)>();
         foreach (var id in PrimitiveIds)
@@ -387,7 +407,9 @@ public abstract class MachineOp
                 missing?.Invoke(id);
                 continue;
             }
+            var before = all.Count;
             foreach (var p in PathsOf(e)) all.Add((e, p));
+            if (all.Count == before && e is Model.SketchEntity && Contours.Any(c => c.Entity == id)) lostOutlines?.Invoke(id);
         }
         if (!JoinShapes.Value) return all;
 

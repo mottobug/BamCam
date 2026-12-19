@@ -89,6 +89,42 @@ public class SketchContourTests
     }
 
     [Fact]
+    public void A_chosen_outline_is_kept_by_all_its_edges_and_survives_deleting_one()
+    {
+        var (doc, sketch, s, _, _, plate) = Drawing();
+        var key = plate.Min(g => g.Id);
+        var refs = ContourRef.ForKeys(sketch, [key]);
+        Assert.Equal(plate.Select(g => g.Id).Order(), refs.Select(r => r.Geometry));
+        var op = Profile(sketch, InsideOutside.Outside);
+        op.Contours.AddRange(refs);
+        doc.ActivePart.Operations.Add(op);
+
+        // The edge the outline was known by goes: the rest of the plate stays chosen (open now), the holes do not.
+        s.Remove([plate[0].Id]);
+        sketch.SetSketch(s);
+        var path = Assert.Single(op.PathsOf(sketch));
+        Assert.False(path.Closed);
+        Assert.Equal(3, path.SegmentCount);
+    }
+
+    [Fact]
+    public void An_outline_chosen_by_a_deleted_edge_is_reported()
+    {
+        // As drawings saved before: the outline known by one edge only, and that edge deleted in the sketch.
+        var (doc, sketch, s, _, _, plate) = Drawing();
+        var op = Profile(sketch, InsideOutside.Outside);
+        op.Name = "Plate";
+        op.Contours.Add(new ContourRef(sketch.Id, plate[0].Id));
+        doc.ActivePart.Operations.Add(op);
+        s.Remove([plate[0].Id]);
+        sketch.SetSketch(s);
+        Assert.Empty(op.PathsOf(sketch));
+        var warning = Assert.Single(ToolpathGenerator.Generate(doc, op).Warnings);
+        Assert.Contains($"sketch {sketch.Id}", warning);
+        Assert.Contains("Primitive IDs", warning);
+    }
+
+    [Fact]
     public void The_chosen_outline_stays_when_the_sketch_is_changed_and_saved()
     {
         var (doc, sketch, s, big, _, _) = Drawing();

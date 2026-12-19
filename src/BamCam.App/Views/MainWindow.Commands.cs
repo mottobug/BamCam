@@ -932,7 +932,8 @@ public partial class MainWindow
         {
             Log(F("{0} added to {1} ({2} object(s)). Set Target Depth and tool, then generate toolpaths.", o.Name, part.Name, objects.Count));
             if (o.Contours.Count > 0)
-                Log(F("{0}: only the {1} chosen outline(s) of the sketch. Primitive IDs [...] changes them; a sketch selected in the drawing tree is machined whole.", o.Name, o.Contours.Count));
+                Log(F("{0}: only the {1} chosen outline(s) of the sketch. Primitive IDs [...] changes them; a sketch selected in the drawing tree is machined whole.", o.Name,
+                    objects.OfType<SketchEntity>().Where(s => o.Contours.Any(c => c.Entity == s.Id)).Sum(s => o.PathsOf(s).Count())));
         }
         if (groups.Count == 2)
             Log(F("{0} cuts the {1} hole(s) inside, {2} the outline(s) outside: the selection had both.", groups[0].Op.Name, groups[0].Objects.Count, groups[1].Op.Name));

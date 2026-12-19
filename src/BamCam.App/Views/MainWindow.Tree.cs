@@ -185,6 +185,9 @@ public partial class MainWindow
         {
             var tags = SelectedTags().ToList();
             var entities = tags.OfType<Entity>().ToList();
+            // Picking the objects of an operation: a layer stands for all its objects.
+            if (_pickingOp != null && entities.Count == 0 && tags.OfType<Layer>().Any())
+                entities = tags.OfType<Layer>().SelectMany(l => l.Entities).ToList();
             if (entities.Count > 0)
             {
                 _session.Select(entities);
