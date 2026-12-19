@@ -486,8 +486,9 @@ public class ExampleDrawingsTests
 
     /// <summary>
     /// Turning from one sketch: the part of Turning.cb as a fully dimensioned sketch (the outside with the relief groove,
-    /// the face, the bore and the drilling axis), sized by variables. Each operation takes the edges it needs (Alt + click
-    /// in BamCam), facing the whole sketch.
+    /// the face, the bore and the drilling axis), sized by variables, with a collar of 26 instead of 22 and a V groove in
+    /// the face of the collar, turned with Turning Direction Face (issue 63). Each operation takes the edges it needs
+    /// (Alt + click in BamCam), facing the whole sketch.
     /// </summary>
     private static CadDocument TurningSketch()
     {
@@ -500,12 +501,14 @@ public class ExampleDrawingsTests
         [
             new() { Name = "Thread", Expression = "16" }, new() { Name = "ThreadLength", Expression = "18" },
             new() { Name = "Chamfer", Expression = "1" }, new() { Name = "Groove", Expression = "4" },
-            new() { Name = "Neck", Expression = "13" }, new() { Name = "Collar", Expression = "22" },
+            new() { Name = "Neck", Expression = "13" }, new() { Name = "Collar", Expression = "26" },
             new() { Name = "CollarLength", Expression = "12" }, new() { Name = "Body", Expression = "28" },
             new() { Name = "Length", Expression = "56" }, new() { Name = "Stock", Expression = "30" },
             new() { Name = "Bore", Expression = "13" }, new() { Name = "BoreDepth", Expression = "12" },
             new() { Name = "Pilot", Expression = "11" }, new() { Name = "PilotDepth", Expression = "18" },
             new() { Name = "DrillDepth", Expression = "20" },
+            new() { Name = "FaceGroove", Expression = "21" }, new() { Name = "FaceGrooveWidth", Expression = "2" },
+            new() { Name = "FaceGrooveDepth", Expression = "1" },
         ];
         // The vertices: position, and the expressions of their distance from the face (X) and from the axis (Y).
         (Point2 P, string X, string Y)[] v =
@@ -516,9 +519,9 @@ public class ExampleDrawingsTests
             (new(-18, -8), "ThreadLength", "Thread / 2"),                                          // 3 end of the thread
             (new(-18, -6.5), "ThreadLength", "Neck / 2"),                                          // 4 groove
             (new(-22, -6.5), "ThreadLength + Groove", "Neck / 2"),                                 // 5
-            (new(-22, -11), "ThreadLength + Groove", "Collar / 2"),                                // 6 collar
-            (new(-34, -11), "ThreadLength + Groove + CollarLength", "Collar / 2"),                 // 7
-            (new(-37, -14), "ThreadLength + Groove + CollarLength + Body / 2 - Collar / 2", "Body / 2"), // 8 chamfer 45°
+            (new(-22, -13), "ThreadLength + Groove", "Collar / 2"),                                // 6 collar
+            (new(-34, -13), "ThreadLength + Groove + CollarLength", "Collar / 2"),                 // 7
+            (new(-35, -14), "ThreadLength + Groove + CollarLength + Body / 2 - Collar / 2", "Body / 2"), // 8 chamfer 45°
             (new(-56, -14), "Length", "Body / 2"),                                                 // 9
             (new(-56, -15), "Length", "Stock / 2"),                                                // 10
             (new(-12, -6.5), "BoreDepth", "Bore / 2"),                                             // 11 bore
@@ -526,9 +529,14 @@ public class ExampleDrawingsTests
             (new(-18, -5.5), "PilotDepth", "Pilot / 2"),                                           // 13
             (new(0, 0), "0", "0"),                                                                 // 14 axis, at the origin
             (new(-20, 0), "DrillDepth", "0"),                                                      // 15
+            // The V groove in the face of the collar: 90°, from the shoulder (where the outside crosses it) into the collar.
+            (new(-22, -9.5), "ThreadLength + Groove", "FaceGroove / 2 - FaceGrooveWidth / 2"),     // 16
+            (new(-23, -10.5), "ThreadLength + Groove + FaceGrooveDepth", "FaceGroove / 2"),        // 17
+            (new(-22, -11.5), "ThreadLength + Groove", "FaceGroove / 2 + FaceGrooveWidth / 2"),    // 18
         ];
-        // The edges: the face, the outside (with the groove 3-4-5-6), the bore, the drilling axis.
-        int[][] chains = [[0, 1], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [0, 11, 12, 13], [14, 15]];
+        // The edges: the face, the outside (with the groove 3-4-5-6), the bore, the drilling axis, the face groove. The
+        // outside keeps the shoulder of the collar straight (turned first); the face groove is cut into it afterwards.
+        int[][] chains = [[0, 1], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [0, 11, 12, 13], [14, 15], [16, 17, 18]];
         var points = new Dictionary<int, int>(); // vertex -> one sketch point at it
         var edges = new Dictionary<(int, int), BamCam.Core.Sketching.SketchGeometry>();
         // Points that keep the same X (vertical edges) or Y (horizontal edges): one dimension for each such class.
@@ -620,6 +628,16 @@ public class ExampleDrawingsTests
             op.MaxSpindleSpeed.Set(3500);
             op.NoseCompensation.Set(NoseCompensation.Computed);
         });
+        // Turning Direction Face: the tool comes in along Z beside the thread and follows the groove across the face of
+        // the collar. Finishing only: the groove is 1 deep, and roughing would cut from the front of the stock.
+        Lathe<LatheOp>("Face groove in the collar (Turning Direction Face, its two edges)", 0.4, Edges((16, 17), (17, 18)), op =>
+        {
+            op.TurningDirection.Set(TurningDirection.Face);
+            op.RoughingFinishing.Set(RoughingFinishing.Finishing);
+            op.SpindleSpeed.Set(1500);
+            op.CutFeedrate.Set(0.08 * 1500);
+            op.PlungeFeedrate.Set(0.04 * 1500);
+        });
         Lathe<LatheGrooveOp>("Relief groove, 3 mm blade (its three edges)", 3, Edges((3, 4), (4, 5), (5, 6)), op =>
         {
             op.DepthIncrement.Set(1);
@@ -661,13 +679,14 @@ public class ExampleDrawingsTests
         var sketch = doc.AllEntities().OfType<SketchEntity>().Single();
         var s = sketch.GetSketch();
         Assert.Equal(BamCam.Core.Sketching.SketchStatus.FullyConstrained, BamCam.Core.Sketching.SketchSolver.Solve(s).Status);
-        // The dimensions give the part of Turning.cb: the end of the collar at 34 from the face.
+        // The dimensions give the part of Turning.cb with a collar of 26: its end at 34 from the face, the bottom of the
+        // face groove 1 into it at radius 10.5.
         bool Has(BamCam.Core.Sketching.Sketch k, double x, double y) => k.Points.Any(p => Math.Abs(p.X - x) < 1e-6 && Math.Abs(p.Y - y) < 1e-6);
-        Assert.True(Has(s, -34, -11) && Has(s, -56, -15) && Has(s, -18, -5.5));
-        // A longer thread moves the groove and the collar; the overall length stays.
+        Assert.True(Has(s, -34, -13) && Has(s, -56, -15) && Has(s, -18, -5.5) && Has(s, -23, -10.5));
+        // A longer thread moves the groove, the collar and the face groove with it; the overall length stays.
         s.Variables.Single(x => x.Name == "ThreadLength").Expression = "24";
         Assert.True(BamCam.Core.Sketching.SketchSolver.Solve(s).Solved);
-        Assert.True(Has(s, -24, -6.5) && Has(s, -40, -11) && Has(s, -56, -15) && !Has(s, -34, -11));
+        Assert.True(Has(s, -24, -6.5) && Has(s, -40, -13) && Has(s, -56, -15) && !Has(s, -34, -13) && Has(s, -29, -10.5));
     }
 
     [Fact]
@@ -677,8 +696,9 @@ public class ExampleDrawingsTests
         var doc = TurningSketch();
         var sketch = doc.AllEntities().OfType<SketchEntity>().Single();
         var body = BamCam.Core.Cad.SurfaceBuilder.RevolveSolid(sketch.ToPaths(), Point2.Zero, new Point2(1, 0), out var notes);
-        // The profile is drawn open (face, outside, bore): closed down to the axis, which is said.
-        Assert.Single(notes);
+        // The profile is drawn open (face, outside, bore): closed down to the axis, which is said. The face groove closes
+        // along the shoulder and is taken out of the collar.
+        Assert.NotEmpty(notes);
         Assert.NotEmpty(body.Faces);
         var v = body.Vertices;
         double volume = 0;
@@ -689,6 +709,28 @@ public class ExampleDrawingsTests
         // Its length and its largest radius (the body, 28 across) as drawn.
         Assert.Equal(-56, v.Min(p => p.X), 6);
         Assert.Equal(14, v.Max(p => p.Z), 3);
+    }
+
+    [Fact]
+    public void Turning_sketch_example_turns_the_groove_in_the_face_of_the_collar()
+    {
+        var doc = TurningSketch();
+        var op = doc.ActivePart.Operations.OfType<LatheOp>().Single(o => o.TurningDirection.Value == TurningDirection.Face);
+        var tp = ToolpathGenerator.Generate(doc, op);
+        Assert.True(tp.Warnings.Count == 0, string.Join(" | ", tp.Warnings));
+        // Along Z down beside the thread (radius 8) and the collar (13), into the groove: 1 deep at radius 10.5.
+        var path = tp.DisplaySegments(0.005).Select(s => s.To).ToList();
+        Assert.All(path.Where(p => p.X > -21.5), p => Assert.InRange(-p.Y, 8.5, 13));
+        // The virtual tip down to just above the bottom: the nose (radius 0.4) touches both flanks of the 90° groove.
+        Assert.InRange(path.Min(p => p.X), -23, -22.85);
+
+        // The simulation leaves the V groove in the collar.
+        var paths = doc.ActivePart.Operations.Where(o => o.Enabled).ToDictionary(o => o, o => ToolpathGenerator.Generate(doc, o));
+        var remaining = TurningSimulation.Remaining(doc, paths);
+        bool Material(double x, double y) => remaining.Any(p => p.Contains(new Point2(x, y), 1e-6));
+        Assert.False(Material(-22.4, -10.5));
+        Assert.True(Material(-22.4, -12.5));
+        Assert.True(Material(-23.5, -10.5));
     }
 
     [Fact]
