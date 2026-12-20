@@ -85,6 +85,31 @@ public class OperationCopyAndMultiEditTests
     }
 
     [Fact]
+    public void A_diameter_typed_for_several_circles_goes_to_all_of_them()
+    {
+        var doc = CadDocument.CreateNew();
+        var a = (CircleEntity)doc.AddEntity(new CircleEntity { Center = new Point3(0, 0, 0), Diameter = 5 });
+        var b = (CircleEntity)doc.AddEntity(new CircleEntity { Center = new Point3(20, 0, 0), Diameter = 8 });
+        var c = (CircleEntity)doc.AddEntity(new CircleEntity { Center = new Point3(40, 0, 0), Diameter = 5 });
+        var grid = new PropertyGrid();
+        grid.SetSelectedObjects(a, [b, c]);
+        Assert.True(grid.SetForDiagnostics("Diameter", "6.5"));
+        Assert.All(new[] { a, b, c }, o => Assert.Equal(6.5, o.Diameter));
+        // The centres stay where they were; the IDs stay each object's own.
+        Assert.Equal([0.0, 20, 40], new[] { a, b, c }.Select(o => o.Center.X));
+        Assert.False(grid.SetForDiagnostics("Id", "99"));
+        Assert.True(grid.SetForDiagnostics("Tag", "holes"));
+        Assert.All(new[] { a, b, c }, o => Assert.Equal("holes", o.Tag));
+
+        // With a line among them only what all of them have: no diameter.
+        var line = doc.AddEntity(new LineEntity());
+        grid.SetSelectedObjects(a, [b, line]);
+        Assert.False(grid.SetForDiagnostics("Diameter", "3"));
+        Assert.True(grid.SetForDiagnostics("Tag", "mixed"));
+        Assert.Equal("mixed", line.Tag);
+    }
+
+    [Fact]
     public void A_member_of_a_lead_move_changes_only_that_member_in_the_others()
     {
         var (_, _, contour) = Drawing();

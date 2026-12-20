@@ -164,10 +164,16 @@ public partial class MainWindow
 
     /// <summary>
     /// The inspected object in the properties; an operation selected in the tree together with others is edited with
-    /// them (their common values; reported in the cnc-aus-holz.at forum).
+    /// them (their common values; reported in the cnc-aus-holz.at forum). So are several drawing objects selected
+    /// together, e.g. the diameter of several circles (reported in the cnc-aus-holz.at forum).
     /// </summary>
     private void ShowInspectedInProperties()
     {
+        if (_session.Inspected == null && _session.Selection.Count > 1)
+        {
+            Properties.SetSelectedObjects(_session.Selection.First(), _session.Selection.Skip(1));
+            return;
+        }
         var inspected = _session.Inspected ?? _session.Document;
         var tags = SelectedTags().ToList();
         var others = inspected is MachineOp op && tags.Contains(op) ? tags.OfType<MachineOp>().Where(o => o != op).Cast<object>().ToList() : [];

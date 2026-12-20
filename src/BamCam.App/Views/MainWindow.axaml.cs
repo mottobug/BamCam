@@ -233,7 +233,7 @@ public partial class MainWindow : Window
         View.Settings.ShowStock = _session.Document.ShowStock;
         View.Settings.ToolpathVisibilitySelectedOnly = _session.Document.ToolpathVisibility == ToolpathVisibility.SelectedOnly;
         RebuildTree();
-        Properties.SelectedObject = _session.Inspected ?? _session.Document;
+        ShowInspectedInProperties();
         UpdateTitle();
         Dispatcher.UIThread.Post(() => View.ZoomToFit(), DispatcherPriority.Background);
     }
@@ -241,9 +241,14 @@ public partial class MainWindow : Window
     /// <param name="quietTool">The tool of an operation was edited: its own message says what the tool values are.</param>
     private void OnPropertyEdited(bool quietTool = false)
     {
-        if (_session.Inspected is TextEntity t) t.InvalidateOutlines();
-        if (_session.Inspected is ScriptEntity edited) AllowScript(edited.Script); // typed by the user in the properties
-        if (_session.Inspected is ParametricEntity parametric) parametric.Invalidate();
+        // The drawing objects edited: the inspected one, or several selected together.
+        var editedEntities = Properties.SelectedObject is Entity first ? Properties.OtherObjects.OfType<Entity>().Prepend(first).ToList() : [];
+        foreach (var entity in editedEntities)
+        {
+            if (entity is TextEntity t) t.InvalidateOutlines();
+            if (entity is ScriptEntity edited) AllowScript(edited.Script); // typed by the user in the properties
+            if (entity is ParametricEntity parametric) parametric.Invalidate();
+        }
         // The operations edited together with it too.
         var editedOps = _session.Inspected is Core.Cam.MachineOp inspectedOp
             ? Properties.OtherObjects.OfType<Core.Cam.MachineOp>().Prepend(inspectedOp).ToList() : [];

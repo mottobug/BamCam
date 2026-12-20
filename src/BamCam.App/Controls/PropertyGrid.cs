@@ -227,7 +227,8 @@ public sealed partial class PropertyGrid : DockPanel
     /// </summary>
     private List<PropertyInfo>? Counterparts(PropertyInfo prop)
     {
-        if (prop.Name == "Name") return null;
+        // Names and drawing object IDs belong to one object each.
+        if (prop.Name is "Name" or "Id") return null;
         var result = new List<PropertyInfo>();
         foreach (var other in _others)
         {
@@ -471,7 +472,8 @@ public sealed partial class PropertyGrid : DockPanel
         }
         _title.Text = Title ?? (_others.Count > 0
             // Several objects edited together: how many, by name.
-            ? Tr.F("{0} objects: {1}", _others.Count + 1, string.Join(", ", _others.Prepend(_target)))
+            ? Tr.F("{0} objects: {1}", _others.Count + 1, string.Join(", ", _others.Prepend(_target).Take(12)
+                .Select(o => o is Entity e ? Tr.F("{0} ({1})", Tr.T(e.TypeName), e.Id) : o.ToString())) + (_others.Count >= 12 ? ", …" : ""))
             : null) ?? _target switch
         {
             Entity e => Tr.F("{0} ({1})", Tr.T(e.TypeName), e.Id),

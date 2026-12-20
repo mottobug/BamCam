@@ -411,7 +411,7 @@ public partial class MainWindow
         }
         CamLibraries.PlasmaTables.Remove(table);
         BuildSystemTree();
-        Properties.SelectedObject = _session.Inspected ?? _session.Document;
+        ShowInspectedInProperties();
         ApplyCutDataToOperations();
     }
 
@@ -434,7 +434,7 @@ public partial class MainWindow
         table.Entries.Remove(entry);
         SaveCutTable(table);
         BuildSystemTree();
-        Properties.SelectedObject = _session.Inspected ?? _session.Document;
+        ShowInspectedInProperties();
     }
 
     private async void DeleteTool(ToolLibrary lib, ToolDefinition tool)
@@ -443,6 +443,6 @@ public partial class MainWindow
         lib.Tools.Remove(tool);
         SaveToolLibrary(lib);
         BuildSystemTree();
-        Properties.SelectedObject = _session.Inspected ?? _session.Document;
+        ShowInspectedInProperties();
     }
 }
