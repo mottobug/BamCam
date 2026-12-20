@@ -62,9 +62,24 @@ public sealed class SimulationWindow : Window
     private readonly ComboBox _speed = new() { MinWidth = 120, VerticalAlignment = VerticalAlignment.Center };
     private readonly Stopwatch _tickWatch = new();
     private double _due; // moves owed to the playing speed
+    private double _into; // playing in real time: machine seconds into move _intoMove
+    private int _intoMove;
 
-    /// <summary>Playing speeds in moves per second (0 = as fast as the simulation runs).</summary>
-    private static readonly int[] Speeds = [1, 2, 5, 10, 25, 50, 100, 250, 1000, 0];
+    /// <summary>
+    /// A playing speed: the machining time <see cref="Factor"/> times faster (1: real time), or else
+    /// <see cref="MovesPerSecond"/> moves per second; neither: as fast as the simulation runs.
+    /// </summary>
+    private sealed record PlaySpeed(double Factor, int MovesPerSecond);
+
+    private static readonly PlaySpeed[] Speeds =
+    [
+        .. new[] { 1, 2, 5, 10, 20, 50, 100 }.Select(f => new PlaySpeed(f, 0)),
+        .. new[] { 1, 2, 5, 10, 25, 50, 100, 250, 1000 }.Select(n => new PlaySpeed(0, n)),
+        new PlaySpeed(0, 0),
+    ];
+
+    /// <summary>Machining time up to each move (seconds from the first move; one entry more than moves).</summary>
+    private double[] _times = [0];
 
     // Milling: a height field cut by the moves.
     private HeightField? _field;
@@ -173,9 +188,15 @@ public sealed class SimulationWindow : Window
         };
         _play.Click += (_, _) => TogglePlay();
         ToolTip.SetTip(_play, T("Play / pause (Space)"));
-        _speed.ItemsSource = Speeds.Select(s => s > 0 ? F("{0} moves/s", s) : T("Maximum")).ToList();
-        _speed.SelectedIndex = Array.IndexOf(Speeds, 10);
-        ToolTip.SetTip(_speed, T("Speed of playing"));
+        _speed.ItemsSource = Speeds.Select(s =>
+            s.Factor == 1 ? T("Real time")
+            : s.Factor > 0 ? F("{0}× real time", s.Factor)
+            : s.MovesPerSecond > 0 ? F("{0} moves/s", s.MovesPerSecond)
+            : T("Maximum")).ToList();
+        _speed.SelectedIndex = Array.FindIndex(Speeds, s => s.Factor == 10);
+        ToolTip.SetTip(_speed, T("Speed of playing: in real time, the moves at their feeds (or faster), or a number of moves per second."));
+        ToolTip.SetTip(_progress, F("Machining time at the feeds of the toolpaths, rapids at {0} per minute; acceleration and tool changes are not counted.",
+            Toolpath.DefaultRapidRate));
         _timer.Tick += (_, _) =>
         {
             var elapsed = _tickWatch.Elapsed.TotalSeconds;
@@ -187,18 +208,24 @@ public sealed class SimulationWindow : Window
                 return;
             }
             var speed = Speeds[Math.Max(0, _speed.SelectedIndex)];
-            if (speed <= 0)
+            if (speed.Factor > 0)
+            {
+                PlayRealTime(speed.Factor, elapsed);
+                return;
+            }
+            var perSecond = speed.MovesPerSecond;
+            if (perSecond <= 0)
             {
                 RunTo(_done + Math.Max(1, Count / 100));
                 return;
             }
             // Moves due since the last tick (at slow speeds one every few ticks).
-            _due = Math.Min(_due + speed * elapsed, Math.Max(1, speed / 5.0));
+            _due = Math.Min(_due + perSecond * elapsed, Math.Max(1, perSecond / 5.0));
             var n = (int)_due;
             if (n < 1)
             {
                 // Between two moves: the next one shown as far as it has come, so that the tool moves along it.
-                if (speed <= MaxSpeedShownPartway) ShowPartway(_due);
+                if (perSecond <= MaxSpeedShownPartway) ShowPartway(_due);
                 return;
             }
             _due -= n;
@@ -471,6 +498,7 @@ public sealed class SimulationWindow : Window
             _section = [];
             _view.Turned = null;
             _view.InvalidateVisual();
+            UpdateTimes();
             ShowPosition();
             _info.Text = T("Turning needs a stock: set it in the machining options.");
             return;
@@ -485,6 +513,7 @@ public sealed class SimulationWindow : Window
 
     private void StartAtEnd()
     {
+        UpdateTimes();
         _updatingSlider = true;
         _slider.Minimum = _pre;
         _slider.Maximum = Math.Max(_pre + 1, Count);
@@ -610,7 +639,9 @@ public sealed class SimulationWindow : Window
     /// </summary>
     private void ShowPartway(double fraction)
     {
-        if (_busy || _done < _pre || _done >= Count || _rotary) return;
+        if (_busy || _done < _pre || _done >= Count) return;
+        ShowProgress(_done, fraction);
+        if (_rotary) return;
         if (_turning)
         {
             if (_frame is not { } frame || TurningSimulation.Partway(_doc, frame, _section, _turnMoves[_done], fraction) is not { } partway) return;
@@ -641,10 +672,62 @@ public sealed class SimulationWindow : Window
         return pieces[^1].To;
     }
 
+    private double SecondsOf(int move) => _turning ? _turnMoves[move].Seconds : _moves[move].Seconds;
+
+    /// <summary>Sums the machining time up to each move, after the moves changed.</summary>
+    private void UpdateTimes()
+    {
+        _times = new double[Count + 1];
+        for (var i = 0; i < Count; i++) _times[i + 1] = _times[i] + SecondsOf(i);
+        _into = 0;
+        _intoMove = -1;
+    }
+
+    /// <summary>
+    /// Plays in real time, <paramref name="factor"/> times faster: the moves whose machining time has passed since the
+    /// last tick are simulated, the one running is shown as far as it has come.
+    /// </summary>
+    private void PlayRealTime(double factor, double elapsed)
+    {
+        if (_intoMove != _done)
+        {
+            _into = 0;
+            _intoMove = _done;
+        }
+        // At most a quarter of a second behind, so that a slow simulation does not pile up moves owed.
+        var into = _into + factor * Math.Min(elapsed, 0.25);
+        var target = _done;
+        while (target < Count && into >= SecondsOf(target))
+        {
+            into -= SecondsOf(target);
+            target++;
+        }
+        _into = into;
+        _intoMove = target;
+        if (target > _done) RunTo(target);
+        else if (SecondsOf(_done) > 0) ShowPartway(into / SecondsOf(_done));
+    }
+
+    /// <summary>Move counter and machining time, <paramref name="fraction"/> of the way into the move after <paramref name="done"/> moves.</summary>
+    private void ShowProgress(int done, double fraction = 0)
+    {
+        var t = _times.Length > done ? _times[done] - _times[Math.Min(_pre, done)] : 0;
+        if (fraction > 0 && done < Count) t += fraction * SecondsOf(done);
+        var total = _times.Length > Count ? _times[Count] - _times[Math.Min(_pre, Count)] : 0;
+        _progress.Text = F("Move {0} of {1} · {2} of {3}", done - _pre, Count - _pre, Clock(t), Clock(total));
+    }
+
+    /// <summary>A time as m:ss, from an hour on as h:mm:ss.</summary>
+    private static string Clock(double seconds)
+    {
+        var s = (long)Math.Max(0, seconds);
+        return s >= 3600 ? $"{s / 3600}:{s / 60 % 60:00}:{s % 60:00}" : $"{s / 60}:{s % 60:00}";
+    }
+
     /// <summary>Move counter, the last move done and the tool at its end.</summary>
     private void ShowPosition()
     {
-        _progress.Text = F("Move {0} of {1}", _done - _pre, Count - _pre);
+        ShowProgress(_done);
         if (_turning) ShowTurned();
         if (_done <= _pre || _done > Count)
         {

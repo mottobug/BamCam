@@ -22,6 +22,9 @@ public static class TurningSimulation
     {
         /// <summary>The tool tip along the move, from where it starts (lathe coordinates); empty for cycles.</summary>
         public IReadOnlyList<Point2> Path { get; init; } = [];
+
+        /// <summary>About how long the machine takes for the move, in seconds (see <see cref="Toolpath.MoveSeconds"/>).</summary>
+        public double Seconds { get; init; }
     }
 
     /// <summary>Remaining material in drawing coordinates, mirrored to both sides of the spindle axis; empty without stock.</summary>
@@ -110,7 +113,7 @@ public static class TurningSimulation
                         path.Add(Lathe(s.To));
                     }
                 result.Add(new TurnMove(op, m, index, m.To, side,
-                    removed.Where(p => p.Count >= 3).Select(p => Polygons.EnsureOrientation(p, ccw: true)).ToList()) { Path = path });
+                    removed.Where(p => p.Count >= 3).Select(p => Polygons.EnsureOrientation(p, ccw: true)).ToList()) { Path = path, Seconds = Toolpath.MoveSeconds(pos, m, op.SpindleSpeed.Value) });
                 pos = m.To;
             }
         }

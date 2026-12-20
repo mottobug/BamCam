@@ -141,7 +141,8 @@ public static class RotarySimulation
                         pieces.Add(new MillingSimulation.Step(frame.Machine(s.From), frame.Machine(s.To), tool, op) { IndexAngle = angle });
                     tip = frame.Machine(end);
                 }
-                moves.Add(new MillingSimulation.SimMove(op, m, n, start, pieces) { Angle = angle, Tip = tip });
+                moves.Add(new MillingSimulation.SimMove(op, m, n, start, pieces)
+                    { Angle = angle, Tip = tip, Seconds = Toolpath.MoveSeconds(pos, m, op.SpindleSpeed.Value) });
                 pos = m.Kind == MoveKind.DrillCycle ? start with { X = m.To.X, Y = m.To.Y } : m.To;
             }
         }

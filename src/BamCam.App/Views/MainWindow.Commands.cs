@@ -1047,7 +1047,7 @@ public partial class MainWindow
                 if (pos is { } p) len += Toolpath.MoveLength(p, m);
                 pos = m.To;
             }
-            var t = TimeSpan.FromSeconds(tp.EstimateSeconds());
+            var t = TimeSpan.FromSeconds(tp.EstimateSeconds(spindleSpeed: op.SpindleSpeed.Value));
             Log(F("{0}: {1} moves, length {2:0.#}, est. time {3:hh\\:mm\\:ss}", op.Name, tp.Moves.Count, len, t));
             count++;
         }

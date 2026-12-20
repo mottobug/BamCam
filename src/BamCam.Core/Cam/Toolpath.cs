@@ -181,24 +181,84 @@ public sealed class Toolpath
         return b;
     }
 
-    /// <summary>Approximate machining time in seconds (rapids at <paramref name="rapidRate"/> units/min).</summary>
-    public double EstimateSeconds(double rapidRate = 5000)
+    /// <summary>Rapid rate in units per minute taken for machining times: machines differ, this is a usual value.</summary>
+    public const double DefaultRapidRate = 5000;
+
+    /// <summary>
+    /// Approximate machining time in seconds (rapids at <paramref name="rapidRate"/> units/min, threading cycles at
+    /// <paramref name="spindleSpeed"/> rpm).
+    /// </summary>
+    public double EstimateSeconds(double rapidRate = DefaultRapidRate, double spindleSpeed = 0)
     {
-        var pos = StartPosition ?? Point3.Zero;
+        Point3? pos = StartPosition ?? Point3.Zero;
         double t = 0;
         foreach (var m in Moves)
         {
-            if (!m.IsMotion)
-            {
-                t += m.Seconds;
-                continue;
-            }
-            var len = MoveLength(pos, m);
-            var rate = m.Kind == MoveKind.Rapid ? rapidRate : Math.Max(m.Feed, 1e-6);
-            t += len / rate * 60;
-            pos = m.To;
+            t += MoveSeconds(pos, m, spindleSpeed, rapidRate);
+            pos = PositionAfter(pos, m);
         }
         return t;
+    }
+
+    /// <summary>Where the tool stands after a move that started at <paramref name="from"/> (cycles end where they began, above the hole).</summary>
+    public static Point3? PositionAfter(Point3? from, Move m) => m.Kind switch
+    {
+        _ when m.IsMotion => m.To,
+        MoveKind.DrillCycle => from is { } p ? p with { X = m.To.X, Y = m.To.Y } : m.To with { Z = m.Cycle.RetractZ },
+        _ => from,
+    };
+
+    /// <summary>
+    /// Approximate time in seconds of one move starting at <paramref name="from"/>: its length at its feed (rapids at
+    /// <paramref name="rapidRate"/> units/min), dwells and pierce delays as they are, drilling cycles with their pecks
+    /// and threading cycles with all their passes at <paramref name="spindleSpeed"/> rpm. 0 when the start is not known.
+    /// </summary>
+    public static double MoveSeconds(Point3? from, Move m, double spindleSpeed = 0, double rapidRate = DefaultRapidRate)
+    {
+        rapidRate = Math.Max(rapidRate, 1e-6);
+        if (m.IsMotion)
+            return from is { } p ? MoveLength(p, m) / (m.Kind == MoveKind.Rapid ? rapidRate : Math.Max(m.Feed, 1e-6)) * 60 : 0;
+        switch (m.Kind)
+        {
+            case MoveKind.DrillCycle:
+            {
+                var c = m.Cycle;
+                var start = from ?? m.To with { Z = c.RetractZ };
+                var depth = Math.Max(0, c.RetractZ - m.To.Z);
+                var feed = Math.Max(m.Feed, 1e-6);
+                // Over the hole and down to the retract height, then back up at the end.
+                var rapid = Point2.Distance(start.XY, m.To.XY) + 2 * Math.Abs(start.Z - c.RetractZ);
+                double cut;
+                if (c.TapPitch > 0) cut = 2 * depth / feed * 60; // in and back out at the feed
+                else
+                {
+                    cut = depth / feed * 60;
+                    // Out of the hole after each peck and back down, about the depth each time.
+                    rapid += depth * (c.Peck > 0 ? Math.Max(1, Math.Ceiling(depth / c.Peck)) : 1);
+                }
+                return cut + rapid / rapidRate * 60 + c.Dwell;
+            }
+            case MoveKind.ThreadCycle:
+            {
+                if (from is not { } drive || spindleSpeed <= 0) return 0;
+                var tc = m.Thread;
+                var length = Math.Abs(m.To.X - drive.X);
+                var pass = length / Math.Max(tc.Pitch * spindleSpeed, 1e-6) * 60
+                           + (length + 2 * (Math.Abs(tc.PeakOffset) + tc.Depth)) / rapidRate * 60;
+                return ThreadPasses(tc) * pass;
+            }
+            default:
+                return m.Seconds;
+        }
+    }
+
+    /// <summary>Number of passes of a threading cycle, as the post processor writes them.</summary>
+    public static int ThreadPasses(ThreadCycle tc)
+    {
+        var n = 1;
+        if (tc.FirstCut > 0)
+            while (n < 1000 && tc.FirstCut * Math.Pow(n, 1 / Math.Max(1, tc.Degression)) < tc.Depth - 1e-9) n++;
+        return n + Math.Max(0, tc.SpringPasses);
     }
 
     public static double MoveLength(Point3 from, Move m)

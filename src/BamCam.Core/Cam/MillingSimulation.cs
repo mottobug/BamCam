@@ -314,6 +314,9 @@ public static class MillingSimulation
     /// </summary>
     public sealed record SimMove(MachineOp Op, Move Move, int Index, Point3 From, IReadOnlyList<Step> Pieces, bool FromBelow = false, Point3? EndPoint = null)
     {
+        /// <summary>About how long the machine takes for the move, in seconds (see <see cref="Toolpath.MoveSeconds"/>).</summary>
+        public double Seconds { get; init; }
+
         /// <summary>On a rotary axis: its angle in degrees at the end of the move (null on a block).</summary>
         public double? Angle { get; init; }
 
@@ -356,9 +359,9 @@ public static class MillingSimulation
                 var pieces = single.DisplaySegments(tolerance)
                     .Where(s => s.Kind != MoveKind.Rapid).Select(s => new Step(TurnOver(op, s.From), TurnOver(op, s.To), tool, op, below)).ToList();
                 var start = pos ?? m.To;
-                moves.Add(below
+                moves.Add((below
                     ? new SimMove(op, m, index, TurnOver(op, start), pieces, true, TurnOver(op, m.To))
-                    : new SimMove(op, m, index, start, pieces));
+                    : new SimMove(op, m, index, start, pieces)) with { Seconds = Toolpath.MoveSeconds(pos, m, op.SpindleSpeed.Value) });
                 pos = m.Kind == MoveKind.DrillCycle ? start with { X = m.To.X, Y = m.To.Y } : m.To;
             }
         }
