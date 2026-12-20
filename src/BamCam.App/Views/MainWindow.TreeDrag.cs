@@ -13,7 +13,8 @@ namespace BamCam.App.Views;
 /// <summary>
 /// Drag and drop in the drawing tree: drawing objects onto another layer (or onto an object of it), machining
 /// operations onto a part (to its end) or onto another operation (before or after it, also in another part); with Ctrl
-/// held (Option on a Mac) operations are copied there instead.
+/// held (Option on a Mac) operations are copied there instead. Layers and parts onto another layer or part: before or
+/// after it (issue 64).
 /// </summary>
 public partial class MainWindow
 {
@@ -43,7 +44,7 @@ public partial class MainWindow
         _treeDragStart = null;
         _treeClickedInSelection = null;
         if (!e.GetCurrentPoint(DrawingTree).Properties.IsLeftButtonPressed) return;
-        if (ItemAt(e.Source) is not { Tag: Entity or MachineOp } item) return;
+        if (ItemAt(e.Source) is not { Tag: Entity or MachineOp or Layer or Part } item) return;
         _treeDragStart = e.GetPosition(DrawingTree);
         _treeDragItem = item;
         // Pressed on one of several selected objects (not on the expander, without Ctrl or Shift): the selection stays,
@@ -105,22 +106,33 @@ public partial class MainWindow
         {
             Entity when tags.Contains(item.Tag) => tags.OfType<Entity>().Cast<object>().ToList(),
             MachineOp when tags.Contains(item.Tag) => tags.OfType<MachineOp>().Cast<object>().ToList(),
+            Layer when tags.Contains(item.Tag) => tags.OfType<Layer>().Cast<object>().ToList(),
+            Part when tags.Contains(item.Tag) => tags.OfType<Part>().Cast<object>().ToList(),
             _ => [item.Tag!],
         };
 #pragma warning disable CS0618 // DataObject: the drag only names its kind; the objects are kept here
         var data = new DataObject();
-        data.Set(TreeDragFormat, item.Tag is Entity ? "entities" : "operations");
+        data.Set(TreeDragFormat, item.Tag switch { Entity => "entities", Layer => "layers", Part => "parts", _ => "operations" });
         await DragDrop.DoDragDrop(e, data, item.Tag is MachineOp ? DragDropEffects.Move | DragDropEffects.Copy : DragDropEffects.Move);
 #pragma warning restore CS0618
         MarkDropTarget(null);
         _treeDragTags = [];
     }
 
-    /// <summary>Where the dragged objects would go, or null when they cannot be dropped there.</summary>
+    /// <summary>
+    /// Where the dragged objects would go, or null when they cannot be dropped there. Layers and parts: the index in the
+    /// drawing's layers or parts (Layer and Part null).
+    /// </summary>
     private (Layer? Layer, Part? Part, int Index)? DropTarget(DragEventArgs e)
     {
         if (_treeDragTags.Count == 0 || ItemAt(e.Source) is not { } item) return null;
         var doc = _session.Document;
+        if (_treeDragTags[0] is Layer)
+            return item.Tag is Layer target && !_treeDragTags.Contains(target)
+                ? (null, null, doc.Layers.IndexOf(target) + (InLowerHalf(e, item) ? 1 : 0)) : null;
+        if (_treeDragTags[0] is Part)
+            return item.Tag is Part target && !_treeDragTags.Contains(target)
+                ? (null, null, doc.Parts.IndexOf(target) + (InLowerHalf(e, item) ? 1 : 0)) : null;
         if (_treeDragTags[0] is Entity)
         {
             var layer = item.Tag switch
@@ -146,6 +158,16 @@ public partial class MainWindow
             default:
                 return null;
         }
+    }
+
+    /// <summary>
+    /// The pointer over the lower half of the row of an item: after it, else before it. Only the row itself counts, not
+    /// the children shown below an expanded layer or part.
+    /// </summary>
+    private static bool InLowerHalf(DragEventArgs e, TreeViewItem item)
+    {
+        var row = item.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == "PART_HeaderPresenter") as Control ?? item;
+        return e.GetPosition(row).Y > row.Bounds.Height / 2;
     }
 
     private void OnTreeDragOver(object? sender, DragEventArgs e)
@@ -176,6 +198,18 @@ public partial class MainWindow
         if (target is not { } t) return;
         var (layer, part, index) = t;
         var doc = _session.Document;
+        if (_treeDragTags[0] is Layer)
+        {
+            var layers = _treeDragTags.OfType<Layer>().ToList();
+            _session.Execute(T("Move layer"), () => doc.MoveLayers(layers, index));
+            return;
+        }
+        if (_treeDragTags[0] is Part)
+        {
+            var parts = _treeDragTags.OfType<Part>().ToList();
+            _session.Execute(T("Move part"), () => doc.MoveParts(parts, index));
+            return;
+        }
         if (layer != null)
         {
             var entities = _treeDragTags.OfType<Entity>().Where(x => !layer.Entities.Contains(x)).ToList();

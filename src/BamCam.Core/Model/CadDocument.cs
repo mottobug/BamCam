@@ -235,6 +235,31 @@ public sealed class CadDocument
     }
 
     /// <summary>
+    /// Moves layers to <paramref name="index"/> in the drawing, counted in the list as it is before the move; several keep
+    /// their order among each other (issue 64).
+    /// </summary>
+    public void MoveLayers(IReadOnlyList<Layer> layers, int index) => Reorder(Layers, layers, index);
+
+    /// <summary>
+    /// Moves parts to <paramref name="index"/> under Machining (the order their G-code is written in), counted in the list
+    /// as it is before the move; several keep their order among each other (issue 64).
+    /// </summary>
+    public void MoveParts(IReadOnlyList<Part> parts, int index) => Reorder(Parts, parts, index);
+
+    private static void Reorder<T>(ObservableCollection<T> list, IReadOnlyList<T> items, int index)
+    {
+        var moving = items.Distinct().Where(list.Contains).OrderBy(list.IndexOf).ToList();
+        foreach (var item in moving)
+        {
+            var i = list.IndexOf(item);
+            // Taking out an item before the insertion point moves that point up.
+            if (i < index) index--;
+            list.RemoveAt(i);
+        }
+        foreach (var item in moving) list.Insert(Math.Clamp(index++, 0, list.Count), item);
+    }
+
+    /// <summary>
     /// Copies of <paramref name="ops"/> inserted into <paramref name="target"/> at <paramref name="index"/>, in their order,
     /// with the same drawing objects and values. Each keeps its name while no operation of the drawing has it, else
     /// gets "name (2)", "name (3)", ...

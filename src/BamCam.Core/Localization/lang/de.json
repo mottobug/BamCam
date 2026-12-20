@@ -635,6 +635,8 @@
   "Delete MOP": "Bearbeitung löschen",
   "Duplicate MOP": "Bearbeitung duplizieren",
   "Move MOP": "Bearbeitung verschieben",
+  "Move layer": "Layer verschieben",
+  "Move part": "Teil verschieben",
   "Paste MOP": "Bearbeitung einfügen",
   "Copy MOP": "Bearbeitung kopieren",
   "Copied {0} machining operation(s).": "{0} Bearbeitung(en) kopiert.",
