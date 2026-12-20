@@ -36,6 +36,9 @@ public sealed partial class PropertyGrid : DockPanel
 
     public double NameColumnWidth { get; set; } = 150;
 
+    /// <summary>The description of a value also as the tooltip of its editor, not only of its name (the tool window).</summary>
+    public bool DescriptionOnValues { get; set; }
+
     /// <summary>Text of the heading instead of the one that names the object (e.g. the title of a dialog).</summary>
     public string? Title { get; set; }
 
@@ -592,6 +595,8 @@ public sealed partial class PropertyGrid : DockPanel
             name.FontStyle = FontStyle.Italic;
             ToolTip.SetTip(editorCell, inactive);
         }
+        else if (DescriptionOnValues && node.Description != null)
+            ToolTip.SetTip(editorCell, node.Description);
 
         _rows.Children.Add(new Border
         {

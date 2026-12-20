@@ -111,6 +111,10 @@ public static class LibraryFiles
                         if (CbFormat.TryParseEnum(typeof(LatheToolType), v, out var lt)) tool.LatheToolType = (LatheToolType)lt;
                         break;
                     case "TipOrientation": tool.TipOrientation = CbFormat.ParseInt(v); break;
+                    case "Holder": tool.Holder = v; break;
+                    case "LatheSide":
+                        if (CbFormat.TryParseEnum(typeof(LatheToolSide), v, out var ls)) tool.LatheSide = (LatheToolSide)ls;
+                        break;
                     case "InsertShape":
                         if (CbFormat.TryParseEnum(typeof(InsertShape), v, out var shape)) tool.InsertShape = (InsertShape)shape;
                         break;
@@ -154,6 +158,8 @@ public static class LibraryFiles
             if (t.Comment.Length > 0) el.Add(new XElement("Comment", t.Comment));
             if (t.LatheToolType != LatheToolType.None) el.Add(new XElement("LatheToolType", t.LatheToolType));
             if (t.TipOrientation != 0) el.Add(new XElement("TipOrientation", t.TipOrientation));
+            if (t.Holder.Length > 0) el.Add(new XElement("Holder", t.Holder));
+            if (t.LatheSide != LatheToolSide.PositiveX) el.Add(new XElement("LatheSide", t.LatheSide));
             if (t.InsertShape != InsertShape.None)
             {
                 el.Add(new XElement("InsertShape", t.InsertShape));

@@ -82,7 +82,11 @@ public partial class MainWindow : Window
         Properties.ValueChanged += (_, key) =>
         {
             if (Properties.SelectedObject is AppSettings) OnSettingsEditedInGrid();
-            else if (Properties.SelectedObject is Core.Cam.ToolDefinition tool) OnToolEdited(tool);
+            else if (Properties.SelectedObject is Core.Cam.ToolDefinition tool)
+            {
+                // A holder typed in sets the insert shape and the approach angle shown with it.
+                if (OnToolEdited(tool, key)) Properties.Refresh();
+            }
             else if (Properties.SelectedObject is Core.Cam.PlasmaCutData cutData) OnCutDataEdited(cutData);
             else if (Properties.SelectedObject is Core.Post.PostProcessorDefinition post) OnPostEdited(post, key);
             else

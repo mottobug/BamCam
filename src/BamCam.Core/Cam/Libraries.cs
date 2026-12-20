@@ -47,6 +47,16 @@ public sealed class CamStyleLibrary
 public enum LatheToolType { None, Turning, Grooving, Threading, Drilling }
 
 /// <summary>
+/// The side of the spindle axis a lathe tool works on: X+ (behind the centre, as most CNC lathes and BamCam's drawing,
+/// simulation and tool preview show it) or X− (in front of the centre, for a machine with tools on both sides).
+/// </summary>
+public enum LatheToolSide
+{
+    [System.ComponentModel.Description("X+ (behind the centre)")] PositiveX,
+    [System.ComponentModel.Description("X− (in front of the centre)")] NegativeX,
+}
+
+/// <summary>
 /// Shape of a turning insert by its ISO letter and corner angle (BamCam addition to the tool library). None and Round:
 /// only the nose radius is taken into account.
 /// </summary>
@@ -54,29 +64,69 @@ public enum InsertShape { None, C80, D55, V35, T60, W80, S90, K55, Round }
 
 public sealed class ToolDefinition
 {
-    [Category("Tool")] public int Index { get; set; }
-    [Category("Tool")] public string Name { get; set; } = "";
-    [Category("Tool")] public double Diameter { get; set; }
-    [Category("Tool"), DisplayName("Tool Profile")] public ToolProfile ToolProfile { get; set; } = ToolProfile.EndMill;
-    [Category("Tool")] public int Flutes { get; set; }
-    [Category("Tool"), DisplayName("Flute Length")] public double FluteLength { get; set; }
-    [Category("Tool")] public double Length { get; set; }
-    [Category("Tool"), DisplayName("Shank Diameter")] public double ShankDiameter { get; set; }
-    [Category("Tool"), DisplayName("Helix Angle")] public double HelixAngle { get; set; }
-    [Category("Tool"), DisplayName("Vee Angle")] public double VeeAngle { get; set; }
-    [Category("Tool"), DisplayName("Max Ramp Angle")] public double MaxRampAngle { get; set; }
-    [Category("Tool"), DisplayName("Tooth Load")] public double ToothLoad { get; set; }
-    [Category("Tool"), DisplayName("Axial Depth Of Cut")] public double AxialDepthOfCut { get; set; }
-    [Category("Tool"), DisplayName("Radial Depth Of Cut")] public double RadialDepthOfCut { get; set; }
-    [Category("Tool")] public string Comment { get; set; } = "";
+    [Category("Tool"), Description("Tool number: the T word of the tool change, and the number an operation (Tool Number) chooses the tool by.")]
+    public int Index { get; set; }
+
+    [Category("Tool"), Description("Name of the tool, shown in the System tab and in the lists of tools.")]
+    public string Name { get; set; } = "";
+
+    [Category("Tool"), Description("Cutting diameter; an operation with this tool number takes it as its tool diameter unless it has one of its own. Lathe tools: the nose diameter (2 x nose radius) of turning and threading tools, the blade width of grooving tools, the drill diameter.")]
+    public double Diameter { get; set; }
+
+    [Category("Tool"), DisplayName("Tool Profile"),
+     Description("Shape of the cutting end: end mill, bull nose, ball nose, V-cutter, drill, lathe tool or laser. Operations and the simulation cut with this shape.")]
+    public ToolProfile ToolProfile { get; set; } = ToolProfile.EndMill;
+
+    [Category("Tool"), Description("Number of cutting edges; the speeds and feeds calculator takes the feed per tooth times this.")]
+    public int Flutes { get; set; }
+
+    [Category("Tool"), DisplayName("Flute Length"), Description("Length of the cutting part (shown in the tool window).")]
+    public double FluteLength { get; set; }
+
+    [Category("Tool"), Description("Length of the tool out of the holder (shown in the tool window).")]
+    public double Length { get; set; }
+
+    [Category("Tool"), DisplayName("Shank Diameter"),
+     Description("Diameter of the shank above the cutting part; 3D engraving with a lollipop cutter keeps it off the part.")]
+    public double ShankDiameter { get; set; }
+
+    [Category("Tool"), DisplayName("Helix Angle"), Description("Helix angle of the flutes in degrees. Kept from CamBam's tool libraries; BamCam does not use it.")]
+    public double HelixAngle { get; set; }
+
+    [Category("Tool"), DisplayName("Vee Angle"),
+     Description("Included angle of a V-cutter in degrees, e.g. 60 or 90: how wide it cuts at a depth (V-engraving, the simulation).")]
+    public double VeeAngle { get; set; }
+
+    [Category("Tool"), DisplayName("Max Ramp Angle"), Description("Steepest angle to ramp into the material at. Kept from CamBam's tool libraries; BamCam does not use it.")]
+    public double MaxRampAngle { get; set; }
+
+    [Category("Tool"), DisplayName("Tooth Load"), Description("Feed per tooth. Kept from CamBam's tool libraries; BamCam does not use it (the speeds and feeds calculator has its own).")]
+    public double ToothLoad { get; set; }
+
+    [Category("Tool"), DisplayName("Axial Depth Of Cut"), Description("Depth of cut along the tool axis. Kept from CamBam's tool libraries; BamCam does not use it.")]
+    public double AxialDepthOfCut { get; set; }
+
+    [Category("Tool"), DisplayName("Radial Depth Of Cut"), Description("Width of cut across the tool. Kept from CamBam's tool libraries; BamCam does not use it.")]
+    public double RadialDepthOfCut { get; set; }
+
+    [Category("Tool"), Description("Free text, e.g. the supplier or the insert; it can be written into the G-code with the tool change.")]
+    public string Comment { get; set; } = "";
 
     [Category("Lathe"), DisplayName("Lathe Tool Type"),
      Description("Kind of lathe tool; turning operations warn when the tool does not fit. Diameter is the nose diameter (2 x nose radius) of turning and threading tools, the blade width of grooving tools and the drill diameter.")]
     public LatheToolType LatheToolType { get; set; }
 
+    [Category("Lathe"), DisplayName("Side of the Centre"),
+     Description("Where the tool works: X+ (behind the centre) or X− (in front of it, on a machine with tools on both sides). With X− the G-code has negative X words, and G2/G3 and G41/G42 are turned round with it; the drawing stays as it is (draw the profile on either side of the axis).")]
+    public LatheToolSide LatheSide { get; set; }
+
     [Category("Lathe"), DisplayName("Tip Orientation"),
      Description("Imaginary tool tip number (1-9) to enter in the control's tool table when the machine compensates the nose radius (G41/G42); 3 = external turning towards the chuck. Kept for reference, not used in the tool path.")]
     public int TipOrientation { get; set; }
+
+    [Category("Lathe"), DisplayName("Holder (ISO)"),
+     Description("ISO designation of the turning holder, e.g. SDJCR or PCLNR 2525M12. Typed in, it sets Insert Shape (2nd letter: C, D, K, R, S, T, V, W) and Approach Angle (3rd letter: A 90, B 75, D 45, E 60, F 90, G 90, H 107.5, J 93, K 75, L 95, M 50, N 63, P 117.5, Q 107.5, R 75, S 45, T 60, U 93, V 72.5, W 60, Y 85); both can be changed afterwards.")]
+    public string Holder { get; set; } = "";
 
     [Category("Lathe"), DisplayName("Insert Shape"),
      Description("Shape of the turning insert (ISO letter and corner angle): C80, D55, V35, T60, W80 (trigon), S90, K55 or Round. With a shape the toolpath keeps the whole insert out of the part, not only its nose; None: only the nose radius.")]
@@ -98,6 +148,47 @@ public sealed class ToolDefinition
     public List<XElement> Extensions { get; } = [];
 
     public override string ToString() => $"{Index}: {Name}";
+
+    /// <summary>A lathe tool: profile Lathe, a lathe tool type or an insert shape.</summary>
+    [Browsable(false)]
+    public bool IsLathe => ToolProfile == ToolProfile.Lathe || LatheToolType != LatheToolType.None || InsertShape != InsertShape.None;
+
+    private static readonly HashSet<string> MillingOnly =
+    [
+        nameof(Flutes), nameof(FluteLength), nameof(Length), nameof(ShankDiameter), nameof(HelixAngle), nameof(VeeAngle),
+        nameof(MaxRampAngle), nameof(ToothLoad), nameof(AxialDepthOfCut), nameof(RadialDepthOfCut),
+    ];
+
+    private static readonly HashSet<string> LatheOnly =
+    [
+        nameof(LatheToolType), nameof(LatheSide), nameof(TipOrientation), nameof(Holder), nameof(InsertShape),
+        nameof(ApproachAngle), nameof(CuttingEdgeLength), nameof(CornerRadius),
+    ];
+
+    /// <summary>
+    /// Whether a value means something for this kind of tool, so that the properties show it: a lathe tool none of the
+    /// milling values, a milling cutter none of the lathe values (the V angle only a V-cutter); of the lathe values a
+    /// turning tool its insert and holder, a grooving blade its corner radius, a drill neither nor a tip orientation.
+    /// Values hidden stay as they are and are saved.
+    /// </summary>
+    public bool Shows(string property)
+    {
+        if (!IsLathe)
+            return !LatheOnly.Contains(property) && (property != nameof(VeeAngle) || ToolProfile == ToolProfile.VCutter);
+        if (MillingOnly.Contains(property)) return false;
+        return property switch
+        {
+            nameof(Holder) or nameof(InsertShape) or nameof(ApproachAngle) or nameof(CuttingEdgeLength) =>
+                LatheToolType is LatheToolType.Turning or LatheToolType.None,
+            nameof(CornerRadius) => LatheToolType == LatheToolType.Grooving,
+            nameof(TipOrientation) => LatheToolType != LatheToolType.Drilling,
+            _ => true,
+        };
+    }
+
+    /// <summary>Values that decide which others <see cref="Shows"/> shows: after changing one, the properties are shown again.</summary>
+    public static bool DecidesShown(string property) =>
+        property is nameof(ToolProfile) or nameof(LatheToolType) or nameof(InsertShape) or nameof(Holder);
 
     /// <summary>Copy with its own list of preserved unknown elements.</summary>
     public ToolDefinition Clone()

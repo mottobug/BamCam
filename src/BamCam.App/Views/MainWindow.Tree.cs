@@ -630,11 +630,13 @@ public partial class MainWindow
             foreach (var t in lib.Tools.OrderBy(t => t.Index))
             {
                 var ti = new TreeViewItem { Header = t.ToString(), Tag = t };
-                if (IsOwnLibrary(lib))
-                    ti.ContextMenu = new ContextMenu
-                    {
-                        ItemsSource = new[] { Item("Duplicate Tool", () => NewTool(lib, t)), Item("Delete Tool", () => DeleteTool(lib, t)) },
-                    };
+                ti.DoubleTapped += (_, _) => EditTool(lib, t);
+                ti.ContextMenu = new ContextMenu
+                {
+                    ItemsSource = IsOwnLibrary(lib)
+                        ? new[] { Item("Edit Tool...", () => EditTool(lib, t)), Item("Duplicate Tool", () => NewTool(lib, t)), Item("Delete Tool", () => DeleteTool(lib, t)) }
+                        : new[] { Item("Show Tool...", () => EditTool(lib, t)) },
+                };
                 li.Items.Add(ti);
             }
             tools.Items.Add(li);

@@ -516,7 +516,8 @@ public sealed partial class GCodePoster
     {
         if (_post.ClearancePlaneAxis.Trim().Equals("X", StringComparison.OrdinalIgnoreCase))
         {
-            // Turning: retract radially; the clearance plane is a radius.
+            // Turning: retract radially; the clearance plane is a radius, on the side of the centre of the tool.
+            if ((_job ?? _jobs.FirstOrDefault()) is { } job) _latheXSign = LatheXSign(job);
             return MoveLine(_post.Rapid, MoveKind.Rapid, new Dictionary<char, double> { ['X'] = LatheX(ClearanceZ()) });
         }
         var z = ClearanceZ();
@@ -759,8 +760,22 @@ public sealed partial class GCodePoster
         line(MoveLine(_post.Rapid, MoveKind.Rapid, new() { ['X'] = target.X, ['Y'] = target.Y }));
     }
 
-    /// <summary>Lathe X word value: radius, or diameter when the post is in diameter mode.</summary>
-    private double LatheX(double radius) => _post.LatheXMode == LatheXMode.Diameter ? radius * 2 : radius;
+    /// <summary>
+    /// Lathe X word value: radius, or diameter when the post is in diameter mode; negative for a tool working in front
+    /// of the centre (<see cref="LatheToolSide.NegativeX"/>).
+    /// </summary>
+    private double LatheX(double radius) => (_post.LatheXMode == LatheXMode.Diameter ? radius * 2 : radius) * _latheXSign;
+
+    /// <summary>-1 while the operation written uses a tool in front of the centre (X−), else 1.</summary>
+    private double _latheXSign = 1;
+
+    /// <summary>The side of the centre the lathe tool of an operation works on: -1 in front (X−), else 1.</summary>
+    private double LatheXSign(Job job)
+    {
+        if (job.Op is not TurningOp) return 1;
+        var part = _doc.Parts.FirstOrDefault(p => p.Operations.Contains(job.Op));
+        return CamLibraries.FindTool(_doc, part, job.Op.EffectiveToolNumber(_doc), lathe: true) is { LatheSide: LatheToolSide.NegativeX } ? -1 : 1;
+    }
 
     /// <summary>
     /// Turning moves: drawing X (minus origin) becomes lathe Z, the distance from the spindle axis lathe X.
@@ -778,6 +793,10 @@ public sealed partial class GCodePoster
         // The profile lies on one side of the axis; the tool tip may cross it slightly (negative X).
         var motion = job.Toolpath.Moves.Where(m => m.IsMotion).Select(m => Out(m.To).Y).ToList();
         double side = motion.Count > 0 && motion.Average() < 0 ? -1 : 1;
+        // A tool in front of the centre: X words negative (in LatheX), the Z-X view mirrored, so arcs and the
+        // compensation side turn round.
+        _latheXSign = LatheXSign(job);
+        var mirrored = _latheXSign < 0;
         Point3? pos = null;
         var compensated = false;
         var css = job.Op is SurfaceSpeedTurningOp { SurfaceSpeed.Value: > 0 } cssOp ? cssOp : null;
@@ -801,7 +820,7 @@ public sealed partial class GCodePoster
                     continue;
                 }
                 // Machine compensation: the programmed part contour replaces the computed moves up to the G40.
-                var left = (move.Side == CutterSide.Left) ^ _post.InvertArcs;
+                var left = (move.Side == CutterSide.Left) ^ _post.InvertArcs ^ mirrored;
                 Line(left ? _post.CutterCompLeft : _post.CutterCompRight);
                 foreach (var pm in move.Programmed ?? []) Emit(pm);
                 compensated = true;
@@ -836,7 +855,8 @@ public sealed partial class GCodePoster
                 var lastZ = _last.TryGetValue('Z', out var lz) ? lz : null;
                 if (lastX != null && lastZ != null && lastX != Num(x) && lastZ != Num(z))
                 {
-                    var outward = double.TryParse(lastX, NumberStyles.Float, Inv, out var px) && x > px;
+                    // Away from the axis on either side of the centre.
+                    var outward = double.TryParse(lastX, NumberStyles.Float, Inv, out var px) && Math.Abs(x) > Math.Abs(px);
                     if (outward)
                     {
                         Line(MoveLine(_post.Rapid, MoveKind.Rapid, new() { ['X'] = x }));
@@ -862,7 +882,7 @@ public sealed partial class GCodePoster
                 var from = Out(pos.Value);
                 var center = OutXY(m.Center);
                 // Below the axis the drawing is mirrored relative to the Z-X view.
-                var cw = (m.Kind == MoveKind.ArcCW) ^ (side < 0) ^ (job.Copy.DeterminantXY < 0) ^ _post.InvertArcs;
+                var cw = (m.Kind == MoveKind.ArcCW) ^ (side < 0) ^ (job.Copy.DeterminantXY < 0) ^ _post.InvertArcs ^ mirrored;
                 var regs = new Dictionary<char, double> { ['X'] = x, ['Z'] = z, ['F'] = m.Feed };
                 var cx = center.Y * side;
                 var fx = from.Y * side;
@@ -873,7 +893,7 @@ public sealed partial class GCodePoster
                 }
                 else
                 {
-                    regs['I'] = cx - fx;
+                    regs['I'] = (cx - fx) * _latheXSign;
                     regs['K'] = center.X - from.X;
                 }
                 Line(MoveLine(cw ? _post.ArcCW : _post.ArcCCW, m.Kind, regs, forceEmit: true));
@@ -896,7 +916,8 @@ public sealed partial class GCodePoster
         {
             line(MoveLine(_post.ThreadCycle, MoveKind.ThreadCycle, new Dictionary<char, double>
             {
-                ['Z'] = end.X, ['P'] = tc.Pitch, ['I'] = tc.PeakOffset, ['J'] = tc.FirstCut, ['K'] = tc.Depth,
+                // The peak offset from the drive line turns round in front of the centre (X−).
+                ['Z'] = end.X, ['P'] = tc.Pitch, ['I'] = tc.PeakOffset * _latheXSign, ['J'] = tc.FirstCut, ['K'] = tc.Depth,
                 ['R'] = tc.Degression, ['Q'] = tc.InfeedAngle, ['H'] = tc.SpringPasses,
             }, forceEmit: true));
             // The cycle returns to the start point.

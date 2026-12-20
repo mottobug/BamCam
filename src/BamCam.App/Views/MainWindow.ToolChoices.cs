@@ -23,6 +23,8 @@ public partial class MainWindow
         // diameter, length and face allowance instead of corner and sizes.
         Properties.PropertyShown = (target, property) =>
         {
+            // A tool of a library: only the values that mean something for its kind (lathe or milling, turning or grooving).
+            if (target is ToolDefinition tool) return tool.Shows(property);
             if (target is not Stock stock) return true;
             var doc = _session.Document;
             var part = doc.Parts.FirstOrDefault(p => ReferenceEquals(p.Stock, stock));

@@ -153,8 +153,22 @@ public partial class MainWindow
 
     private static ToolLibrary? LibraryOf(ToolDefinition tool) => CamLibraries.ToolLibraries.FirstOrDefault(l => l.Tools.Contains(tool));
 
-    /// <summary>A tool was edited in the properties: save its library (own libraries only).</summary>
-    private void OnToolEdited(ToolDefinition tool)
+    /// <summary>
+    /// A tool was edited in the properties or its window: a holder typed in (<paramref name="key"/> Holder) sets the
+    /// insert shape and the approach angle; then its library is saved (own libraries only). True when other values of
+    /// the tool changed with it, so that they are shown again.
+    /// </summary>
+    private bool OnToolEdited(ToolDefinition tool, string? key = null)
+    {
+        var property = key?.Split('.').Last() ?? "";
+        var more = property == nameof(ToolDefinition.Holder) && ToolHolder.Apply(tool);
+        if (more) Log(F("Holder {0}: insert {1}, approach angle {2}°.", tool.Holder, tool.InsertShape, tool.ApproachAngle));
+        SaveEditedTool(tool);
+        // The kind of tool changed: other values are shown or hidden now.
+        return more || ToolDefinition.DecidesShown(property);
+    }
+
+    private void SaveEditedTool(ToolDefinition tool)
     {
         if (LibraryOf(tool) is not { } lib) return;
         if (!IsOwnLibrary(lib))
@@ -166,6 +180,23 @@ public partial class MainWindow
         SaveToolLibrary(lib);
         if (SystemTree.SelectedItem is Avalonia.Controls.TreeViewItem { Tag: ToolDefinition } item) item.Header = tool.ToString();
         _session.NotifyChanged(); // tool diameters of the operations may have changed
+    }
+
+    /// <summary>The open tool windows: one per tool, opening it again brings it to the front.</summary>
+    private readonly Dictionary<ToolDefinition, ToolEditorWindow> _toolWindows = [];
+
+    /// <summary>A tool in its own window, with a drawing of it to scale (double click in the System tab).</summary>
+    private void EditTool(ToolLibrary lib, ToolDefinition tool)
+    {
+        if (_toolWindows.TryGetValue(tool, out var open))
+        {
+            open.Activate();
+            return;
+        }
+        var window = new ToolEditorWindow(lib, tool, !IsOwnLibrary(lib), key => OnToolEdited(tool, key));
+        _toolWindows[tool] = window;
+        window.Closed += (_, _) => _toolWindows.Remove(tool);
+        window.Show(this);
     }
 
     private void SaveToolLibrary(ToolLibrary lib)
