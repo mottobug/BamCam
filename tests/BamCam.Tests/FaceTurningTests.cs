@@ -170,6 +170,29 @@ public sealed class FaceTurningTests : IDisposable
     }
 
     [Fact]
+    public void A_move_shown_partway_has_cut_part_of_its_material()
+    {
+        // While playing, the simulation shows a move as far as it has come: halfway, about half of its material is gone.
+        var (doc, op) = Groove();
+        var tp = ToolpathGenerator.Generate(doc, op);
+        var frame = TurningSimulation.FrameOf(doc, [(op, tp)])!;
+        var moves = TurningSimulation.Moves(doc, frame, [(op, tp)]);
+        var section = new List<Path2> { frame.Section };
+        static double Area(List<Path2> s) => s.Sum(p => Math.Abs(p.SignedArea()));
+        var pass = moves.First(m => m.Move.Kind == MoveKind.Feed && m.Removed.Count > 0 && Area(TurningSimulation.Cut(section, m)) < Area(section) - 1);
+        var full = Area(section) - Area(TurningSimulation.Cut(section, pass));
+        var half = TurningSimulation.Partway(doc, frame, section, pass, 0.5);
+        Assert.NotNull(half);
+        var halfCut = Area(section) - Area(half.Value.Section);
+        Assert.InRange(halfCut, 0.3 * full, 0.7 * full);
+        // The tip halfway along the move, between its start and its end; the material itself unchanged.
+        Assert.InRange(half.Value.Tip.Y, Math.Min(pass.Path[0].Y, pass.Path[^1].Y) - 1e-6, Math.Max(pass.Path[0].Y, pass.Path[^1].Y) + 1e-6);
+        Assert.Equal(Area([frame.Section]), Area(section), 9);
+        // At its end it is the move done.
+        Assert.Equal(full, Area(section) - Area(TurningSimulation.Partway(doc, frame, section, pass, 1)!.Value.Section), 3);
+    }
+
+    [Fact]
     public void The_direction_is_saved_with_the_drawing()
     {
         var (doc, _) = Groove();

@@ -18,7 +18,11 @@ public static class TurningSimulation
     public sealed record Frame(Point2 Origin, double Side, double Radius, Path2 Section);
 
     /// <summary>One move of a turning toolpath with the areas of the section it removes (lathe coordinates, counter-clockwise).</summary>
-    public sealed record TurnMove(MachineOp Op, Move Move, int Index, Point3 End, double Side, IReadOnlyList<Path2> Removed);
+    public sealed record TurnMove(MachineOp Op, Move Move, int Index, Point3 End, double Side, IReadOnlyList<Path2> Removed)
+    {
+        /// <summary>The tool tip along the move, from where it starts (lathe coordinates); empty for cycles.</summary>
+        public IReadOnlyList<Point2> Path { get; init; } = [];
+    }
 
     /// <summary>Remaining material in drawing coordinates, mirrored to both sides of the spindle axis; empty without stock.</summary>
     public static List<Path2> Remaining(CadDocument doc, IReadOnlyDictionary<MachineOp, Toolpath> toolpaths)
@@ -97,8 +101,16 @@ public static class TurningSimulation
                 }
                 else if (points.Count > 0 && m.Kind != MoveKind.Rapid)
                     removed.AddRange(Swept(op, r, points, frame.Radius + 1, frame.Section.Vertices.Max(v => v.Point.X) + 1, tool));
+                // The whole way of the tip, rapids too, for showing the move while it runs.
+                var path = new List<Point2>();
+                if (m.IsMotion)
+                    foreach (var s in single.DisplaySegments(0.01))
+                    {
+                        if (path.Count == 0) path.Add(Lathe(s.From));
+                        path.Add(Lathe(s.To));
+                    }
                 result.Add(new TurnMove(op, m, index, m.To, side,
-                    removed.Where(p => p.Count >= 3).Select(p => Polygons.EnsureOrientation(p, ccw: true)).ToList()));
+                    removed.Where(p => p.Count >= 3).Select(p => Polygons.EnsureOrientation(p, ccw: true)).ToList()) { Path = path });
                 pos = m.To;
             }
         }
@@ -108,6 +120,44 @@ public static class TurningSimulation
     /// <summary>The section after one more move.</summary>
     public static List<Path2> Cut(List<Path2> remaining, TurnMove move) =>
         move.Removed.Count == 0 || remaining.Count == 0 ? remaining : Polygons.Difference(remaining, move.Removed);
+
+    /// <summary>
+    /// A move shown while it runs: the section with what the tool has cut up to <paramref name="fraction"/> of its way
+    /// (0 … 1, by length), and where its tip is then (lathe coordinates). <paramref name="remaining"/> stays as it is.
+    /// Null for a cycle (threading, drilling), which is shown when it is done.
+    /// </summary>
+    public static (List<Path2> Section, Point2 Tip)? Partway(CadDocument doc, Frame frame, List<Path2> remaining, TurnMove move, double fraction)
+    {
+        if (move.Path.Count < 2) return null;
+        var prefix = Prefix(move.Path, Math.Clamp(fraction, 0, 1));
+        var tip = prefix[^1];
+        if (move.Move.Kind == MoveKind.Rapid || move.Removed.Count == 0 || remaining.Count == 0 || prefix.Count < 2) return (remaining, tip);
+        var op = move.Op;
+        var swept = Swept(op, op.EffectiveToolDiameter(doc) / 2, prefix, frame.Radius + 1, frame.Section.Vertices.Max(v => v.Point.X) + 1, ToolOf(doc, op))
+            .Where(p => p.Count >= 3).Select(p => Polygons.EnsureOrientation(p, ccw: true)).ToList();
+        return (swept.Count == 0 ? remaining : Polygons.Difference(remaining, swept), tip);
+    }
+
+    /// <summary>The first <paramref name="fraction"/> of a polyline, by length.</summary>
+    private static List<Point2> Prefix(IReadOnlyList<Point2> path, double fraction)
+    {
+        var total = 0.0;
+        for (var i = 1; i < path.Count; i++) total += Point2.Distance(path[i - 1], path[i]);
+        var left = total * fraction;
+        var result = new List<Point2> { path[0] };
+        for (var i = 1; i < path.Count; i++)
+        {
+            var d = Point2.Distance(path[i - 1], path[i]);
+            if (d >= left)
+            {
+                result.Add(d < 1e-12 ? path[i] : path[i - 1] + (path[i] - path[i - 1]) * (left / d));
+                return result;
+            }
+            result.Add(path[i]);
+            left -= d;
+        }
+        return result;
+    }
 
     /// <summary>The library tool of a turning operation (insert shape, grooving corner radius), or null.</summary>
     private static ToolDefinition? ToolOf(CadDocument doc, MachineOp op) =>
@@ -281,7 +331,8 @@ public static class TurningSimulation
     /// The outline of the turning tool at the end of a move, as lines in drawing coordinates in the cutting plane: the
     /// nose circle with the insert behind it, the grooving blade, the drill or the 60° thread tool.
     /// </summary>
-    public static List<(Point3 From, Point3 To)> ToolLines(CadDocument doc, TurnMove move, Frame frame)
+    /// <param name="at">Where the tip is (lathe coordinates) while the move runs; null: at its end.</param>
+    public static List<(Point3 From, Point3 To)> ToolLines(CadDocument doc, TurnMove move, Frame frame, Point2? at = null)
     {
         var op = move.Op;
         var r = Math.Max(op.EffectiveToolDiameter(doc) / 2, 0.2);
@@ -290,7 +341,7 @@ public static class TurningSimulation
         var origin = frame.Origin;
         var lines = new List<(Point3, Point3)>();
         Point3 World(Point2 lathe) => new(origin.X + lathe.X, origin.Y + lathe.Y * side, tip.Z);
-        var t = new Point2(tip.X - origin.X, (tip.Y - origin.Y) * side);
+        var t = at ?? new Point2(tip.X - origin.X, (tip.Y - origin.Y) * side);
         void Poly(params Point2[] pts)
         {
             for (var i = 0; i + 1 < pts.Length; i++) lines.Add((World(pts[i]), World(pts[i + 1])));

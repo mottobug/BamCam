@@ -195,7 +195,12 @@ public sealed class SimulationWindow : Window
             // Moves due since the last tick (at slow speeds one every few ticks).
             _due = Math.Min(_due + speed * elapsed, Math.Max(1, speed / 5.0));
             var n = (int)_due;
-            if (n < 1) return;
+            if (n < 1)
+            {
+                // Between two moves: the next one shown as far as it has come, so that the tool moves along it.
+                if (speed <= MaxSpeedShownPartway) ShowPartway(_due);
+                return;
+            }
             _due -= n;
             RunTo(_done + n);
         };
@@ -584,15 +589,56 @@ public sealed class SimulationWindow : Window
         }
     }
 
-    /// <summary>The section as it is now, turned about the axis.</summary>
-    private void ShowTurned()
+    /// <summary>The section as it is now (or <paramref name="section"/>, a move partway), turned about the axis.</summary>
+    private void ShowTurned(List<Path2>? section = null)
     {
         if (_frame is not { } frame) return;
         var r = frame.Radius;
         var box = frame.Section.Vertices.Select(v => v.XY).ToList();
         var min = new Point3(frame.Origin.X + box.Min(p => p.X), frame.Origin.Y - r, -r);
         var max = new Point3(frame.Origin.X + box.Max(p => p.X), frame.Origin.Y + r, r);
-        _view.Turned = new SimulationView.TurnedModel(TurningSimulation.Revolve(frame, _section), min, max);
+        _view.Turned = new SimulationView.TurnedModel(TurningSimulation.Revolve(frame, section ?? _section), min, max);
+    }
+
+    /// <summary>Up to this speed (moves per second) playing shows each move while it runs, not only where it ends.</summary>
+    private const int MaxSpeedShownPartway = 100;
+
+    /// <summary>
+    /// The move after the last one done, shown <paramref name="fraction"/> (0 … 1) of its way while playing: the tool
+    /// on its way along it, and for turning the material cut so far (the material simulated stays as it is; the move
+    /// counts when it is done). Milling moves the tool only, the material follows at the end of the move.
+    /// </summary>
+    private void ShowPartway(double fraction)
+    {
+        if (_busy || _done < _pre || _done >= Count || _rotary) return;
+        if (_turning)
+        {
+            if (_frame is not { } frame || TurningSimulation.Partway(_doc, frame, _section, _turnMoves[_done], fraction) is not { } partway) return;
+            ShowTurned(partway.Section);
+            _view.TurnedTool = TurningSimulation.ToolLines(_doc, _turnMoves[_done], frame, partway.Tip);
+        }
+        else
+        {
+            var m = _moves[_done];
+            if (m.Pieces.Count == 0) return;
+            _view.Tool = (AlongPieces(m.Pieces, fraction), MillingSimulation.ToolOf(_doc, m.Op));
+            _view.ToolFromBelow = m.FromBelow;
+        }
+        _view.InvalidateVisual();
+    }
+
+    /// <summary>The point <paramref name="fraction"/> of the way along the straight pieces of a milling move, by length.</summary>
+    private static Point3 AlongPieces(IReadOnlyList<MillingSimulation.Step> pieces, double fraction)
+    {
+        var total = pieces.Sum(s => Point3.Distance(s.From, s.To));
+        var left = total * Math.Clamp(fraction, 0, 1);
+        foreach (var s in pieces)
+        {
+            var d = Point3.Distance(s.From, s.To);
+            if (d >= left) return d < 1e-12 ? s.To : s.From + (s.To - s.From) * (left / d);
+            left -= d;
+        }
+        return pieces[^1].To;
     }
 
     /// <summary>Move counter, the last move done and the tool at its end.</summary>
