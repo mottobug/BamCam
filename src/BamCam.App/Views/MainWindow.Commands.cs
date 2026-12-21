@@ -1090,6 +1090,22 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>
+    /// The folder a save dialog starts in: that of <paramref name="path"/> when it has one that exists, else that of the
+    /// drawing; null for a new drawing (the system's choice). Without it the dialog starts where the last file dialog
+    /// was, which after opening a drawing from Recent Files is not the drawing's folder.
+    /// </summary>
+    private async Task<IStorageFolder?> DrawingFolder(string? path = null)
+    {
+        foreach (var file in new[] { path, _session.Document.FilePath })
+        {
+            if (string.IsNullOrWhiteSpace(file) || !Path.IsPathRooted(file)) continue;
+            var dir = Path.GetDirectoryName(file);
+            if (dir != null && Directory.Exists(dir)) return await StorageProvider.TryGetFolderFromPathAsync(dir);
+        }
+        return null;
+    }
+
     private string ExpandOutFile(string pattern)
     {
         var doc = _session.Document;
@@ -1148,6 +1164,8 @@ public partial class MainWindow
             var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = T("Produce G-code") + " – " + ScopeLabel(scope),
+                // The folder of the file written before, else that of the drawing (also when it was opened from Recent Files).
+                SuggestedStartLocation = await DrawingFolder(path),
                 SuggestedFileName = suggested,
                 DefaultExtension = ext.TrimStart('.'),
                 FileTypeChoices = [NcType, AllType],

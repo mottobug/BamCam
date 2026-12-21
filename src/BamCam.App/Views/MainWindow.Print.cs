@@ -26,6 +26,7 @@ public partial class MainWindow
             var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = T("Export PDF"),
+                SuggestedStartLocation = await DrawingFolder(),
                 SuggestedFileName = _session.Document.Name + ".pdf",
                 DefaultExtension = "pdf",
                 FileTypeChoices = [new FilePickerFileType("PDF") { Patterns = ["*.pdf"] }],

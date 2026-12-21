@@ -890,6 +890,7 @@ public partial class MainWindow : Window
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = T("Save As"),
+            SuggestedStartLocation = await DrawingFolder(),
             SuggestedFileName = _session.Document.Name + ".cb",
             DefaultExtension = "cb",
             FileTypeChoices = [CbType],
@@ -925,6 +926,7 @@ public partial class MainWindow : Window
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = T("Export DXF"),
+            SuggestedStartLocation = await DrawingFolder(),
             SuggestedFileName = _session.Document.Name + ".dxf",
             DefaultExtension = "dxf",
             FileTypeChoices = [DxfType],
@@ -959,6 +961,7 @@ public partial class MainWindow : Window
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = T("Export STL"),
+            SuggestedStartLocation = await DrawingFolder(),
             SuggestedFileName = doc.Name + ".stl",
             DefaultExtension = "stl",
             FileTypeChoices = [new FilePickerFileType(T("STL mesh")) { Patterns = ["*.stl"] }],
@@ -982,6 +985,7 @@ public partial class MainWindow : Window
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = F("Export {0}", exporter.Format.Name),
+            SuggestedStartLocation = await DrawingFolder(),
             SuggestedFileName = _session.Document.Name + (ext.Length > 0 ? "." + ext : ""),
             DefaultExtension = ext,
             FileTypeChoices = [new FilePickerFileType(exporter.Format.Name) { Patterns = exporter.Patterns }],
