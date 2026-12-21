@@ -120,6 +120,10 @@ public sealed class AppSettings
     [Category("CAM"), DisplayName("G-code Follows Selection"),
      Description("Machining > Produce G-code (Ctrl+W) and its toolbar button post only the part or operation selected in the drawing tree (all of them when Machining, the drawing or nothing is selected). Off: they always post the whole drawing, as in CamBam. The right-click menus of a part or operation post just that one either way.")]
     public bool GCodeFollowsSelection { get; set; }
+
+    [Category("CAM"), DisplayName("Lathe: X+ Towards the Operator"),
+     Description("The X axis of the lathe points to the operator: its tools work in front of the centre, between you and the part (most manual and converted lathes, gang tooling in front). The tool window then shows the lathe as you see it from above, X+ down towards you. Off: X+ up, as on a lathe with the turret behind the centre. The G-code is the same either way.")]
+    public bool LatheXTowardsOperator { get; set; } = true;
     [Category("CAM"), DisplayName("GCode Editor"), Description("External editor command for Edit Gcode. Empty = internal editor.")]
     public string GCodeEditor { get; set; } = "";
 

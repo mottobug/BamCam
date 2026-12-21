@@ -625,10 +625,13 @@ Special operations:
   round groove for a V35) the warning names the radii. *Clearance Plane* lies as far in front of the face as it is
   outside the *Stock Surface* (at least 1). Face turning is for the outside only (*Turning Side* External).
   **Which side of the centre:** the profile may be drawn above or below the axis, it makes no difference; the G-code
-  has X positive, for a tool behind the centre. A tool that works in front of the centre (on a machine with tools on
-  both sides) gets *Side of the Centre* X− in the tool library: operations with it write negative X words, and G2/G3
-  and G41/G42 turn round with it; the tool window draws it mirrored, the part above it. For a machine whose tools are
-  all in front of the centre, *Invert Arcs* of the post processor may suit instead (it turns arcs and compensation).
+  has X positive, for a tool on the side the X axis of the machine points to. Whether that is in front of or behind
+  the centre depends on the machine: on a slant-bed lathe with the turret behind the centre X+ points away from you,
+  on most manual and converted lathes it points to you and the tools work in front. The G-code is the same for both.
+  A tool on the other side (gang tooling on both sides of the centre) gets *Side of the Centre* X− in the tool
+  library: operations with it write negative X words, and G2/G3 and G41/G42 turn round with it. The tool window draws
+  the lathe as you see it from above, with X+ down towards you (*Lathe: X+ Towards the Operator* in the configuration,
+  on by default); switch it off for a lathe whose X+ points away from you, and it draws X+ up.
   Use a lathe post processor such as *LinuxCNC Turn*.
 - **Drag knife** for vinyl and foil: set the blade offset; corners get swivel arcs.
 - **Thread milling** (Machining ▸ Thread Milling): select circles (or points with a *Thread Diameter*). Internal or

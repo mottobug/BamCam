@@ -47,13 +47,14 @@ public sealed class CamStyleLibrary
 public enum LatheToolType { None, Turning, Grooving, Threading, Drilling }
 
 /// <summary>
-/// The side of the spindle axis a lathe tool works on: X+ (behind the centre, as most CNC lathes and BamCam's drawing,
-/// simulation and tool preview show it) or X− (in front of the centre, for a machine with tools on both sides).
+/// The side of the spindle axis a lathe tool works on: X+, the side the X axis of the machine points to (behind the
+/// centre on most CNC lathes, in front of it on a lathe whose X+ points to the operator), or X−, the other side, for a
+/// machine with tools on both sides (gang tooling).
 /// </summary>
 public enum LatheToolSide
 {
-    [System.ComponentModel.Description("X+ (behind the centre)")] PositiveX,
-    [System.ComponentModel.Description("X− (in front of the centre)")] NegativeX,
+    [System.ComponentModel.Description("X+ (the side X+ points to)")] PositiveX,
+    [System.ComponentModel.Description("X− (the other side)")] NegativeX,
 }
 
 /// <summary>
@@ -117,7 +118,7 @@ public sealed class ToolDefinition
     public LatheToolType LatheToolType { get; set; }
 
     [Category("Lathe"), DisplayName("Side of the Centre"),
-     Description("Where the tool works: X+ (behind the centre) or X− (in front of it, on a machine with tools on both sides). With X− the G-code has negative X words, and G2/G3 and G41/G42 are turned round with it; the drawing stays as it is (draw the profile on either side of the axis).")]
+     Description("The side of the centre the tool works on: X+ the side the X axis of the machine points to, X− the other side, for a machine with tools on both sides (gang tooling). Whether that is in front of or behind the centre depends on the machine: where X+ points to the operator, X+ is in front. With X− the G-code has negative X words, and G2/G3 and G41/G42 are turned round with it; the drawing stays as it is (draw the profile on either side of the axis).")]
     public LatheToolSide LatheSide { get; set; }
 
     [Category("Lathe"), DisplayName("Tip Orientation"),

@@ -18,6 +18,13 @@ public sealed class ToolEditorWindow : Window
     private readonly PropertyGrid _grid = new() { NameColumnWidth = 170, DescriptionOnValues = true };
     private readonly ToolPreview _preview = new() { MinWidth = 260 };
 
+    /// <summary>The lathe's X axis points to the operator: the preview shows X+ down (configuration).</summary>
+    public bool XTowardsOperator
+    {
+        get => _preview.XTowardsOperator;
+        set => _preview.XTowardsOperator = value;
+    }
+
     /// <param name="changed">Called after each change with the value's key (saves the library); true when other values
     /// changed with it (a holder sets the insert shape and the approach angle), so that they are shown again.</param>
     public ToolEditorWindow(ToolLibrary library, ToolDefinition tool, bool readOnly, Func<string, bool> changed)

@@ -193,7 +193,10 @@ public partial class MainWindow
             open.Activate();
             return;
         }
-        var window = new ToolEditorWindow(lib, tool, !IsOwnLibrary(lib), key => OnToolEdited(tool, key));
+        var window = new ToolEditorWindow(lib, tool, !IsOwnLibrary(lib), key => OnToolEdited(tool, key))
+        {
+            XTowardsOperator = _settings.LatheXTowardsOperator,
+        };
         _toolWindows[tool] = window;
         window.Closed += (_, _) => _toolWindows.Remove(tool);
         window.Show(this);

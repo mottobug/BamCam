@@ -10,7 +10,8 @@ namespace BamCam.App.Controls;
 
 /// <summary>
 /// A tool of a tool library drawn to scale, so that a wrong value (the approach angle of an insert, a corner radius)
-/// shows at once. Lathe tools in lathe coordinates as they cut: Z to the right, X up, the part below; the turning insert
+/// shows at once. Lathe tools as they cut, seen from above: Z to the right, X+ up (or down towards the operator, see
+/// <see cref="XTowardsOperator"/>), the tool on the side of the centre it works on; the turning insert
 /// with the outline BamCam's toolpaths and simulation use (<see cref="LatheInsert"/>), its nose circle and the feed
 /// direction; grooving blades, drills and 60° thread tools. Milling tools from the side.
 /// </summary>
@@ -26,6 +27,19 @@ public sealed class ToolPreview : Control
     private static readonly IBrush Feed = new SolidColorBrush(Color.FromRgb(0, 200, 0));
 
     private ToolDefinition? _tool;
+    private bool _xTowardsOperator;
+
+    /// <summary>The X axis of the lathe points to the operator: X+ is drawn down, as seen from the operator's place.</summary>
+    public bool XTowardsOperator
+    {
+        get => _xTowardsOperator;
+        set
+        {
+            _xTowardsOperator = value;
+            InvalidateVisual();
+        }
+    }
+
 
     public ToolDefinition? Tool
     {
@@ -48,14 +62,17 @@ public sealed class ToolPreview : Control
         var r = Math.Max(tool.Diameter / 2, 0);
         if (lathe) LatheTool(tool, r, shapes, notes, ref feed);
         else MillingTool(tool, r, shapes, notes);
-        // In front of the centre (X−): the same tool mirrored across the axis, the part above it.
-        var below = lathe && tool.LatheSide == LatheToolSide.NegativeX;
+        // The tool on the other side of the centre (X−), or X+ drawn down towards the operator: mirrored across the axis.
+        var negative = lathe && tool.LatheSide == LatheToolSide.NegativeX;
+        var below = lathe && negative != _xTowardsOperator;
+        if (lathe)
+            notes.Add(_xTowardsOperator ? T("Seen from above, you at the bottom: X+ points to you.") : T("Seen from above with X+ up (the turret behind the centre)."));
+        if (negative) notes.Add(T("X−: the other side of the centre, against X+."));
         if (below)
         {
             var mirror = Matrix4.Scale(1, -1, 1);
             for (var i = 0; i < shapes.Count; i++) shapes[i] = (shapes[i].Path.Transformed(mirror), shapes[i].Fill, shapes[i].Pen);
             if (feed is { } f0) feed = new Point2(f0.X, -f0.Y);
-            notes.Add(T("X− (in front of the centre): mirrored, the part above the tool."));
         }
         if (shapes.Count == 0)
         {

@@ -210,6 +210,7 @@ public partial class MainWindow
     {
         _settings.Sanitize();
         ApplySettings();
+        foreach (var toolWindow in _toolWindows.Values) toolWindow.XTowardsOperator = _settings.LatheXTowardsOperator;
         BuildSystemTree();
         UpdateTitle();
         SaveSettings();
