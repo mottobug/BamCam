@@ -2691,5 +2691,30 @@
   "The parting surface of a mold: a 3D profile with Mold Half cuts all of it, of the bodies only the side of that half.": "Die Trennfläche einer Form: ein 3D-Profil mit Formhälfte schneidet sie ganz, von den Körpern nur die Seite dieser Hälfte.",
   "Upper Half": "Obere Hälfte",
   "Width of the parting surface around the line (it ends in a rectangle, the mold block):": "Breite der Trennfläche um die Linie (sie endet in einem Rechteck, dem Formblock):",
-  "{0}: {1} surface(s) created. A 3D profile with Mold Half cuts the lower or upper half of the mold with it.": "{0}: {1} Fläche(n) erzeugt. Ein 3D-Profil mit Formhälfte schneidet damit die untere oder obere Hälfte der Form."
+  "{0}: {1} surface(s) created. A 3D profile with Mold Half cuts the lower or upper half of the mold with it.": "{0}: {1} Fläche(n) erzeugt. Ein 3D-Profil mit Formhälfte schneidet damit die untere oder obere Hälfte der Form.",
+
+  // ---------------------------------------------------------------- Kühlung und Absaugung
+  "Coolant / Extraction": "Kühlung / Absaugung",
+  "Devices switched on for this operation, after the spindle: flood coolant, air blast, minimum quantity lubrication, dust extraction. A device stays on into the next operation that wants it too; it goes off when an operation does not want it, before a tool change and before the spindle stops at the end. The commands are those of the post processor (M Codes). Only in BamCam; CamBam ignores it.": "Geräte, die für diese Operation nach der Spindel eingeschaltet werden: Kühlmittel, Pressluft, Minimalmengenschmierung, Absaugung. Ein Gerät bleibt in der nächsten Operation an, wenn diese es auch will; es geht aus, wenn eine Operation es nicht will, vor einem Werkzeugwechsel und bevor die Spindel am Ende stoppt. Die Befehle sind die des Postprozessors (M-Codes). Nur in BamCam; CamBam ignoriert es.",
+  "Flood coolant": "Kühlmittel",
+  "Air blast": "Pressluft",
+  "Minimum quantity lubrication": "Minimalmengenschmierung",
+  "Dust extraction": "Absaugung",
+  "Flood Coolant On": "Kühlmittel ein",
+  "Flood Coolant Off": "Kühlmittel aus",
+  "Air Blast On": "Pressluft ein",
+  "Air Blast Off": "Pressluft aus",
+  "Minimum Quantity Lubrication On": "Minimalmengenschmierung ein",
+  "Minimum Quantity Lubrication Off": "Minimalmengenschmierung aus",
+  "Dust Extraction On": "Absaugung ein",
+  "Dust Extraction Off": "Absaugung aus",
+  "Switches the flood coolant on (M8); empty when the machine has none.": "Schaltet das Kühlmittel ein (M8); leer, wenn die Maschine keines hat.",
+  "Switches the flood coolant off (M9).": "Schaltet das Kühlmittel aus (M9).",
+  "Switches the air blast or mist on (M7); empty when the machine has none.": "Schaltet Pressluft oder Sprühnebel ein (M7); leer, wenn die Maschine keine hat.",
+  "Switches the air blast or mist off (M9).": "Schaltet Pressluft oder Sprühnebel aus (M9).",
+  "Switches the minimum quantity lubrication on; the command depends on the machine (e.g. M10 or M64 P1).": "Schaltet die Minimalmengenschmierung ein; der Befehl hängt von der Maschine ab (z. B. M10 oder M64 P1).",
+  "Switches the minimum quantity lubrication off (e.g. M11 or M65 P1).": "Schaltet die Minimalmengenschmierung aus (z. B. M11 oder M65 P1).",
+  "Switches the dust extraction on; the command depends on the machine (e.g. M64 P0).": "Schaltet die Absaugung ein; der Befehl hängt von der Maschine ab (z. B. M64 P0).",
+  "Switches the dust extraction off (e.g. M65 P0).": "Schaltet die Absaugung aus (z. B. M65 P0).",
+  "Operation '{0}' wants {1}, but post processor '{2}' has no command to switch it on (M Codes).": "Operation '{0}' verwendet {1}, aber Postprozessor '{2}' hat keinen Befehl zum Einschalten (M-Codes)."
 }

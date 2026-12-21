@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using BamCam.Core.Cam;
 
 namespace BamCam.Core.Post;
 
@@ -76,6 +77,35 @@ public sealed class PostProcessorDefinition
     [Category("M Codes")] public string SpindleCCW { get; set; } = "M4";
     [Category("M Codes")] public string SpindleOff { get; set; } = "M5";
     [Category("M Codes")] public string Stop { get; set; } = "M0";
+
+    // Devices chosen per operation (Coolant / Extraction; reported in the cnc-aus-holz.at forum). Several may share an
+    // off command (M9 for M7 and M8): a device that stays on is then switched on again.
+    [Category("M Codes"), DisplayName("Flood Coolant On"), Description("Switches the flood coolant on (M8); empty when the machine has none.")]
+    public string FloodOn { get; set; } = "M8";
+    [Category("M Codes"), DisplayName("Flood Coolant Off"), Description("Switches the flood coolant off (M9).")]
+    public string FloodOff { get; set; } = "M9";
+    [Category("M Codes"), DisplayName("Air Blast On"), Description("Switches the air blast or mist on (M7); empty when the machine has none.")]
+    public string AirOn { get; set; } = "M7";
+    [Category("M Codes"), DisplayName("Air Blast Off"), Description("Switches the air blast or mist off (M9).")]
+    public string AirOff { get; set; } = "M9";
+    [Category("M Codes"), DisplayName("Minimum Quantity Lubrication On"), Description("Switches the minimum quantity lubrication on; the command depends on the machine (e.g. M10 or M64 P1).")]
+    public string MqlOn { get; set; } = "";
+    [Category("M Codes"), DisplayName("Minimum Quantity Lubrication Off"), Description("Switches the minimum quantity lubrication off (e.g. M11 or M65 P1).")]
+    public string MqlOff { get; set; } = "";
+    [Category("M Codes"), DisplayName("Dust Extraction On"), Description("Switches the dust extraction on; the command depends on the machine (e.g. M64 P0).")]
+    public string ExtractionOn { get; set; } = "";
+    [Category("M Codes"), DisplayName("Dust Extraction Off"), Description("Switches the dust extraction off (e.g. M65 P0).")]
+    public string ExtractionOff { get; set; } = "";
+
+    /// <summary>The on and off command of a device.</summary>
+    public (string On, string Off) Commands(MachineAuxiliary device) => device switch
+    {
+        MachineAuxiliary.Flood => (FloodOn, FloodOff),
+        MachineAuxiliary.Air => (AirOn, AirOff),
+        MachineAuxiliary.Mql => (MqlOn, MqlOff),
+        MachineAuxiliary.Extraction => (ExtractionOn, ExtractionOff),
+        _ => ("", ""),
+    };
 
     // ---- Moves ----
     [Category("Moves")] public string Rapid { get; set; } = "{$g0} {$_f} {$_x} {$_y} {$_z} {$_a} {$_b} {$_c}";

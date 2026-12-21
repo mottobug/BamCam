@@ -712,6 +712,8 @@ public sealed partial class PropertyGrid : DockPanel
 
         if (node.IsFontName && !readOnly) return FontEditor(node, value as string ?? "");
 
+        if (t.IsEnum && t.IsDefined(typeof(FlagsAttribute), false)) return FlagsEditor(node, t, value, readOnly, isDefault);
+
         if (t.IsEnum || node.Choices != null)
         {
             // (value, display text): enum members are shown humanized and translated ("DepthFirst" → "Depth First").
@@ -874,6 +876,49 @@ public sealed partial class PropertyGrid : DockPanel
     private static List<string> FontNames() => _fontNames ??=
         FontManager.Current.SystemFonts.Select(f => f.Name).Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    /// <summary>The members of a flags value, translated and joined ("Flood coolant, Dust extraction"); "None" for none.</summary>
+    public static string FlagsText(Type t, object? value)
+    {
+        var bits = value == null ? 0 : Convert.ToInt64(value);
+        var names = Enum.GetValues(t).Cast<object>().Where(v => Convert.ToInt64(v) is var b && b != 0 && (bits & b) == b)
+            .Select(v => Tr.T(EnumText(t, v.ToString()!))).ToList();
+        return names.Count > 0 ? string.Join(", ", names) : Tr.T(EnumText(t, Enum.GetName(t, 0) ?? "None"));
+    }
+
+    /// <summary>
+    /// A flags value (several devices at once): a drop-down with a check box for each member, applied when it closes.
+    /// </summary>
+    private Control FlagsEditor(Node node, Type t, object? value, bool readOnly, bool isDefault)
+    {
+        var button = new DropDownButton
+        {
+            Content = new TextBlock { Text = node.Mixed ? "" : FlagsText(t, value), TextTrimming = TextTrimming.CharacterEllipsis },
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
+            MinHeight = 20, Padding = new Thickness(4, 0), BorderThickness = new Thickness(0), Background = Brushes.Transparent,
+            IsEnabled = !readOnly, FontStyle = isDefault ? FontStyle.Italic : FontStyle.Normal,
+            Foreground = isDefault ? Brushes.Gray : Brushes.Black,
+        };
+        var start = value == null ? 0 : Convert.ToInt64(value);
+        var list = new StackPanel { Margin = new Thickness(4) };
+        var boxes = new List<(CheckBox Box, long Bit)>();
+        foreach (var member in Enum.GetValues(t).Cast<object>())
+        {
+            var bit = Convert.ToInt64(member);
+            if (bit == 0) continue;
+            var box = new CheckBox { Content = Tr.T(EnumText(t, member.ToString()!)), IsChecked = (start & bit) == bit };
+            boxes.Add((box, bit));
+            list.Children.Add(box);
+        }
+        var flyout = new Flyout { Content = list, Placement = PlacementMode.BottomEdgeAlignedLeft };
+        flyout.Closed += (_, _) =>
+        {
+            var bits = boxes.Where(b => b.Box.IsChecked == true).Aggregate(0L, (a, b) => a | b.Bit);
+            if (bits != start) Apply(node, Enum.ToObject(t, bits));
+        };
+        button.Flyout = flyout;
+        return button;
+    }
 
     /// <summary>Drop-down of the installed fonts, each shown in its own typeface; unknown names stay selectable.</summary>
     private Control FontEditor(Node node, string current)

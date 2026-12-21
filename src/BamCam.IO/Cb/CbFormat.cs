@@ -110,6 +110,18 @@ internal static class CbFormat
         value = Activator.CreateInstance(enumType)!;
         if (string.IsNullOrWhiteSpace(text)) return false;
         var t = text.Trim();
+        // Several members of a flags enum, as written: "Flood, Extraction".
+        if (t.Contains(',') && enumType.IsDefined(typeof(FlagsAttribute), false))
+        {
+            long bits = 0;
+            foreach (var part in t.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (!TryParseEnum(enumType, part, out var one)) return false;
+                bits |= Convert.ToInt64(one);
+            }
+            value = Enum.ToObject(enumType, bits);
+            return true;
+        }
         var compact = t.Replace(" ", "").Replace("(", "").Replace(")", "").Replace("-", "");
         if (OlderSpellings.TryGetValue(compact, out var current)) (t, compact) = (current, current);
         foreach (var f in enumType.GetFields(BindingFlags.Public | BindingFlags.Static))
@@ -176,6 +188,8 @@ internal static class CbFormat
     public static string EnumText(object value)
     {
         var type = value.GetType();
+        // Several members of a flags enum: "Flood, Extraction" (read back by TryParseEnum).
+        if (Enum.GetName(type, value) == null) return value.ToString()!;
         var name = Enum.GetName(type, value)!;
         var member = type.GetField(name)?.GetCustomAttribute<EnumMemberAttribute>()?.Value;
         return member ?? name;

@@ -873,6 +873,7 @@ Template (text) sections:
 | `Comment` | Centroid `:` | comment opener (default `(`) |
 | `EndComment` | Centroid empty | comment closer (default `)`) |
 | `SpindleCW` / `SpindleCCW` / `SpindleOff` | laser posts: empty | defaults M3 / M4 / M5 |
+| `FloodOn` / `FloodOff`, `AirOn` / `AirOff`, `MqlOn` / `MqlOff`, `ExtractionOn` / `ExtractionOff` | BamCam only | devices of the MOP value Coolant / Extraction; defaults M8 / M9, M7 / M9, the others empty |
 | `VelocityModeExactStop` / `VelocityModeConstantVelocity` | GRBL, GRBL-laser: empty | defaults G61 / G64 |
 | `ArcCenterAbsolute` | Mach3*, LinuxCNC* `G90.1` | output of `{$arccentermode}` for absolute IJ |
 | `ArcCenterIncremental` | Mach3*, LinuxCNC* `G91.1` | output of `{$arccentermode}` for incremental IJ |
@@ -915,7 +916,7 @@ All macros found in shipped posts (count):
 | Macro | Meaning (own wording) |
 |---|---|
 | `{$header}` `{$mops}` `{$footer}` | expand Header section / list of MOP blocks / Footer section |
-| `{$blocks}` | all motion lines of the current MOP (generated) |
+| `{$blocks}` | all motion lines of the current MOP (generated), after the commands that switch the devices of the MOP (Coolant / Extraction) on or off; a tool change and `{$spindle(off)}` switch them all off first |
 | `{$comment}` `{$endcomment}` | comment open/close strings (default `(` `)`) |
 | `{$cbfile.name}` | drawing `Name` |
 | `{$cbfile.header}` `{$cbfile.footer}` | drawing custom file header/footer |
@@ -933,7 +934,7 @@ All macros found in shipped posts (count):
 | `{$lathexmode}` | XModeDiameter / XModeRadius text |
 | `{$workplane}` | G17 / G18 / G19 (modal: nothing if unchanged) |
 | `{$spindle}` | M3/M4/M5 per MOP spindle direction; nothing if spindle already in that state |
-| `{$spindle(off)}` | SpindleOff text (M5) |
+| `{$spindle(off)}` | SpindleOff text (M5), after the off commands of the devices still on |
 | `{$s}` | spindle speed word (`S1000`) |
 | `{$endrewind}` | M30 |
 | `{$mop.name}` `{$mop.header}` `{$mop.footer}` | MOP name / custom header / custom footer |

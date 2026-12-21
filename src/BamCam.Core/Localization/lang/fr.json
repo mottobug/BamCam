@@ -2669,5 +2669,30 @@
   "Helix angle of the flutes in degrees. Kept from CamBam's tool libraries; BamCam does not use it.": "Angle d'hélice des goujures en degrés. Repris des bibliothèques d'outils de CamBam ; BamCam ne l'utilise pas.",
   "Steepest angle to ramp into the material at. Kept from CamBam's tool libraries; BamCam does not use it.": "Angle le plus raide pour entrer en rampe dans la matière. Repris des bibliothèques d'outils de CamBam ; BamCam ne l'utilise pas.",
   "Move layer": "Déplacer le calque",
-  "Move part": "Déplacer la pièce"
+  "Move part": "Déplacer la pièce",
+
+  // ---------------------------------------------------------------- Arrosage et aspiration
+  "Coolant / Extraction": "Arrosage / Aspiration",
+  "Devices switched on for this operation, after the spindle: flood coolant, air blast, minimum quantity lubrication, dust extraction. A device stays on into the next operation that wants it too; it goes off when an operation does not want it, before a tool change and before the spindle stops at the end. The commands are those of the post processor (M Codes). Only in BamCam; CamBam ignores it.": "Appareils mis en marche pour cette opération, après la broche : arrosage, soufflage d'air, micropulvérisation, aspiration. Un appareil reste en marche dans l'opération suivante si elle le veut aussi ; il s'arrête quand une opération ne le veut pas, avant un changement d'outil et avant l'arrêt de la broche à la fin. Les commandes sont celles du post-processeur (Codes M). Uniquement dans BamCam ; CamBam l'ignore.",
+  "Flood coolant": "Arrosage",
+  "Air blast": "Soufflage d'air",
+  "Minimum quantity lubrication": "Micropulvérisation",
+  "Dust extraction": "Aspiration",
+  "Flood Coolant On": "Arrosage marche",
+  "Flood Coolant Off": "Arrosage arrêt",
+  "Air Blast On": "Soufflage d'air marche",
+  "Air Blast Off": "Soufflage d'air arrêt",
+  "Minimum Quantity Lubrication On": "Micropulvérisation marche",
+  "Minimum Quantity Lubrication Off": "Micropulvérisation arrêt",
+  "Dust Extraction On": "Aspiration marche",
+  "Dust Extraction Off": "Aspiration arrêt",
+  "Switches the flood coolant on (M8); empty when the machine has none.": "Met l'arrosage en marche (M8) ; vide si la machine n'en a pas.",
+  "Switches the flood coolant off (M9).": "Arrête l'arrosage (M9).",
+  "Switches the air blast or mist on (M7); empty when the machine has none.": "Met en marche le soufflage d'air ou le brouillard (M7) ; vide si la machine n'en a pas.",
+  "Switches the air blast or mist off (M9).": "Arrête le soufflage d'air ou le brouillard (M9).",
+  "Switches the minimum quantity lubrication on; the command depends on the machine (e.g. M10 or M64 P1).": "Met en marche la micropulvérisation ; la commande dépend de la machine (p. ex. M10 ou M64 P1).",
+  "Switches the minimum quantity lubrication off (e.g. M11 or M65 P1).": "Arrête la micropulvérisation (p. ex. M11 ou M65 P1).",
+  "Switches the dust extraction on; the command depends on the machine (e.g. M64 P0).": "Met en marche l'aspiration ; la commande dépend de la machine (p. ex. M64 P0).",
+  "Switches the dust extraction off (e.g. M65 P0).": "Arrête l'aspiration (p. ex. M65 P0).",
+  "Operation '{0}' wants {1}, but post processor '{2}' has no command to switch it on (M Codes).": "L'opération '{0}' demande {1}, mais le post-processeur '{2}' n'a pas de commande pour le mettre en marche (Codes M)."
 }

@@ -332,6 +332,20 @@ public readonly record struct ContourRef(int Entity, int Geometry, bool Edge = f
     }
 }
 
+/// <summary>
+/// Devices an operation switches on beside the spindle (reported in the cnc-aus-holz.at forum). The post processor
+/// has an on and an off command for each.
+/// </summary>
+[Flags]
+public enum MachineAuxiliary
+{
+    None = 0,
+    [System.ComponentModel.Description("Flood coolant")] Flood = 1,
+    [System.ComponentModel.Description("Air blast")] Air = 2,
+    [System.ComponentModel.Description("Minimum quantity lubrication")] Mql = 4,
+    [System.ComponentModel.Description("Dust extraction")] Extraction = 8,
+}
+
 /// <summary>Marks a <see cref="CamParam{T}"/> property with its file/grid order and category.</summary>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class ParamAttribute(int order, string category = "General") : Attribute
@@ -480,6 +494,11 @@ public abstract class MachineOp
     [Param(33, "Spindle")] public CamParam<SpindleDirection> SpindleDirection { get; set; } = new(Cam.SpindleDirection.CW);
     [Param(34, "Spindle")] public CamParam<double> SpindleSpeed { get; set; } = new(1000);
     [Param(35, "Spindle")] public CamParam<int> SpindleRange { get; set; } = new(0);
+
+    // Reported in the cnc-aus-holz.at forum: coolant, air, lubrication and extraction chosen per operation.
+    [Param(88, "Spindle"), DisplayName("Coolant / Extraction"),
+     Description("Devices switched on for this operation, after the spindle: flood coolant, air blast, minimum quantity lubrication, dust extraction. A device stays on into the next operation that wants it too; it goes off when an operation does not want it, before a tool change and before the spindle stops at the end. The commands are those of the post processor (M Codes). Only in BamCam; CamBam ignores it.")]
+    public CamParam<MachineAuxiliary> Auxiliaries { get; set; } = new(MachineAuxiliary.None);
     [Param(36, "G-Code")] public CamParam<VelocityMode> VelocityMode { get; set; } = new(Cam.VelocityMode.Undefined);
     [Param(37, "Options")] public CamParam<OptionalPoint> StartPoint { get; set; } = new(OptionalPoint.None);
     [Param(38, "Options", XmlName = "Transform"),

@@ -937,7 +937,7 @@ A post is a set of named text templates mixing literal text and `{$macro}` expre
   - Velocity Mode – ExactStop/Constant Velocity (G61/G64).
   - Workplane XY/XZ/YZ (G17/G18/G19).
   - X Mode Diameter (G7) / X Mode Radius (G8).
-- **M Codes**: End Rewind (M30), Repeat (M47), Spindle CW/CCW/Off (M3/M4/M5), Stop (M0).
+- **M Codes**: End Rewind (M30), Repeat (M47), Spindle CW/CCW/Off (M3/M4/M5), Stop (M0), and on/off for flood coolant (M8/M9), air blast (M7/M9), minimum quantity lubrication and dust extraction (empty), switched by the MOP value Coolant / Extraction.
 - **Moves**: Rapid, Feed Move, Arc CW, Arc CCW (templates such as `{$g0} {$_f} {$_x} {$_y} {$_z} {$_a} {$_b} {$_c}`).
 - **Canned Cycles**: Drill, Drill Dwell, Drill Peck (templates using `{$g81..83} {$_x} {$_y} {$_z} {$p} {$_q} {$_r} {$_f}`).
 - **Lathe**: Lathe Tool Radius Offset (output the virtual tool point instead of the nose centre), Lathe X Mode (Radius/Diameter).

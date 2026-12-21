@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using BamCam.Core.Cam;
@@ -47,6 +48,7 @@ public sealed partial class GCodePoster
     private string? _spindleState;
     private string? _workplaneState;
     private string? _velocityState;
+    private MachineAuxiliary _devices; // coolant, air, lubrication, extraction switched on
     private bool _cutting;
 
     private Job? _job;
@@ -90,6 +92,11 @@ public sealed partial class GCodePoster
         if (Writes(post.FeedMove, 'Z'))
             foreach (var op in jobs.Select(j => j.Op).Distinct().Where(o => o.ToolProfile.Value == ToolProfile.Laser))
                 _warnings.Add(Tr.F("Operation '{0}' uses a laser, but post processor '{1}' writes Z moves: choose GRBL Laser or GRBL Laser M3.", op.Name, post.Name));
+        // A device chosen in an operation that the post processor cannot switch on.
+        foreach (var op in jobs.Select(j => j.Op).Distinct())
+            foreach (var d in Devices.Where(d => op.Auxiliaries.Value.HasFlag(d) && post.Commands(d).On.Trim().Length == 0))
+                _warnings.Add(Tr.F("Operation '{0}' wants {1}, but post processor '{2}' has no command to switch it on (M Codes).",
+                    op.Name, Tr.T(typeof(MachineAuxiliary).GetField(d.ToString())!.GetCustomAttribute<System.ComponentModel.DescriptionAttribute>()!.Description), post.Name));
         foreach (var src in new[] { post.PostProcessorMacros, doc.Machining.PostProcessorMacros })
         foreach (var line in (src ?? "").Split(['\r', '\n', '|'], StringSplitOptions.RemoveEmptyEntries))
         {
@@ -306,9 +313,9 @@ public sealed partial class GCodePoster
         switch (key)
         {
             case "header": return Expand(_post.Header);
-            case "footer": return Expand(_post.Footer);
+            case "footer": return Footer();
             case "mops": return Mops();
-            case "blocks": return _job == null ? "" : Blocks(_job);
+            case "blocks": return _job == null ? "" : Lines(SwitchDevices(_job.Op.Auxiliaries.Value), Blocks(_job));
             case "comment": return _post.Comment;
             case "endcomment": return _post.EndComment;
             case "cbfile.name": return _doc.Name;
@@ -499,7 +506,48 @@ public sealed partial class GCodePoster
         text = Expand(text);
         if (args == null && text == _spindleState) return "";
         _spindleState = text;
-        return text;
+        // Coolant and the other devices off before the spindle stops.
+        return a == "off" && _devices != MachineAuxiliary.None ? Lines(SwitchDevices(MachineAuxiliary.None), text) : text;
+    }
+
+    private static readonly MachineAuxiliary[] Devices =
+        [MachineAuxiliary.Flood, MachineAuxiliary.Air, MachineAuxiliary.Mql, MachineAuxiliary.Extraction];
+
+    /// <summary>
+    /// The commands that switch the devices from those on to <paramref name="wanted"/>: off what is no longer wanted,
+    /// on what is new. A device that stays on is switched on again when an off command of another one is its own too
+    /// (M9 ends M7 and M8).
+    /// </summary>
+    private string SwitchDevices(MachineAuxiliary wanted)
+    {
+        var lines = new List<string>();
+        var offs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var d in Devices)
+        {
+            if (!_devices.HasFlag(d) || wanted.HasFlag(d)) continue;
+            var off = Expand(_post.Commands(d).Off).Trim();
+            if (off.Length > 0 && offs.Add(off)) lines.Add(off);
+        }
+        foreach (var d in Devices)
+        {
+            if (!wanted.HasFlag(d)) continue;
+            var (on, off) = _post.Commands(d);
+            if (_devices.HasFlag(d) && !offs.Contains(Expand(off).Trim())) continue;
+            var text = Expand(on).Trim();
+            if (text.Length > 0) lines.Add(text);
+        }
+        _devices = wanted;
+        return string.Join("\r\n", lines);
+    }
+
+    /// <summary>Texts on lines of their own, the empty ones left out.</summary>
+    private static string Lines(params string[] texts) => string.Join("\r\n", texts.Where(t => t.Length > 0));
+
+    /// <summary>The program footer; devices still on are switched off before it when it does not stop the spindle.</summary>
+    private string Footer()
+    {
+        var footer = Expand(_post.Footer);
+        return _devices == MachineAuxiliary.None ? footer : Lines(SwitchDevices(MachineAuxiliary.None), footer);
     }
 
     private string SpindleSpeed()
@@ -541,7 +589,8 @@ public sealed partial class GCodePoster
         var text = Expand(_post.ToolChange);
         _job = saved;
         _toolContext = null;
-        return text;
+        // Coolant and the other devices off while the tool is changed; the next operation switches them on again.
+        return _devices == MachineAuxiliary.None ? text : Lines(SwitchDevices(MachineAuxiliary.None), text);
     }
 
     private string ToolTable()
