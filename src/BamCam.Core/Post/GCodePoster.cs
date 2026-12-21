@@ -48,6 +48,7 @@ public sealed partial class GCodePoster
     private string? _spindleState;
     private string? _workplaneState;
     private string? _velocityState;
+    private Job? _doneJob; // the last operation written: a clearance move retracts from where it ended
     private MachineAuxiliary _devices; // coolant, air, lubrication, extraction switched on
     private bool _cutting;
 
@@ -465,6 +466,7 @@ public sealed partial class GCodePoster
             _indexAngle = job.Op.RotaryIndex.Value ? job.Op.IndexAngle.Value : 0;
             _wrapOrigin = job.Origin;
             sb.Append(Expand(_post.MOP)).Append("\r\n");
+            _doneJob = job;
         }
         _job = null;
         return sb.ToString();
@@ -564,13 +566,32 @@ public sealed partial class GCodePoster
     {
         if (_post.ClearancePlaneAxis.Trim().Equals("X", StringComparison.OrdinalIgnoreCase))
         {
-            // Turning: retract radially; the clearance plane is a radius, on the side of the centre of the tool.
-            if ((_job ?? _jobs.FirstOrDefault()) is { } job) _latheXSign = LatheXSign(job);
-            return MoveLine(_post.Rapid, MoveKind.Rapid, new Dictionary<char, double> { ['X'] = LatheX(ClearanceZ()) });
+            // Turning: retract radially, from the operation that ended last (before a tool change, at the end), to the
+            // radius its toolpath retracts to, on the side of the centre of its tool.
+            if ((_doneJob ?? _job ?? _jobs.FirstOrDefault()) is not { } job) return "";
+            _latheXSign = LatheXSign(job);
+            return MoveLine(_post.Rapid, MoveKind.Rapid, new Dictionary<char, double> { ['X'] = LatheX(LatheClearanceRadius(job)) });
         }
         var z = ClearanceZ();
         if (!double.IsNaN(_posZ) && _posZ >= z - 1e-9) return "";
         return MoveLine(_post.Rapid, MoveKind.Rapid, new Dictionary<char, double> { ['Z'] = z }, forceEmit: true);
+    }
+
+    /// <summary>
+    /// The radius a turning operation retracts to: that of the first rapid move of its toolpath, which the generator puts
+    /// at its clearance (the Clearance Plane, raised above the Stock Surface when it lies below it; inside a bore below
+    /// it). The Clearance Plane itself only when the toolpath has no rapid move. Without this the end of the program went
+    /// to the bare Clearance Plane, e.g. X6 on a part of radius 6, into the part.
+    /// </summary>
+    private static double LatheClearanceRadius(Job job)
+    {
+        double Radius(Point3 p) => job.Copy.Transform(p).Y - job.Origin.Y;
+        var motion = job.Toolpath.Moves.Where(m => m.IsMotion).ToList();
+        if (job.Op is not TurningOp || motion.Count == 0) return job.Op.ClearancePlane.Value;
+        // The profile lies on one side of the axis (as in LatheBlocks).
+        var side = motion.Average(m => Radius(m.To)) < 0 ? -1 : 1;
+        var rapid = motion.FindIndex(m => m.Kind == MoveKind.Rapid);
+        return rapid < 0 ? job.Op.ClearancePlane.Value : Radius(motion[rapid].To) * side;
     }
 
     private string ToolChange(bool first)

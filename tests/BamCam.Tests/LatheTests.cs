@@ -100,6 +100,31 @@ public partial class LatheTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void The_clearance_moves_go_where_the_toolpath_retracts_also_with_a_clearance_plane_below_the_stock()
+    {
+        // Clearance Plane 3 below Stock Surface 10: the toolpath retracts to radius 13 (stock surface + 3). The clearance
+        // moves at the start and the end went to the bare Clearance Plane, X6 in diameter, into the part.
+        var doc = LatheDrawing(RoughingFinishing.Roughing);
+        var op = (LatheOp)doc.ActivePart.Operations.Single();
+        op.ClearancePlane.Value = 3;
+        var paths = new Dictionary<MachineOp, Toolpath> { [op] = ToolpathGenerator.Generate(doc, op) };
+        var post = new PostProcessorDefinition
+        {
+            ClearancePlaneAxis = "X", LatheXMode = LatheXMode.Diameter,
+            Rapid = "{$g0} {$_x} {$_z}", FeedMove = "{$g1} {$_f} {$_x} {$_z}",
+            ArcCW = "{$g2} {$_f} {$_x} {$_z} {$i} {$k}", ArcCCW = "{$g3} {$_f} {$_x} {$_z} {$i} {$k}",
+        };
+        var lines = GCodePoster.Post(doc, paths, post).Text.Split("\r\n").Where(l => l.Length > 0).ToList();
+        var xOnly = lines.Where(l => Regex.IsMatch(l, @"^G0 X[-\d.]+$")).ToList();
+        Assert.True(xOnly.Count >= 2, string.Join("\n", lines));
+        Assert.Equal("G0 X26.0", xOnly[0]);
+        Assert.Equal("G0 X26.0", xOnly[^1]);
+        // At the end: the last move of the program retracts outside the stock (diameter 20).
+        var last = lines.Last(l => l.StartsWith("G0") || l.StartsWith("G1"));
+        Assert.Equal("G0 X26.0", last);
+    }
+
+    [Fact]
     public void Finishing_makes_only_the_contour_pass()
     {
         var doc = LatheDrawing(RoughingFinishing.Finishing);
