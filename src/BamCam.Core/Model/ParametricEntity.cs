@@ -118,6 +118,7 @@ public static class ParametricEntities
         [ScriptEntity.Type] = () => new ScriptEntity(),
         [SketchEntity.Type] = () => new SketchEntity(),
         [ImageEntity.Type] = () => new ImageEntity(),
+        [DashedLineEntity.Type] = () => new DashedLineEntity(),
     };
 
     public static void Register(string type, Func<ParametricEntity> create) => Types[type] = create;

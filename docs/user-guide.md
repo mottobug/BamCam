@@ -239,6 +239,14 @@ their values (a circle its diameter) and the turn beside them; the properties sh
 toolpaths and DXF files get them as short straight segments, at most 0.001 off. Their points cannot be dragged while they
 are turned; turned back they are plain circles and arcs again.
 
+**Dashed lines** (Edit ▸ Convert To ▸ Dashed Line, also in the right-click menu): turns the selected lines, polylines,
+rectangles, circles, arcs and other outlines into dashes, dots, dash-dot, long and short dashes or dash-dot-dot, with a
+preview. The dashes are real pieces: an engraving, laser or profile operation cuts them and lifts over the gaps, e.g. for
+a perforation or a fold line, and operations that used the object go on with the dashes. A wide tool makes the gaps
+shorter by its diameter. Style, dash length and gap stay in the properties, a double-click opens the window again, and
+the style *Continuous* brings the line back. *Fit To Length* stretches the pattern a little, so that a line begins and
+ends with a whole dash and a closed one meets evenly. In a .cb file each dash is a polyline, so CamBam opens it as well.
+
 **Centre lines** (Draw ▸ Centre Lines): a horizontal and a vertical centre line for the selected circle or rectangle.
 This is a plugin that comes with BamCam; Tools ▸ Plugins switches it off.
 

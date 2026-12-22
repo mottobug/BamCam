@@ -71,6 +71,7 @@ public partial class MainWindow
         else if (!entity.Transform.KeepsArcs && (entity is CircleEntity or ArcEntity or RectEntity || entity is PolylineEntity { LocalPath.HasArcs: true }))
             Log(T("This object is turned out of the XY plane or scaled unevenly, so its points cannot be dragged. Change its values in the properties, turn it back, or convert it to a polyline."));
         else if (entity is SketchEntity sketch) StartSketch(sketch);
+        else if (entity is DashedLineEntity dashed) _ = ConvertToDashedLine(dashed);
         else if (entity is ParametricEntity p && _plugins.EntityEditors.TryGetValue(p.GetType(), out var editor)) _ = RunEntityEditor(editor, p);
         else View.SetTool(new EditPointsTool(entity));
     }
