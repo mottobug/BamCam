@@ -32,6 +32,15 @@ public static class CadOps
 
     public static List<Entity> Explode(Entity e)
     {
+        // Turned in space: the parts as in the plane, each turned like it, so that arcs stay arcs.
+        if (!e.Transform.KeepsArcs && e is (CircleEntity or ArcEntity or PolylineEntity or RectEntity))
+        {
+            var flat = e.CloneEntity();
+            flat.Transform = Matrix4.Identity;
+            var parts = Explode(flat);
+            Transform(parts, e.Transform);
+            return parts;
+        }
         var result = new List<Entity>();
         switch (e)
         {

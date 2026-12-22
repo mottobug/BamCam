@@ -34,6 +34,31 @@ public abstract class Entity
     [Browsable(false)]
     public Matrix4 Transform { get; set; } = Matrix4.Identity;
 
+    /// <summary>
+    /// How the object is turned out of the XY plane or scaled unevenly, when its matrix stays beside its values ("X 90°, Y 0°,
+    /// Z 0°", then the scale when there is one); empty otherwise, and then not shown.
+    /// </summary>
+    [Category("General"), DisplayName("Turned in Space"), Description("The object is turned out of the XY plane (degrees about X, then Y, then Z) or scaled unevenly. Its other values are those before that, so a circle keeps its diameter. Edit > Transform > Numeric turns it on or back.")]
+    public string TurnedInSpace
+    {
+        get
+        {
+            if (Transform.KeepsArcs) return "";
+            var m = Transform;
+            static double Length(double x, double y, double z) => Math.Sqrt(x * x + y * y + z * z);
+            static string N(double v) => (Math.Round(v, 3) + 0.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+            var (sx, sy, sz) = (Length(m.M11, m.M12, m.M13), Length(m.M21, m.M22, m.M23), Length(m.M31, m.M32, m.M33));
+            if (sx < 1e-12 || sy < 1e-12 || sz < 1e-12) return "";
+            var y = Math.Asin(Math.Clamp(-m.M13 / sx, -1, 1));
+            // Looking along the axis (Y at 90°), X and Z turn about the same one: all of it given as X.
+            var edge = Math.Abs(Math.Cos(y)) < 1e-6;
+            var x = edge ? Math.Atan2(-m.M32 / sz, m.M22 / sy) : Math.Atan2(m.M23 / sy, m.M33 / sz);
+            var z = edge ? 0 : Math.Atan2(m.M12, m.M11);
+            var turned = $"X {N(Angles.ToDegrees(x))}°, Y {N(Angles.ToDegrees(y))}°, Z {N(Angles.ToDegrees(z))}°";
+            return Math.Abs(sx - 1) < 1e-6 && Math.Abs(sy - 1) < 1e-6 && Math.Abs(sz - 1) < 1e-6 ? turned : $"{turned}; {N(sx)} × {N(sy)} × {N(sz)}";
+        }
+    }
+
     [Browsable(false)]
     public Layer? Layer { get; internal set; }
 
@@ -119,7 +144,14 @@ public sealed class PolylineEntity : Entity
 
     public override void ApplyTransform(Matrix4 m)
     {
-        var p = LocalPath.Transformed(Transform * m);
+        var t = Transform * m;
+        // Arcs that would not stay arcs: the polyline keeps them, and the matrix beside them (as in CamBam).
+        if (!t.KeepsArcs && LocalPath.HasArcs)
+        {
+            Transform = t;
+            return;
+        }
+        var p = LocalPath.Transformed(t);
         Points.Clear();
         Points.AddRange(p.Vertices);
         Transform = Matrix4.Identity;
@@ -337,6 +369,12 @@ public sealed class CircleEntity : Entity
     public override void ApplyTransform(Matrix4 m)
     {
         var t = Transform * m;
+        // Turned out of the XY plane it stays a circle with its diameter, and the matrix beside it (as in CamBam).
+        if (!t.KeepsArcs)
+        {
+            Transform = t;
+            return;
+        }
         Center = t.Transform(Center);
         Diameter *= t.ScaleXY;
         Transform = Matrix4.Identity;
@@ -382,6 +420,11 @@ public sealed class ArcEntity : Entity
     public override void ApplyTransform(Matrix4 m)
     {
         var t = Transform * m;
+        if (!t.KeepsArcs)
+        {
+            Transform = t;
+            return;
+        }
         var a = Arc;
         var s = t.Transform(a.Start);
         var c = t.Transform(a.Center);
@@ -531,6 +574,11 @@ public sealed class RegionEntity : Entity
     public override void ApplyTransform(Matrix4 m)
     {
         var t = Transform * m;
+        if (!t.KeepsArcs && Holes.Append(Outer).Any(p => p.LocalPath.HasArcs))
+        {
+            Transform = t;
+            return;
+        }
         Outer.ApplyTransform(t);
         foreach (var h in Holes) h.ApplyTransform(t);
         Transform = Matrix4.Identity;

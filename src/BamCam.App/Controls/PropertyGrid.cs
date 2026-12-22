@@ -214,6 +214,7 @@ public sealed partial class PropertyGrid : DockPanel
         if (prop.GetIndexParameters().Length > 0) return false;
         if (prop.GetCustomAttribute<BrowsableAttribute>() is { Browsable: false }) return false;
         if (prop.Name is "EqualityContract") return false;
+        if (target is Entity { TurnedInSpace: "" } && prop.Name == nameof(Entity.TurnedInSpace)) return false;
         if (target is MachineOp op && op.HiddenParameters.Contains(prop.Name)) return false;
         if (target is Core.Model.ParametricEntity parametric && parametric.HiddenParameters.Contains(prop.Name)) return false;
         if (PropertyFilter != null && !PropertyFilter(prop)) return false;
@@ -447,6 +448,8 @@ public sealed partial class PropertyGrid : DockPanel
         FindNode(key) is { Type.IsEnum: true } node
             ? Tr.T(EnumText(node.Type, text))
             : text;
+
+    public bool HasRowForDiagnostics(string key) => FindNode(key) != null;
 
     public bool SetForDiagnostics(string key, string text)
     {

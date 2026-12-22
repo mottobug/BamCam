@@ -177,9 +177,6 @@ public sealed class RotateTool : SelectionTransformTool
         return Picks.Count > 0 ? new Point3(Picks[0].X, Picks[0].Y, c.Z) : c;
     }
 
-    /// <summary>What is turned: objects with circles or arcs only where they stay circles and arcs, as in Numeric Transform.</summary>
-    private List<Entity> Turned(Matrix4 m) => Targets.Where(e => NumericTransform.CanApply(e, m)).ToList();
-
     private void Refresh()
     {
         Host.SetPrompt(Prompt);
@@ -240,11 +237,7 @@ public sealed class RotateTool : SelectionTransformTool
     private void Rotate(double degrees)
     {
         var m = Matrix4.Rotation(_axis, degrees, Centre());
-        var turned = Turned(m);
-        if (turned.Count < Targets.Count)
-            Host.Log(F("Warning: {0}", F("Transform: {0} object(s) with circles or arcs left out, as they cannot be rotated out of the XY plane or scaled unevenly: {1}.",
-                Targets.Count - turned.Count, string.Join(", ", Targets.Except(turned).Take(10).Select(e => e.Id)))));
-        if (turned.Count > 0) Apply(m, turned);
+        Apply(m, Targets);
         Host.EndTool();
     }
 
@@ -253,7 +246,7 @@ public sealed class RotateTool : SelectionTransformTool
         if (TypedAngle is { } angle)
         {
             var m = Matrix4.Rotation(_axis, angle, Centre());
-            DrawPreview(dc, view, m, Turned(m));
+            DrawPreview(dc, view, m, Targets);
             var c = view.ToScreen(new Point2(Centre().X, Centre().Y));
             dc.DrawLine(PreviewPen, new Point(c.X - 5, c.Y - 5), new Point(c.X + 5, c.Y + 5));
             dc.DrawLine(PreviewPen, new Point(c.X - 5, c.Y + 5), new Point(c.X + 5, c.Y - 5));

@@ -1,3 +1,5 @@
+using Avalonia;
+using Avalonia.Controls;
 using BamCam.Core.Cad;
 using BamCam.Core.Geometry;
 using BamCam.Core.Model;
@@ -9,8 +11,12 @@ public partial class MainWindow
 {
     private NumericTransformWindow? _numericTransform;
 
-    /// <summary>Edit ▸ Transform ▸ Numeric: a window that stays open beside the drawing.</summary>
-    private void ShowNumericTransform()
+    /// <summary>
+    /// Edit ▸ Transform ▸ Numeric: a window that stays open beside the drawing. It opens where it was last, and again at the
+    /// next start when it was open at the end (reported in the cnc-aus-holz.at forum).
+    /// </summary>
+    /// <param name="restore">At the start of BamCam: the main window keeps the keyboard.</param>
+    private void ShowNumericTransform(bool restore = false)
     {
         if (_numericTransform is { } open)
         {
@@ -18,8 +24,28 @@ public partial class MainWindow
             return;
         }
         var window = CreateNumericTransformWindow();
-        window.Closed += (_, _) => _numericTransform = null;
+        if (_settings is { NumericTransformX: { } x, NumericTransformY: { } y })
+        {
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Position = new PixelPoint(x, y);
+        }
+        window.ShowActivated = !restore;
+        var withBamCam = false;
+        window.Closing += (_, e) =>
+        {
+            (_settings.NumericTransformX, _settings.NumericTransformY) = (window.Position.X, window.Position.Y);
+            // Closed together with BamCam: it stays marked as open.
+            withBamCam = e.CloseReason != WindowCloseReason.WindowClosing;
+        };
+        window.Closed += (_, _) =>
+        {
+            _numericTransform = null;
+            if (withBamCam) return; // saved when the main window has closed
+            _settings.NumericTransformOpen = false;
+            SaveSettings();
+        };
         _numericTransform = window;
+        _settings.NumericTransformOpen = true;
         window.Show(this);
     }
 
@@ -34,18 +60,13 @@ public partial class MainWindow
         });
 
     /// <summary>
-    /// Applies a matrix to the selection, or to a copy of it, as one undo step. Objects with circles or arcs are left out
-    /// with a warning when the transform would not keep them circles and arcs.
+    /// Applies a matrix to the selection, or to a copy of it, as one undo step. Circles and arcs turned out of the XY plane
+    /// keep their values and get the matrix beside them (<see cref="Entity.Transform"/>).
     /// </summary>
     private void ApplyNumericTransform(Matrix4 m, bool copy)
     {
         if (_generating) return;
-        var selection = Selected;
-        var targets = selection.Where(e => NumericTransform.CanApply(e, m)).ToList();
-        var skipped = selection.Count - targets.Count;
-        if (skipped > 0)
-            Log(F("Warning: {0}", F("Transform: {0} object(s) with circles or arcs left out, as they cannot be rotated out of the XY plane or scaled unevenly: {1}.",
-                skipped, string.Join(", ", selection.Except(targets).Take(10).Select(e => e.Id)))));
+        var targets = Selected.ToList();
         if (targets.Count == 0) return;
 
         var created = new List<Entity>();

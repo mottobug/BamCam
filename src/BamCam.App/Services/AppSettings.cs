@@ -177,6 +177,11 @@ public sealed class AppSettings
     [Browsable(false)] public bool WindowMaximized { get; set; }
     [Browsable(false)] public double LeftColumnWidth { get; set; } = 310;
     [Browsable(false)] public double MessagesHeight { get; set; } = 110;
+    /// <summary>The Numeric Transform window was open when BamCam was closed: it opens again at the next start.</summary>
+    [Browsable(false)] public bool NumericTransformOpen { get; set; }
+    /// <summary>Where the Numeric Transform window was last, in screen pixels (null: not opened yet).</summary>
+    [Browsable(false)] public int? NumericTransformX { get; set; }
+    [Browsable(false)] public int? NumericTransformY { get; set; }
 
     // ------------------------------------------------------------------ persistence
 

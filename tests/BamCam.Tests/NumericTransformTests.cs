@@ -89,29 +89,7 @@ public class NumericTransformTests
     {
         var m = T(rotate: new Point3(rx, ry, rz), scale: new Point3(sx, sy, sz)).Matrix;
 
-        Assert.Equal(expected, NumericTransform.KeepsArcs(m));
-    }
-
-    public static TheoryData<string, Entity, bool> Objects() => new()
-    {
-        { "circle", new CircleEntity { Diameter = 10 }, true },
-        { "arc", new ArcEntity { Radius = 5, Sweep = 90 }, true },
-        { "text", new TextEntity(), true },
-        { "rounded rectangle", new RectEntity { Width = 10, Height = 10, CornerRadius = 1 }, true },
-        { "polyline with an arc", new PolylineEntity(new Path2([new Vertex(new Point3(0, 0, 0), 1), new Vertex(new Point3(1, 0, 0))], false)), true },
-        { "straight polyline", new PolylineEntity(Path2.FromPoints([new(0, 0), new(1, 0)], false)), false },
-        { "sharp rectangle", new RectEntity { Width = 10, Height = 10 }, false },
-        { "mesh", new SurfaceEntity(), false },
-        { "point list", new PointListEntity(), false },
-    };
-
-    [Theory]
-    [MemberData(nameof(Objects))]
-    public void Objects_with_arcs_are_left_out_of_a_turn_out_of_the_plane(string name, Entity entity, bool hasArcs)
-    {
-        Assert.True(hasArcs == NumericTransform.HasArcs(entity), name);
-        Assert.Equal(!hasArcs, NumericTransform.CanApply(entity, T(rotate: new Point3(90, 0, 0)).Matrix));
-        Assert.True(NumericTransform.CanApply(entity, T(rotate: new Point3(0, 0, 90)).Matrix));
+        Assert.Equal(expected, m.KeepsArcs);
     }
 
     // ---------------------------------------------------------------- objects

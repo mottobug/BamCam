@@ -174,6 +174,7 @@ public partial class MainWindow : Window
         // Plugins after the window is shown: new plugins are confirmed in a dialog.
         Opened += async (_, _) =>
         {
+            if (_settings.NumericTransformOpen && !_screenshotMode) ShowNumericTransform(restore: true);
             _pluginsReady = LoadPluginsAsync();
             await _pluginsReady;
             await StartupUpdateCheck();

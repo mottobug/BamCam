@@ -203,14 +203,22 @@ public sealed class MeasureTool(Action<string> log) : DrawTool
 
     private static string Name(Entity e) => T(e.TypeName);
 
+    /// <summary>The radius of a circle with its transform, also turned in space; null when it is scaled to an ellipse.</summary>
+    private static double? RadiusOf(CircleEntity circle)
+    {
+        var (m, c, r) = (circle.Transform, circle.Center, circle.Radius);
+        double Along(double x, double y) => Point3.Distance(m.Transform(c), m.Transform(new Point3(c.X + x * r, c.Y + y * r, c.Z)));
+        var (a, b, d) = (Along(1, 0), Along(0, 1), Along(Math.Sqrt(0.5), Math.Sqrt(0.5)));
+        return Math.Abs(a - b) <= 1e-6 * a && Math.Abs(a - d) <= 1e-6 * a ? a : null;
+    }
+
     /// <summary>The values of a clicked object.</summary>
     private void Describe(Pick pick)
     {
         var e = pick.Entity!;
-        if (e is CircleEntity circle)
+        if (e is CircleEntity circle && RadiusOf(circle) is { } r)
         {
             var c = circle.Transform.Transform(circle.Center);
-            var r = circle.ToPaths().FirstOrDefault()?.Segments().FirstOrDefault() is { IsArc: true } half ? half.ToArc().Radius : circle.Radius;
             log(F("Measure: circle, diameter {0}, radius {1}, circumference {2}, area {3}, centre {4}, {5}",
                 N(2 * r), N(r), N(2 * Math.PI * r), N(Math.PI * r * r), N(c.X), N(c.Y)));
             return;

@@ -49,6 +49,18 @@ public sealed class CentreLinesPlugin : IBamCamPlugin
 
     private static List<PolylineEntity> CircleLines(CircleEntity circle)
     {
+        // Turned in space (or scaled to an ellipse): the lines lie in its plane.
+        if (!circle.Transform.KeepsArcs)
+        {
+            var (c, r) = (circle.Center, circle.Radius);
+            List<PolylineEntity> lines =
+            [
+                new(new Path2([new Vertex(new Point3(c.X - r, c.Y, c.Z)), new Vertex(new Point3(c.X + r, c.Y, c.Z))], false)),
+                new(new Path2([new Vertex(new Point3(c.X, c.Y + r, c.Z)), new Vertex(new Point3(c.X, c.Y - r, c.Z))], false)),
+            ];
+            foreach (var line in lines) line.ApplyTransform(circle.Transform);
+            return lines;
+        }
         // Center and Diameter are stored values: the object's transform (moved, scaled) still has to be applied.
         var middle = circle.Transform.Transform(circle.Center).XY;
         var radius = circle.Radius * circle.Transform.ScaleXY;

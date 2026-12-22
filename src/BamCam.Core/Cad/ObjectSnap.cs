@@ -90,6 +90,23 @@ public static class ObjectSnap
                 yield break;
         }
 
+        // Turned in space its arcs are many short lines: the corners as drawn, and the centre of a circle or arc.
+        if (!e.Transform.KeepsArcs && e is (CircleEntity or ArcEntity or PolylineEntity or RectEntity))
+        {
+            var m = e.Transform;
+            if (e is (CircleEntity or ArcEntity) && kinds.HasFlag(SnapKinds.Center))
+                yield return new SnapPoint(m.Transform(e is CircleEntity c ? c.Center : ((ArcEntity)e).Center).XY, SnapKinds.Center);
+            if (!kinds.HasFlag(SnapKinds.EndPoint) || e is CircleEntity) yield break;
+            IEnumerable<Point3> ends = e switch
+            {
+                PolylineEntity p => p.Points.Select(v => m.Transform(v.Point)),
+                RectEntity r => r.LocalPath.Vertices.Select(v => m.Transform(v.Point)),
+                _ => e.ToPaths().SelectMany(p => new[] { p.StartPoint, p.EndPoint }),
+            };
+            foreach (var end in ends) yield return new SnapPoint(end.XY, SnapKinds.EndPoint);
+            yield break;
+        }
+
         // A circle consists of two half arcs: its split points are quadrants, not end or middle points.
         var circle = e is CircleEntity;
         foreach (var path in e.ToPaths())

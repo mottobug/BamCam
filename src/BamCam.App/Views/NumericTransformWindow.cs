@@ -112,10 +112,17 @@ public sealed class NumericTransformWindow : Window
         buttons.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, Children = { _apply, close } });
 
         _numberParts.AddRange([grid, centerRow, centerGrid, _uniform]);
+        // The matrix is for experts: folded away, and not in force while it is not seen.
+        var matrix = new Expander
+        {
+            Header = T("Matrix"), HorizontalAlignment = HorizontalAlignment.Stretch,
+            Content = new StackPanel { Spacing = 8, Children = { _editMatrix, _matrix } },
+        };
+        matrix.Collapsed += (_, _) => _editMatrix.IsChecked = false;
         Content = new StackPanel
         {
             Margin = new Thickness(12), Spacing = 8,
-            Children = { grid, _uniform, centerRow, centerGrid, order, _copy, _editMatrix, _matrix, _status, buttons },
+            Children = { grid, _uniform, centerRow, centerGrid, order, _copy, matrix, _status, buttons },
         };
 
         foreach (var box in _move.Concat(_rotate).Concat(_scale).Concat(_center)) box.TextChanged += (_, _) => Update();

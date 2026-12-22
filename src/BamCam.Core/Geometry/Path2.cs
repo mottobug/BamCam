@@ -136,10 +136,42 @@ public sealed class Path2
 
     public Path2 Clone() => new(Vertices, Closed);
 
+    /// <summary>Whether a segment is an arc.</summary>
+    public bool HasArcs => Vertices.Any(v => Math.Abs(v.Bulge) > 1e-12);
+
+    /// <summary>
+    /// The path moved by a matrix. Arcs lie parallel to the XY plane; where the matrix takes them out of it or scales them
+    /// unevenly (<see cref="Matrix4.KeepsArcs"/>) they become short straight segments in space.
+    /// </summary>
     public Path2 Transformed(Matrix4 m)
     {
+        if (HasArcs && !m.KeepsArcs) return new Path2(WithoutArcs().Vertices.Select(v => new Vertex(m.Transform(v.Point))), Closed);
         var flip = m.DeterminantXY < 0;
         return new Path2(Vertices.Select(v => new Vertex(m.Transform(v.Point), flip ? -v.Bulge : v.Bulge)), Closed);
+    }
+
+    /// <summary>
+    /// The path with its arcs as straight segments, their points on the arc and rising evenly with it: at most 0.001 off,
+    /// for small arcs less.
+    /// </summary>
+    private Path2 WithoutArcs()
+    {
+        var result = new List<Vertex>();
+        foreach (var s in Segments())
+        {
+            result.Add(new Vertex(s.Start));
+            if (!s.IsArc) continue;
+            var arc = s.ToArc();
+            // An even number, so that the top of a half circle is a point.
+            var n = (arc.SegmentCount(Math.Min(0.001, arc.Radius * 2e-4)) + 1) / 2 * 2;
+            for (var i = 1; i < n; i++)
+            {
+                var t = (double)i / n;
+                result.Add(new Vertex(arc.PointAt(t).ToPoint3(s.Start.Z + (s.End.Z - s.Start.Z) * t)));
+            }
+        }
+        if (!Closed && Vertices.Count > 0) result.Add(new Vertex(Vertices[^1].Point));
+        return new Path2(result, Closed);
     }
 
     public Path2 WithZ(double z) => new(Vertices.Select(v => v with { Point = v.Point with { Z = z } }), Closed);

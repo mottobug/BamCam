@@ -44,7 +44,7 @@ public sealed class TrimExtendTool : ViewTool
             Host.Invalidate();
             return;
         }
-        if (hit is not (LineEntity or ArcEntity or PolylineEntity) || hit.ToPaths().FirstOrDefault() is not { Closed: false } path)
+        if (hit is not (LineEntity or ArcEntity or PolylineEntity) || hit is ArcEntity { Transform.KeepsArcs: false } || hit.ToPaths().FirstOrDefault() is not { Closed: false } path)
         {
             Host.SetPrompt($"{T("Only lines, arcs and open polylines can be trimmed or extended.")}  {Prompt}");
             return;

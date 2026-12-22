@@ -53,6 +53,9 @@ public sealed class OptionsWindow : Window
                 WindowMaximized = _edited.WindowMaximized,
                 LeftColumnWidth = _edited.LeftColumnWidth,
                 MessagesHeight = _edited.MessagesHeight,
+                NumericTransformOpen = _edited.NumericTransformOpen,
+                NumericTransformX = _edited.NumericTransformX,
+                NumericTransformY = _edited.NumericTransformY,
             };
             _edited = fresh;
             _grid.SelectedObject = _edited;

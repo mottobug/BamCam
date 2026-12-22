@@ -26,6 +26,12 @@ public partial class MainWindow
 
     private void StartSketch(SketchEntity entity, bool isNew = false)
     {
+        // Standing upright it is a line from above: nothing could be clicked or drawn in it.
+        if (Math.Abs(entity.Transform.DeterminantXY) < 1e-6)
+        {
+            Log(T("This sketch stands upright on the XY plane and cannot be edited there. Turn it back first (Edit > Transform > Numeric)."));
+            return;
+        }
         var tool = new SketchTool(entity, isNew,
             (title, label, value) => Dialogs.Prompt(this, title, label, value, remember: false),
             text => Dialogs.EditText(this, T("Sketch variables (one per line: name = value or formula)"), text),

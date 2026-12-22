@@ -107,6 +107,23 @@ public readonly record struct Matrix4(
     /// <summary>Uniform XY scale factor (geometric mean), used to scale radii.</summary>
     public double ScaleXY => Math.Sqrt(Math.Abs(DeterminantXY));
 
+    /// <summary>
+    /// Circles and arcs parallel to the XY plane stay circles and arcs: nothing leaves the plane and it is scaled evenly
+    /// in it. A half turn about X or Y counts, as it only mirrors them. Within a millionth of the scale, as files hold
+    /// quarter turns with the rounding of single precision.
+    /// </summary>
+    public bool KeepsArcs
+    {
+        get
+        {
+            var (x, y) = (M11 * M11 + M12 * M12, M21 * M21 + M22 * M22);
+            var s = Math.Sqrt(Math.Max(x, y));
+            var eps = 1e-6 * s;
+            return s > 0 && Math.Abs(M13) <= eps && Math.Abs(M23) <= eps && Math.Abs(M31) <= eps && Math.Abs(M32) <= eps &&
+                   Math.Abs(x - y) <= eps * s && Math.Abs(M11 * M21 + M12 * M22) <= eps * s;
+        }
+    }
+
     public double[] ToArray() =>
     [
         M11, M12, M13, M14, M21, M22, M23, M24,

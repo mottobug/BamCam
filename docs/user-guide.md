@@ -112,8 +112,7 @@ quadrants (diamond) and intersections (cross).
   reference point and the new angle, Ctrl in 15° steps; or type the angle and press Enter. `X`, `Y` and `Z` choose the
   axis, e.g. `Ctrl+R`, `Y`, `90`, Enter stands a 3D object up. About X or Y the angle is typed, a click sets the
   centre, else it is the centre of the selection; positive angles turn counter-clockwise looking at the axis from its
-  positive end. As in the numeric transform, objects with circles or arcs are left out with a warning when the turn
-  would take them out of the XY plane), resize (`Ctrl+E`),
+  positive end. Circles and arcs turned out of the XY plane keep their values, see *Numeric transform*), resize (`Ctrl+E`),
   mirror, array copies, align (Edit ▸ Transform ▸ Align..., `Ctrl+L`, or the align button of the toolbar): X, Y and Z
   in one step, as CamBam's align dialog, to the last or first selected object, the selection, the drawing, the origin
   or the stock: for example left and bottom to the origin, or the top of a model onto the top of the stock; it keeps
@@ -232,8 +231,13 @@ see [scripts.md](scripts.md).
 **Numeric transform** (Edit ▸ Transform ▸ Numeric): scale, rotate about X, Y and Z, and move the selection by numbers, for
 example a large 3D model that has nothing to pick with the mouse. The order is scale, rotate about X, then Y, then Z, then
 move, around the origin, the centre of the selection or a point you give. A box in the drawing previews the result, the
-window stays open for the next step, and it can transform a copy. Each Apply is one undo step. Objects with circles or arcs
-are left out with a warning when a transform would take them out of the XY plane or scale them unevenly.
+window stays open for the next step, and it can transform a copy. It can stay open all the time, e.g. on a second screen:
+it opens where it was last, and again at the next start when it was open at the end. *Matrix* unfolds the same transform
+as a matrix, to read or to type in. Each Apply is one undo step.
+Circles, arcs and polylines with arcs can be turned out of the XY plane or scaled unevenly too. As in CamBam they keep
+their values (a circle its diameter) and the turn beside them; the properties show it as *Turned in Space*. The drawing,
+toolpaths and DXF files get them as short straight segments, at most 0.001 off. Their points cannot be dragged while they
+are turned; turned back they are plain circles and arcs again.
 
 **Centre lines** (Draw ▸ Centre Lines): a horizontal and a vertical centre line for the selected circle or rectangle.
 This is a plugin that comes with BamCam; Tools ▸ Plugins switches it off.

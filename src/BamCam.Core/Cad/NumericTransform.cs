@@ -24,27 +24,6 @@ public sealed record NumericTransform(Point3 Move, Point3 RotateDegrees, Point3 
     /// <summary>A scale of 0 would flatten the objects for good.</summary>
     public bool IsValid => Math.Abs(Scale.X) > Epsilon && Math.Abs(Scale.Y) > Epsilon && Math.Abs(Scale.Z) > Epsilon;
 
-    /// <summary>
-    /// Circles and arcs stay circles and arcs: nothing leaves the XY plane and it is scaled evenly in it.
-    /// A half turn about X or Y counts, as it only mirrors them.
-    /// </summary>
-    public static bool KeepsArcs(Matrix4 m) =>
-        Math.Abs(m.M13) < Epsilon && Math.Abs(m.M23) < Epsilon && Math.Abs(m.M31) < Epsilon && Math.Abs(m.M32) < Epsilon &&
-        Math.Abs(m.M11 * m.M11 + m.M12 * m.M12 - m.M21 * m.M21 - m.M22 * m.M22) < Epsilon &&
-        Math.Abs(m.M11 * m.M21 + m.M12 * m.M22) < Epsilon;
-
-    /// <summary>Whether the object contains circles or arcs, which are only stored for the XY plane.</summary>
-    public static bool HasArcs(Entity entity) => entity switch
-    {
-        CircleEntity or ArcEntity or TextEntity => true,
-        SurfaceEntity or PointListEntity or LineEntity or SplineEntity => false,
-        RectEntity r => r.CornerRadius > 0,
-        _ => entity.ToPaths().Any(p => p.Vertices.Any(v => Math.Abs(v.Bulge) > 1e-12)),
-    };
-
-    /// <summary>Whether the transform gives the right shape for this object.</summary>
-    public static bool CanApply(Entity entity, Matrix4 m) => KeepsArcs(m) || !HasArcs(entity);
-
     /// <summary>The matrix as four rows of text, for showing and editing.</summary>
     public static string FormatMatrix(Matrix4 m)
     {

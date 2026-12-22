@@ -41,18 +41,6 @@ public class RotateAxisTests
         Near(new Point3(0, 0, 10), path.Vertices[1].Point);
     }
 
-    [Fact]
-    public void Objects_with_arcs_are_turned_about_X_or_Y_only_where_they_stay_arcs()
-    {
-        // A circle turned about Y by 90° would have a diameter of 0.
-        var o = new Point3(0, 0, 0);
-        var tilt = Matrix4.Rotation('Y', 90, o);
-        Assert.True(NumericTransform.CanApply(new PolylineEntity(Path2.FromPoints([new(0, 0), new(10, 0), new(10, 5)], closed: false)), tilt));
-        Assert.True(NumericTransform.CanApply(new SurfaceEntity(), tilt));
-        Assert.False(NumericTransform.CanApply(new CircleEntity { Diameter = 10 }, tilt));
-        Assert.True(NumericTransform.CanApply(new CircleEntity { Diameter = 10 }, Matrix4.Rotation('Z', 30, o)));
-    }
-
     [Theory]
     [InlineData(90)]
     [InlineData(45)]
