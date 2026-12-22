@@ -911,16 +911,16 @@ public sealed partial class SketchTool
                 return (from + to) * 0.5;
             }
             case ConstraintKind.ArcLength when s.Geo(c.Refs[0]) is { Kind: SketchGeometryKind.Arc } arc:
-                return ArcMiddle(s, arc).At;
+                return SketchDimensionLayout.ArcMiddle(s, arc).At;
             case ConstraintKind.Radius or ConstraintKind.Diameter when s.Geo(c.Refs[0]) is { } g:
                 return s.CircleOf(g).Center;
             case ConstraintKind.Angle when s.Geo(c.Refs[0]) is { } l1 && s.Geo(c.Refs[1]) is { } l2:
-                return Intersection(s.P(l1.Points[0]), s.P(l1.Points[1]), s.P(l2.Points[0]), s.P(l2.Points[1]))
+                return SketchDimensionLayout.Intersection(s.P(l1.Points[0]), s.P(l1.Points[1]), s.P(l2.Points[0]), s.P(l2.Points[1]))
                        ?? (s.P(l1.Points[0]) + s.P(l2.Points[0])) * 0.5;
             default:
             {
                 var (a, b) = c.Refs.Length == 2 && s.Geo(c.Refs[1]) is { Kind: SketchGeometryKind.Line } line
-                    ? (s.P(s.PointOf(c.Refs[0])), Project(s, line, s.P(s.PointOf(c.Refs[0]))))
+                    ? (s.P(s.PointOf(c.Refs[0])), SketchDimensionLayout.Project(s, line, s.P(s.PointOf(c.Refs[0]))))
                     : s.Ends(c.Refs);
                 return (a + b) * 0.5;
             }
@@ -946,7 +946,7 @@ public sealed partial class SketchTool
             case ConstraintKind.Distance or ConstraintKind.HorizontalDistance or ConstraintKind.VerticalDistance:
             {
                 var (a, b) = c.Refs.Length == 2 && s.Geo(c.Refs[1]) is { Kind: SketchGeometryKind.Line } line
-                    ? (s.P(s.PointOf(c.Refs[0])), Project(s, line, s.P(s.PointOf(c.Refs[0]))))
+                    ? (s.P(s.PointOf(c.Refs[0])), SketchDimensionLayout.Project(s, line, s.P(s.PointOf(c.Refs[0]))))
                     : s.Ends(c.Refs);
                 var d = c.Kind == ConstraintKind.HorizontalDistance ? new Point2(1, 0)
                     : c.Kind == ConstraintKind.VerticalDistance ? new Point2(0, 1)
@@ -969,7 +969,7 @@ public sealed partial class SketchTool
             case ConstraintKind.ArcLength when s.Geo(c.Refs[0]) is { Kind: SketchGeometryKind.Arc } arc:
             {
                 // Outside the arc, beside its middle.
-                var dir = ArcMiddle(s, arc).Direction;
+                var dir = SketchDimensionLayout.ArcMiddle(s, arc).Direction;
                 c.LabelX = dir.X * offset;
                 c.LabelY = dir.Y * offset;
                 break;
@@ -988,22 +988,5 @@ public sealed partial class SketchTool
                 c.LabelY = offset;
                 break;
         }
-    }
-
-    /// <summary>The middle of an arc and the direction from its centre to there.</summary>
-    private static (Point2 At, Point2 Direction) ArcMiddle(Sketch s, SketchGeometry arc)
-    {
-        var c = s.P(arc.Points[0]);
-        var start = s.P(arc.Points[1]);
-        var dir = Point2.FromAngle((start - c).Angle + Sketch.ArcSweep(c, start, s.P(arc.Points[2])) / 2, 1);
-        return (c + dir * Point2.Distance(c, start), dir);
-    }
-
-    private static Point2 Project(Sketch s, SketchGeometry line, Point2 p)
-    {
-        var a = s.P(line.Points[0]);
-        var d = s.P(line.Points[1]) - a;
-        var len2 = Point2.Dot(d, d);
-        return len2 < 1e-24 ? a : a + d * (Point2.Dot(p - a, d) / len2);
     }
 }

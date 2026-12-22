@@ -884,6 +884,16 @@ Special operations:
 File ▸ Print writes a true-to-scale PDF and opens it in your PDF viewer (choose "actual size" there for 1:1);
 large drawings at 1:1 are split over several pages. File ▸ Export writes DXF (R2000 or R12) or PDF.
 
+**With dimensions**, to take the drawing to the workshop:
+
+- *Sketch Dimensions* prints the dimensions of sketches where you placed them, and their construction lines: only the
+  values, without names and formulas.
+- *Automatic Dimensions* dimensions all other objects by itself: the overall size, the positions of edges, corners and
+  holes from the machining origin (marked with a circle) along the lower and left side, and diameters and radii, equal
+  ones once with their number (4× Ø 6). Of texts, splines and outlines with more than 40 segments only the size is given.
+  Sketches that have dimensions keep theirs; hide layers that need none.
+- *Text Height* and *Decimal Places* set the numbers. The edges of the part are drawn thicker than the dimension lines.
+
 ## 6. Plugins and settings
 
 Plugins from other vendors go into the `plugins` folder of the system folder (`%APPDATA%\BamCam\plugins`,

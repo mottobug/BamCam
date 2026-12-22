@@ -314,150 +314,14 @@ public sealed partial class SketchTool
             : plainNumber || expr.Length == 0 ? name + prefix + valueText
             : name + $"{prefix.TrimEnd()} {expr} = {valueText}".TrimStart();
 
-        Point2 labelAt;
-        switch (c.Kind)
-        {
-            case ConstraintKind.HorizontalDistance or ConstraintKind.VerticalDistance when c.Ordinate && c.Refs.Length == 2:
-            {
-                // Ordinate: a leader from the point across to the row of values, the zero point marked 0 in the row.
-                var (zero, p) = _s.Ends(c.Refs);
-                labelAt = p + new Point2(c.LabelX, c.LabelY);
-                var horizontal = c.Kind == ConstraintKind.HorizontalDistance;
-                var bend = horizontal ? new Point2(p.X, labelAt.Y) : new Point2(labelAt.X, p.Y);
-                dc.DrawLine(pen, ToScreen(p), ToScreen(bend));
-                dc.DrawLine(pen, ToScreen(bend), ToScreen(labelAt));
-                var zeroAt = horizontal ? new Point2(zero.X, labelAt.Y) : new Point2(labelAt.X, zero.Y);
-                dc.DrawLine(pen, ToScreen(zero), ToScreen(zeroAt));
-                Label(dc, "0", ToScreen(zeroAt), color);
-                break;
-            }
-            case ConstraintKind.Radius or ConstraintKind.Diameter when _s.Geo(c.Refs[0]) is { } g:
-            {
-                var (center, r) = _s.CircleOf(g);
-                labelAt = center + new Point2(c.LabelX, c.LabelY);
-                var dir = (labelAt - center).Length < 1e-12 ? new Point2(1, 0) : (labelAt - center).Normalized();
-                var from = c.Kind == ConstraintKind.Diameter ? center - dir * r : center;
-                var to = center + dir * r;
-                dc.DrawLine(pen, ToScreen(from), ToScreen(to));
-                dc.DrawLine(pen, ToScreen(to), ToScreen(labelAt));
-                break;
-            }
-            case ConstraintKind.ArcLength when _s.Geo(c.Refs[0]) is { Kind: SketchGeometryKind.Arc } arc:
-            {
-                // A dimension arc round the same centre through the label, with lines out to it from the ends.
-                var centre = _s.P(arc.Points[0]);
-                labelAt = ArcMiddle(_s, arc).At + new Point2(c.LabelX, c.LabelY);
-                var r = Math.Max(Point2.Distance(centre, labelAt), 1e-9);
-                Point2 Out(int k) => centre + (_s.P(arc.Points[k]) - centre).Normalized() * r;
-                var preview = new Sketch();
-                var dimensionArc = preview.AddArc(centre, Out(1), Out(2));
-                DrawPath(dc, Host.View, preview.PathOf(dimensionArc).Transformed(_m), pen);
-                dc.DrawLine(pen, ToScreen(_s.P(arc.Points[1])), ToScreen(Out(1)));
-                dc.DrawLine(pen, ToScreen(_s.P(arc.Points[2])), ToScreen(Out(2)));
-                break;
-            }
-            case ConstraintKind.Angle when _s.Geo(c.Refs[0]) is { } l1 && _s.Geo(c.Refs[1]) is { } l2:
-            {
-                var vertex = Intersection(_s.P(l1.Points[0]), _s.P(l1.Points[1]), _s.P(l2.Points[0]), _s.P(l2.Points[1]));
-                var a = vertex ?? (_s.P(l1.Points[0]) + _s.P(l2.Points[0])) * 0.5;
-                labelAt = a + new Point2(c.LabelX, c.LabelY);
-                if (vertex == null || !DrawAngleArc(dc, pen, color, a, labelAt, l1, l2))
-                    dc.DrawLine(new Pen(new SolidColorBrush(color), 1, DashStyle.Dot), ToScreen(a), ToScreen(labelAt));
-                break;
-            }
-            default:
-            {
-                Point2 a, b;
-                // A distance to a line is measured to the line itself, beyond its ends too: the extension line on that
-                // side then starts at the nearer end of the line, not at the foot out on its prolongation.
-                (Point2 A, Point2 B)? measuredLine = null;
-                if (c.Kind == ConstraintKind.Offset)
-                    (a, b) = _s.OffsetEnds(c);
-                else if (c.Refs.Length == 2 && _s.Geo(c.Refs[1]) is { Kind: SketchGeometryKind.Line } line)
-                {
-                    a = _s.P(_s.PointOf(c.Refs[0]));
-                    b = Project(_s, line, a);
-                    measuredLine = (_s.P(line.Points[0]), _s.P(line.Points[1]));
-                }
-                else
-                {
-                    (a, b) = _s.Ends(c.Refs);
-                }
-                var mid = (a + b) * 0.5;
-                labelAt = mid + new Point2(c.LabelX, c.LabelY);
-                // Dimension line through the label, parallel to what is measured; extension lines to it.
-                var d = c.Kind == ConstraintKind.HorizontalDistance ? new Point2(1, 0)
-                    : c.Kind == ConstraintKind.VerticalDistance ? new Point2(0, 1)
-                    : (b - a).Length < 1e-12 ? new Point2(1, 0) : (b - a).Normalized();
-                var n = new Point2(-d.Y, d.X);
-                var offset = Point2.Dot(labelAt - mid, n);
-                var a2 = mid + d * Point2.Dot(a - mid, d) + n * offset;
-                var b2 = mid + d * Point2.Dot(b - mid, d) + n * offset;
-                dc.DrawLine(pen, ToScreen(a), ToScreen(a2));
-                dc.DrawLine(pen, ToScreen(measuredLine is { } m ? Nearest(m.A, m.B, b2) : b), ToScreen(b2));
-                dc.DrawLine(pen, ToScreen(a2), ToScreen(b2));
-                // A label beyond the ends (a short distance such as an offset): the dimension line goes on to it, so that
-                // it is clear what it belongs to.
-                var along = Point2.Dot(labelAt - mid, d);
-                var half = Math.Abs(Point2.Dot(b - a, d)) / 2;
-                if (Math.Abs(along) > half)
-                {
-                    var nearer = Point2.Dot(a2 - mid, d) * along > 0 ? a2 : b2;
-                    dc.DrawLine(pen, ToScreen(nearer), ToScreen(mid + d * along + n * offset));
-                }
-                foreach (var end in new[] { a2, b2 })
-                {
-                    var s = ToScreen(end);
-                    dc.DrawEllipse(new SolidColorBrush(color), null, s, 2, 2);
-                }
-                break;
-            }
-        }
-        _labels.Add((Label(dc, text, ToScreen(labelAt), color), c.Id));
-    }
-
-    /// <summary>
-    /// The dimension arc of an angle: round the vertex through the label, between the two lines (on the side of the
-    /// vertex where the label is, as the angle of the line directions or its opposite, which is the same angle), with
-    /// extension lines from the lines out to the arc where they do not reach it. Returns false when the lines have no
-    /// length.
-    /// </summary>
-    private bool DrawAngleArc(DrawingContext dc, IPen pen, Color color, Point2 vertex, Point2 labelAt, SketchGeometry l1, SketchGeometry l2)
-    {
-        var d1 = _s.P(l1.Points[1]) - _s.P(l1.Points[0]);
-        var d2 = _s.P(l2.Points[1]) - _s.P(l2.Points[0]);
-        if (d1.Length < 1e-12 || d2.Length < 1e-12) return false;
-        var u1 = d1.Normalized();
-        var u2 = d2.Normalized();
-        // At least 20 pixels from the vertex, also while the label sits on it.
-        var pixel = 1 / Math.Max(Math.Abs(ToScreen(vertex + new Point2(1, 0)).X - ToScreen(vertex).X), 1e-12);
-        var r = Math.Max(Point2.Distance(vertex, labelAt), 20 * pixel);
-        var toLabel = Point2.Distance(vertex, labelAt) < 1e-12 ? u1 + u2 : (labelAt - vertex) * (1 / Point2.Distance(vertex, labelAt));
-        var bisector = u1 + u2;
-        if (bisector.Length < 1e-9) bisector = new Point2(-u1.Y, u1.X);
-        if (Point2.Dot(bisector, toLabel) < 0)
-        {
-            u1 = u1 * -1;
-            u2 = u2 * -1;
-        }
-        static double Turn(Point2 from, Point2 to) => Math.Atan2(from.X * to.Y - from.Y * to.X, Point2.Dot(from, to));
-        var start = Math.Atan2(u1.Y, u1.X);
-        var sweep = Turn(u1, u2);
-        // A label beside the angle: the arc goes on to it.
-        var t = toLabel.Length < 1e-12 ? sweep / 2 : Turn(u1, toLabel);
-        var lo = Math.Min(Math.Min(0, sweep), t);
-        var hi = Math.Max(Math.Max(0, sweep), t);
-        Point2 At(double angle) => vertex + new Point2(Math.Cos(start + angle), Math.Sin(start + angle)) * r;
-        var steps = Math.Max(2, (int)Math.Ceiling((hi - lo) / (Math.PI / 60)));
-        for (var k = 0; k < steps; k++)
-            dc.DrawLine(pen, ToScreen(At(lo + (hi - lo) * k / steps)), ToScreen(At(lo + (hi - lo) * (k + 1) / steps)));
-        foreach (var (line, end) in new[] { (l1, At(0)), (l2, At(sweep)) })
-        {
-            var nearest = Nearest(_s.P(line.Points[0]), _s.P(line.Points[1]), end);
-            if (Point2.Distance(nearest, end) > pixel) dc.DrawLine(pen, ToScreen(nearest), ToScreen(end));
-            dc.DrawEllipse(new SolidColorBrush(color), null, ToScreen(end), 2, 2);
-        }
-        return true;
+        // The same lines as on paper (File ▸ Print); the arc of an angle at least 20 pixels from its vertex.
+        var layout = SketchDimensionLayout.Of(_s, c, Pixels(20), Pixels(1));
+        var linePen = layout.Dotted ? new Pen(new SolidColorBrush(color), 1, DashStyle.Dot) : pen;
+        foreach (var (a, b) in layout.Lines) dc.DrawLine(linePen, ToScreen(a), ToScreen(b));
+        if (c.Kind is not (ConstraintKind.Radius or ConstraintKind.Diameter or ConstraintKind.ArcLength))
+            foreach (var (at, _) in layout.Ends) dc.DrawEllipse(new SolidColorBrush(color), null, ToScreen(at), 2, 2);
+        if (layout.ZeroAt is { } zero) Label(dc, "0", ToScreen(zero), color);
+        _labels.Add((Label(dc, text, ToScreen(layout.LabelAt), color), c.Id));
     }
 
     /// <summary>The area (square pixels) of the box round the sketch on the screen, at least 40 pixels each way.</summary>
@@ -485,23 +349,6 @@ public sealed partial class SketchTool
     }
 
     /// <summary>The point of the segment from <paramref name="p0"/> to <paramref name="p1"/> nearest to <paramref name="p"/>.</summary>
-    private static Point2 Nearest(Point2 p0, Point2 p1, Point2 p)
-    {
-        var d = p1 - p0;
-        var len2 = Point2.Dot(d, d);
-        return len2 < 1e-24 ? p0 : p0 + d * Math.Clamp(Point2.Dot(p - p0, d) / len2, 0, 1);
-    }
-
-    private static Point2? Intersection(Point2 a, Point2 b, Point2 c, Point2 d)
-    {
-        var r = b - a;
-        var s = d - c;
-        var den = r.X * s.Y - r.Y * s.X;
-        if (Math.Abs(den) < 1e-12) return null;
-        var t = ((c.X - a.X) * s.Y - (c.Y - a.Y) * s.X) / den;
-        return a + r * t;
-    }
-
     /// <summary>
     /// The first side of a slot or a 3-point rectangle while its second point is placed: straightened as the click
     /// will make it (within 2° of horizontal or vertical), marked H or V, with its length.

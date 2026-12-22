@@ -42,7 +42,8 @@ public partial class MainWindow
         }
         try
         {
-            var pages = PdfPrint.Write(_session.Document, _session.Toolpaths, _printOptions, path);
+            var pages = PdfPrint.Write(_session.Document, _session.Toolpaths, _printOptions, path, out var tooMany);
+            if (tooMany) Log(F("Automatic dimensions: more than {0} positions along an edge, so the positions were left out. Hide layers that need no dimensions.", Core.Cad.DrawingDimensions.MaxPositions));
             Log(F("PDF written: {0} ({1} pages)", path, pages));
             if (!export) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = path, UseShellExecute = true });
         }
