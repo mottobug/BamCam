@@ -196,7 +196,12 @@ public sealed class Path2
         var b = BoundingBox.Empty;
         foreach (var v in Vertices) b = b.Include(v.Point);
         foreach (var s in Segments())
-            if (s.IsArc) b = b.Union(s.ToArc().Bounds());
+            if (s.IsArc)
+            {
+                // The arc knows only X and Y: at the height of the path, not at 0.
+                var arc = s.ToArc().Bounds();
+                b = b.Include(arc.Min with { Z = s.Start.Z }).Include(arc.Max with { Z = s.Start.Z });
+            }
         return b;
     }
 

@@ -71,6 +71,16 @@ public class TurnedInSpaceTests
     }
 
     [Fact]
+    public void The_bounds_of_a_circle_above_the_plane_lie_at_its_height()
+    {
+        // They reached down to 0, and a turn about the centre of the selection went round a point below the circle.
+        var c = new CircleEntity { Center = new Point3(1, 2, 7), Diameter = 20 };
+        Box(c.Bounds(), -9, 11, -8, 12, 7, 7);
+        c.ApplyTransform(Matrix4.Rotation('X', 90, c.Bounds().Center));
+        Box(c.Bounds(), -9, 11, 2, 2, -3, 17);
+    }
+
+    [Fact]
     public void A_circle_scaled_unevenly_is_an_ellipse()
     {
         var c = new CircleEntity { Diameter = 20 };
