@@ -1,0 +1,81 @@
+# BamCam tutorial: dimensions in a drawing and on paper – placed by clicks, following their objects, printed with
+# automatic dimensions and the depths of the operations, at true size over several pages.
+# Steps: see docs/tutorials/README.md. The drawing is examples_to_test/Dimensions (video).cb.
+
+title de: Bemaßen und drucken | en: Dimensions and printing
+order 23
+size 1280 720
+fps 25
+pace 1.3
+
+open ../../examples_to_test/Dimensions (video).cb
+zoom
+wheel 60,40 -2
+caption de: Diese Platte soll mit allen Maßen in die Werkstatt | en: This plate goes to the workshop, with all its dimensions
+wait 0.5
+
+caption de: Die Bemaßung: erst anklicken, was gemessen wird, dann den Platz der Zahl | en: The dimension tool: click what is measured, then where the number goes
+button Dimension: click a circle, an arc, an edge or two points
+caption de: Ein Kreis bekommt seinen Durchmesser | en: A circle gets its diameter
+click 48.6,50.6
+click 60,62
+caption de: Ein Bogen seinen Radius | en: An arc its radius
+click 99.6,35.9
+click 108,25
+caption de: Eine Kante ihre Länge | en: An edge its length
+click 30,0
+click 60,-9
+caption de: Zwei Punkte ihren Abstand, hier die Mitten der Bohrungen | en: Two points their distance, here the centres of the holes
+click 10,70
+click 110,70
+click 60,89
+caption de: Und Punkt und Kante den Abstand dazwischen | en: And a point and an edge the distance between them
+click 110,10
+click 120,30
+click 131,20
+wait 0.5
+caption de: Eine Zahl lässt sich an einen anderen Platz ziehen | en: A number can be dragged to another place
+drag 60,62 > 52,68
+key Escape
+wait 0.5
+
+caption de: Die Maße folgen ihrem Objekt: der Kreis wird kleiner | en: The dimensions follow their object: the circle gets smaller
+click 27.4,29.4
+property Diameter 24
+wait 1
+key Escape
+
+caption de: Datei, Drucken zeigt die Seite, wie sie aus dem Drucker kommt | en: File, Print shows the page as it comes out of the printer
+menu File > Print...
+wait 1.5
+caption de: Hier steht schon die Tiefe dabei: sie kommt aus den Bearbeitungen | en: The depth is there already: it comes from the machining operations
+page 0.42,0.3 2.5
+wait 1.5
+page
+caption de: Was noch fehlt, ergänzt die automatische Bemaßung | en: The automatic dimensions add what is missing
+value AutomaticDimensions true
+wait 1
+page 0.25,0.75 2.3
+say de: Positionen ab dem Nullpunkt, und gleiche Bohrungen einmal mit ihrer Anzahl | en: Positions from the zero point, and equal holes once with their number
+caption de: Positionen ab dem Nullpunkt, und gleiche Bohrungen einmal: 4× Ø 5, durch | en: Positions from the zero point, and equal holes once: 4× Ø 5, through
+wait 1.5
+page
+caption de: Als Schablone zum Aufkleben: in wahrer Größe oder größer, hier dreifach | en: As a template to glue on: at true size or larger, here three times
+value AutomaticDimensions false
+value Scale Custom
+value Factor 3
+wait 1
+caption de: Auf mehreren Seiten helfen Kreuze mit gleichen Buchstaben beim Zusammenkleben | en: Over several pages, crosses with the same letters help to glue them together
+page 0.8,0.45 2.2
+wait 1
+page
+button ▶
+page 0.2,0.45 2.2
+wait 1
+caption de: Die Kontrollstrecke unten zeigt, ob der Drucker die Größe eingehalten hat | en: The ruler below tells whether the printer kept the size
+page 0.25,0.85 2.2
+wait 1.5
+page
+caption de: BamCam schreibt eine PDF-Datei und merkt sich die Einstellungen für das nächste Mal | en: BamCam writes a PDF file and keeps the options for the next time
+ok
+wait 1.5

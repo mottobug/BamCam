@@ -15,6 +15,12 @@ namespace BamCam.App.Views;
 /// <summary>File ▸ Print and File ▸ Export ▸ PDF: the options on the left, the pages as they will come out on the right.</summary>
 public sealed class PrintWindow : Window
 {
+    /// <summary>Demo mode: shows the window without waiting for it; the recording sets its fields and accepts it.</summary>
+    public static Func<PrintWindow, Window, Task<bool>>? Demo { get; set; }
+
+    /// <summary>The options of the window (for the demo mode).</summary>
+    public PropertyGrid Fields { get; }
+
     private readonly PrintOptions _options;
     private readonly Func<PrintOptions, PrintJob> _prepare;
     private readonly PagePreview _page = new();
@@ -41,7 +47,7 @@ public sealed class PrintWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
-        var grid = new PropertyGrid { NameColumnWidth = 180, Width = 400, SelectedObject = options, Title = Title };
+        var grid = Fields = new PropertyGrid { NameColumnWidth = 180, Width = 400, SelectedObject = options, Title = Title };
         grid.PropertyShown = (_, property) => options.Shows(property);
         grid.Refresh();
         grid.ValueChanged += (_, _) =>
@@ -141,8 +147,26 @@ public sealed class PrintWindow : Window
         _page.Set(_job, _index);
     }
 
+    /// <summary>The button that accepts the window (for the demo mode).</summary>
+    public Button AcceptButton => _ok;
+
+    /// <summary>Demo mode: a place of the page (0 to 1 from its left and top edge) enlarged; 1 = the whole page.</summary>
+    public (double Factor, Point At) Look
+    {
+        get => _page.Look;
+        set => _page.Look = value;
+    }
+
+    /// <summary>OK (for the demo mode).</summary>
+    public void Accept()
+    {
+        _accepted = true;
+        Close();
+    }
+
     public async Task<bool> ShowFor(Window owner)
     {
+        if (Demo is { } demo) return await demo(this, owner);
         await ShowDialog(owner);
         return _accepted;
     }
@@ -154,7 +178,19 @@ public sealed class PrintWindow : Window
         private int _index;
         private WriteableBitmap? _bitmap;
 
+        private (double Factor, Point At) _look = (1, new Point(0.5, 0.5));
+
         public PagePreview() => ClipToBounds = true;
+
+        public (double Factor, Point At) Look
+        {
+            get => _look;
+            set
+            {
+                _look = value;
+                InvalidateVisual();
+            }
+        }
 
         public void Set(PrintJob? job, int index)
         {
@@ -169,7 +205,7 @@ public sealed class PrintWindow : Window
             context.FillRectangle(new SolidColorBrush(Color.FromRgb(150, 150, 150)), new Rect(Bounds.Size));
             if (_job is not { } job || Bounds.Width < 40 || Bounds.Height < 40) return;
             var (pw, ph) = (job.Layout.PaperWidth, job.Layout.PaperHeight);
-            var fit = Math.Min((Bounds.Width - 24) / pw, (Bounds.Height - 24) / ph);
+            var fit = Math.Min((Bounds.Width - 24) / pw, (Bounds.Height - 24) / ph) * _look.Factor;
             var size = new Size(pw * fit, ph * fit);
             // In the pixels of the screen, so that the thin lines stay sharp on a scaled display.
             var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
@@ -185,7 +221,7 @@ public sealed class PrintWindow : Window
                 job.DrawPage(surface.Canvas, _index);
                 surface.Canvas.Flush();
             }
-            var at = new Rect(new Point((Bounds.Width - size.Width) / 2, (Bounds.Height - size.Height) / 2), size);
+            var at = new Rect(new Point(Bounds.Width / 2 - size.Width * _look.At.X, Bounds.Height / 2 - size.Height * _look.At.Y), size);
             context.FillRectangle(new SolidColorBrush(Color.FromArgb(70, 0, 0, 0)), at.Translate(new Vector(4, 4)));
             context.DrawImage(_bitmap, new Rect(0, 0, pixels.Width, pixels.Height), at);
         }

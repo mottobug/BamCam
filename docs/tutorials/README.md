@@ -23,9 +23,10 @@ One step per line; `#` starts a comment. Coordinates are drawing coordinates in 
 | `say de: Text \| en: Text` | Speaks the next caption with this text instead of the shown one. Without it the caption is spoken with units and formulas written out (`6 mm` → "6 Millimeter" / "6 millimeters", `d1 / 4` → "d 1 geteilt durch 4" / "d 1 divided by 4", `M16x2` → "M 16 mal 2" / "M 16 by 2") |
 | `wait 1.5` | Seconds as it is (in real time: toolpaths and the simulation go on meanwhile) |
 | `sketch` | Starts a new sketch |
-| `button Rectangle` | Moves to the button whose tooltip starts with this text (translated into the language of the video) and clicks it; in the sketch mode the sketch bar first |
+| `button Rectangle` | Moves to the button whose tooltip starts with this text (translated into the language of the video) and clicks it; in the sketch mode the sketch bar first, with a window of values open its buttons (`button ▶` turns the page of the print window) |
 | `quick Line` | In the sketch mode, after `key Space`: moves to the button of the quick menu whose tooltip starts with this text (translated) and clicks it; the menu, a popup of its own, is drawn into the video |
 | `move x,y`, `click x,y` | Moves the pointer to (and clicks) a drawing coordinate; the tool sees the pointer move (rubber bands, dimension previews) |
+| `drag x,y > x,y` | Presses at the first drawing coordinate, moves to the second and releases there (e.g. the number of a dimension) |
 | `doubleclick x,y` | Double-clicks at a drawing coordinate: opens the object there (a sketch in the sketch mode), or in a sketch a dimension to change it (its value from an `answer` before) |
 | `key H` | Presses a key (`H`, `Escape`, `Enter`, ...); right after `tree`, `key Delete` deletes that entry of the drawing tree |
 | `answer 12` | Answers the next value prompt, typed visibly; put it **before** the click that opens the prompt |
@@ -33,8 +34,9 @@ One step per line; `#` starts a comment. Coordinates are drawing coordinates in 
 | `file Band.nc` | The file the next file dialog of a plugin chooses, its name typed visibly. To open (`ICommandContext.AskOpenFile`): in the recording's folder (e.g. the G-code written by `gcode`), else next to the script. To save (`AskSaveFile`): the name in the recording's folder (without a `file` step the suggested name). Put it **before** the step that opens the dialog |
 | `show Band_wrapped.nc` | Shows a text file as `gcode` shows the G-code (in the recording's folder, else next to the script); `close` hides it |
 | `zoom` | Zoom to fit |
-| `value Width 160` | Sets a field of the open window of values (the window of a plugin, e.g. the boxes plugin): the name of the property, then the value (true / false for a check box) |
-| `ok` | Closes the open window of values with OK |
+| `value Width 160` | Sets a field of the open window of values (the window of a plugin, e.g. the boxes plugin, or the print window): the name of the property, then the value (true / false for a check box) |
+| `page 0.3,0.7 2.5` | Goes near a place of the page in the print window (0 to 1 from its left and top edge), here 2.5 times as large; `page` alone shows the whole page again |
+| `ok` | Closes the open window of values with OK; the print window then writes its PDF into the recording's folder and opens no viewer |
 | `grid on` | Shows the grid of the drawing (a recording starts without it: it reaches far beyond the drawing); `grid off` hides it again |
 | `property ToolDiameter 6` | Sets a property of what the properties show (the name of the property in the code): scrolls to its row, types the value and enters it; a choice by the name of its value in the code (`property MoldHalf Lower`), typed as the list shows it in the language of the video. Without a value (`property Note`) it only scrolls to the row and points at it, also at a value that is only shown |
 | `gcode` | Produces the G-code with the toolbar button (into the recording's folder, without a file dialog) and shows the start of the file |

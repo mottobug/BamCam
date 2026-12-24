@@ -52,7 +52,7 @@ public partial class MainWindow
     private readonly Queue<string> _demoFiles = new();
     private string _demoBaseDir = "";
     /// <summary>The window of values open in a recording (see the steps "value" and "ok") and what it answers.</summary>
-    private (ValuesDialog Dialog, TaskCompletionSource<bool> Result)? _demoValues;
+    private (Window Dialog, PropertyGrid Fields, Action Accept, TaskCompletionSource<bool> Result)? _demoValues;
 
     /// <summary>How much slower than the plain timings: waits, pointer moves and the pauses after actions.</summary>
     private double _demoPace = 1.4;
@@ -139,7 +139,13 @@ public partial class MainWindow
         // A window of values (a plugin's AskValues) stays open while the script goes on: "value" fills it, "ok" closes it.
         ValuesDialog.Demo = (dialog, owner) =>
         {
-            _demoValues = (dialog, new TaskCompletionSource<bool>());
+            _demoValues = (dialog, dialog.Fields, dialog.Accept, new TaskCompletionSource<bool>());
+            dialog.Show(owner);
+            return _demoValues.Value.Result.Task;
+        };
+        PrintWindow.Demo = (dialog, owner) =>
+        {
+            _demoValues = (dialog, dialog.Fields, dialog.Accept, new TaskCompletionSource<bool>());
             dialog.Show(owner);
             return _demoValues.Value.Result.Task;
         };
@@ -321,6 +327,21 @@ public partial class MainWindow
                     Ring();
                     break;
                 }
+                case "drag":
+                {
+                    // "drag 60,-10 > 60,-16": pressed at the first drawing coordinate, released at the second.
+                    var ends = arg.Split('>').Select(Coordinate).ToArray();
+                    if (ends.Length != 2) throw new FormatException($"'drag' needs two coordinates with > between them: {arg}");
+                    MovePointer(View, View.ToViewPoint(ends[0]), worldTarget: ends[0]);
+                    _demo.ClickPhase = 0;
+                    Snap(1.0 / _demoFps);
+                    View.SimulateButton(ends[0], pressed: true);
+                    MovePointer(View, View.ToViewPoint(ends[1]), worldTarget: ends[1]);
+                    View.SimulateButton(ends[1], pressed: false);
+                    await Task.Delay(50);
+                    Ring();
+                    break;
+                }
                 case "doubleclick":
                 {
                     // A double-click at a drawing coordinate: opens the object there (a sketch), or a dimension in the sketch.
@@ -372,21 +393,58 @@ public partial class MainWindow
                 case "value":
                 {
                     // A field of the open window of values: "value Width 160".
-                    if (_demoValues is not var (dialog, _)) throw new FormatException("No window of values open for 'value'.");
+                    if (_demoValues is not var (dialog, fields, _, _)) throw new FormatException("No window of values open for 'value'.");
                     var sep = arg.IndexOf(' ');
                     var key = sep < 0 ? arg : arg[..sep];
                     var text = sep < 0 ? "" : arg[(sep + 1)..].Trim();
-                    if (!dialog.Fields.SetForDiagnostics(key, text)) throw new FormatException($"No field '{key}' in the window.");
-                    await Task.Delay(150);
+                    // The pointer goes to the value first.
+                    if (fields.DisplayNameFor(key) is { } label && fields.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.IsEffectivelyVisible && t.Text == label) is { } row
+                        && row.TranslatePoint(new Point(0, row.Bounds.Height / 2), dialog) is { } inDialog && fields.TranslatePoint(new Point(fields.Bounds.Width * 0.5 + 12, 0), dialog) is { } column)
+                    {
+                        MovePointer(this, OwnedPlace(dialog) + new Point(column.X, inDialog.Y));
+                        _demo.ClickPhase = 0;
+                        Snap(1.0 / _demoFps);
+                        Ring();
+                    }
+                    if (!fields.SetForDiagnostics(key, text)) throw new FormatException($"No field '{key}' in the window.");
+                    // The print window lays its pages out again a moment later.
+                    await Task.Delay(dialog is PrintWindow ? 400 : 150);
                     Snap(0.7 * _demoPace);
+                    break;
+                }
+                case "page":
+                {
+                    // "page 0.3,0.7 2.5": goes near a place of the page in the print window (0 to 1 from its left and top
+                    // edge), 2.5 times as large; "page" alone shows the whole page again.
+                    if (_demoValues?.Dialog is not PrintWindow print) throw new FormatException("No print window open for 'page'.");
+                    var parts = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    var place = parts.Length > 0 ? Coordinate(parts[0]) : new Point2(0.5, 0.5);
+                    var factor = parts.Length > 1 ? Seconds(parts[1]) : parts.Length > 0 ? 2.5 : 1;
+                    var from = print.Look;
+                    var steps = Math.Max(1, (int)Math.Round(0.7 * _demoPace * _demoFps));
+                    for (var i = 1; i <= steps; i++)
+                    {
+                        var t = (double)i / steps;
+                        t = t * t * (3 - 2 * t);
+                        print.Look = (from.Factor + (factor - from.Factor) * t,
+                            new Point(from.At.X + (place.X - from.At.X) * t, from.At.Y + (place.Y - from.At.Y) * t));
+                        Snap(1.0 / _demoFps);
+                    }
                     break;
                 }
                 case "ok":
                 {
-                    if (_demoValues is not var (dialog, result)) throw new FormatException("No window of values open for 'ok'.");
+                    if (_demoValues is not var (dialog, _, accept, result)) throw new FormatException("No window of values open for 'ok'.");
+                    if (dialog is PrintWindow { AcceptButton: var print })
+                    {
+                        MovePointer(this, OwnedPlace(dialog) + (print.TranslatePoint(new Point(print.Bounds.Width / 2, print.Bounds.Height / 2), dialog) ?? default));
+                        _demo.ClickPhase = 0;
+                        Snap(1.0 / _demoFps);
+                        Ring();
+                    }
                     _demoValues = null;
                     Snap(0.4 * _demoPace);
-                    dialog.Accept();
+                    accept();
                     result.TrySetResult(true);
                     await Task.Delay(400);
                     Snap(0.8 * _demoPace);
@@ -481,11 +539,16 @@ public partial class MainWindow
         var buttons = SketchBar.IsVisible
             ? SketchBarPanel.GetVisualDescendants().OfType<Button>().Concat(this.GetVisualDescendants().OfType<Button>())
             : this.GetVisualDescendants().OfType<Button>();
+        // A window of values open over the main window (the print window: the pages, OK).
+        var inWindow = _demoValues?.Dialog;
+        if (inWindow != null) buttons = inWindow.GetVisualDescendants().OfType<Button>();
         var button = buttons.FirstOrDefault(b => b.IsEffectivelyVisible
             && (ToolTip.GetTip(b) is string tip && tip.StartsWith(wanted, StringComparison.OrdinalIgnoreCase)
                 || b.Content is string s && s.Replace("_", "").Equals(wanted.Replace("_", ""), StringComparison.OrdinalIgnoreCase)))
             ?? throw new FormatException($"No button '{text}' ({wanted}).");
-        MovePointer(button, new Point(button.Bounds.Width / 2, button.Bounds.Height / 2));
+        var middle = new Point(button.Bounds.Width / 2, button.Bounds.Height / 2);
+        if (inWindow != null) MovePointer(this, OwnedPlace(inWindow) + (button.TranslatePoint(middle, inWindow) ?? default));
+        else MovePointer(button, middle);
         _demo!.ClickPhase = 0;
         Snap(1.0 / _demoFps);
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -872,12 +935,7 @@ public partial class MainWindow
                     w.UpdateLayout();
                     using var shot = new RenderTargetBitmap(new PixelSize((int)w.Bounds.Width, (int)w.Bounds.Height));
                     shot.Render(w);
-                    // Where it is on the screen, relative to this window; centred when the position is not known.
-                    var scale = RenderScaling > 0 ? RenderScaling : 1;
-                    var at = new Point((w.Position.X - Position.X) / scale, (w.Position.Y - Position.Y) / scale);
-                    if (at.X < -w.Bounds.Width / 2 || at.Y < 0 || at.X > Bounds.Width - 40 || at.Y > Bounds.Height - 40)
-                        at = new Point((Bounds.Width - w.Bounds.Width) / 2, (Bounds.Height - w.Bounds.Height) / 2);
-                    var box = new Rect(at, w.Bounds.Size);
+                    var box = new Rect(OwnedPlace(w), w.Bounds.Size);
                     ctx.FillRectangle(new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(70, 0, 0, 0)), box.Translate(new Vector(5, 6)));
                     ctx.DrawImage(shot, box);
                 }
@@ -929,6 +987,16 @@ public partial class MainWindow
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await Task.Delay(100);
         Snap(0.3 * _demoPace);
+    }
+
+    /// <summary>Where a window BamCam opened is drawn: as on the screen, relative to this window; centred when that is not known.</summary>
+    private Point OwnedPlace(Window w)
+    {
+        var scale = RenderScaling > 0 ? RenderScaling : 1;
+        var at = new Point((w.Position.X - Position.X) / scale, (w.Position.Y - Position.Y) / scale);
+        if (at.X < -w.Bounds.Width / 2 || at.Y < 0 || at.X > Bounds.Width - 40 || at.Y > Bounds.Height - 40)
+            at = new Point((Bounds.Width - w.Bounds.Width) / 2, (Bounds.Height - w.Bounds.Height) / 2);
+        return at;
     }
 
     private void SaveFrame(RenderTargetBitmap bitmap, double seconds)

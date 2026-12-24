@@ -29,7 +29,8 @@ public partial class MainWindow
             return;
         }
         // Changed on a copy: Cancel leaves the options as they were; else they are kept for the next time.
-        var options = _settings.Print.Clone();
+        // A recording starts with the options as they come.
+        var options = _demo != null ? new PrintOptions() : _settings.Print.Clone();
         options.What = PrintContent.Everything;
         if (!await NewPrintWindow(export, options).ShowFor(this)) return;
         _settings.Print = options;
@@ -50,7 +51,7 @@ public partial class MainWindow
         }
         else
         {
-            var dir = Path.Combine(Path.GetTempPath(), "BamCam");
+            var dir = _demo != null ? _demoOut : Path.Combine(Path.GetTempPath(), "BamCam");
             Directory.CreateDirectory(dir);
             path = Path.Combine(dir, string.Concat((_session.Document.Name is { Length: > 0 } n ? n : "BamCam").Split(Path.GetInvalidFileNameChars())) + ".pdf");
         }
@@ -62,7 +63,7 @@ public partial class MainWindow
                 Log(F("PDF written: {0} ({1} pages)", path, job.Pages));
                 foreach (var note in PrintWindow.Notes(job)) Log(note);
             }
-            if (!export) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = path, UseShellExecute = true });
+            if (!export && _demo == null) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = path, UseShellExecute = true });
         }
         catch (Exception ex)
         {

@@ -363,6 +363,17 @@ public sealed partial class DrawingView : Control, IToolHost
         if (_tool.DoubleClick(pos, Snap(_view.ToWorld(pos), pos))) InvalidateVisual();
     }
 
+    /// <summary>The left button pressed or released at a drawing point (a recorded drag).</summary>
+    public void SimulateButton(Point2 worldPoint, bool pressed)
+    {
+        var pos = _view.ToScreen(worldPoint);
+        _cursorScreen = pos;
+        var props = new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed);
+        if (pressed) _tool.PointerPressed(pos, Snap(_view.ToWorld(pos), pos), props, KeyModifiers.None);
+        else _tool.PointerReleased(pos, Snap(_view.ToWorld(pos), pos), MouseButton.Left, KeyModifiers.None);
+        InvalidateVisual();
+    }
+
     public void SimulateClick(Point2 worldPoint, KeyModifiers mods = KeyModifiers.None)
     {
         var pos = _view.ToScreen(worldPoint);
