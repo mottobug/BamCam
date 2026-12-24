@@ -443,7 +443,7 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
     }
 
     private Loop? _loop;
-    private readonly Dictionary<(Point2, Point2, Point2, Point2, int, double), Path2> _fitCache = [];
+    private readonly Dictionary<(Point2, Point2, Point2, Point2, int, double), (Point2[] Run, Path2 Fit)> _fitCache = [];
 
     private void EmitRun(List<Point2> run, double z)
     {
@@ -451,14 +451,18 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
         mb.Follow(Fitted(run).WithZ(z), ctx.CutFeed);
     }
 
-    /// <summary>Arc-fitted and snapped run at Z = 0. The same loop is cut at every level with the same start: cached.</summary>
+    /// <summary>
+    /// Arc-fitted and snapped run at Z = 0. The same loop is cut at every level with the same start: cached. The key only
+    /// finds a candidate, all its points are compared: the outlines of two water levels can agree in both ends and in the
+    /// number of points but not between them, and the lower level then ran along the upper outline, into the model.
+    /// </summary>
     private Path2 Fitted(List<Point2> run)
     {
         var key = (run[0], run[1], run[^2], run[^1], run.Count, _loop?.SnapOffset ?? 0);
-        if (_fitCache.TryGetValue(key, out var flat)) return flat;
-        flat = ArcFitter.Fit(Path2.FromPoints(run, closed: false, 0), FitTolerance);
+        if (_fitCache.TryGetValue(key, out var known) && known.Run.AsSpan().SequenceEqual(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(run))) return known.Fit;
+        var flat = ArcFitter.Fit(Path2.FromPoints(run, closed: false, 0), FitTolerance);
         if (_loop?.SnapSources is { Count: > 0 } sources) flat = OffsetSnapper.Snap(flat, sources, _loop.SnapOffset);
-        _fitCache[key] = flat;
+        _fitCache[key] = ([.. run], flat);
         return flat;
     }
 }

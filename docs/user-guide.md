@@ -1056,6 +1056,12 @@ way and goes up to the clearance plane between rows; *Climb* cuts every row the 
 starts within *Max Crossover Distance* × tool diameter, otherwise it goes up. Compared with CamBam in
 `examples_to_test/Vergleich Zickzack.cb`.
 
+**Waterline Finish** follows the model at each level with the shape of the tool: a ball or bull nose comes as close to a
+slope as it can without cutting into it. It goes down along one wall as far as possible and stays in the cut on the way
+to the next level when that starts within *Max Crossover Distance* × tool diameter and the way there is free; otherwise,
+and always with a tangent lead-in, it goes up first. The levels are a *Depth Increment* apart, so shallow slopes keep
+wider steps and flat tops are not faced: finish those with *Horizontal* or *Vertical*, or with a smaller increment.
+
 **Scan Angle** (only in BamCam, issue 15) turns the rows of *Horizontal* and *Vertical* by an angle (degrees,
 counter-clockwise about the origin), for example to cut along a slanted part without turning the drawing. Start Corner
 and Milling Direction apply to the turned rows: *Top* is then the side the turned grid calls top. CamBam does not know

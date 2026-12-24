@@ -613,33 +613,135 @@ internal static class Profile3DGenerator
         if (rest != null && mb.Position == null) ctx.Warnings.Add(RestDone(op));
     }
 
+    /// <summary>A contour of a level of the waterline finish; it is cut after the contours above that it goes on from.</summary>
+    private sealed class WaterlineContour(int level, Loop loop)
+    {
+        public int Level { get; } = level;
+        public Loop Loop { get; } = loop;
+        public bool IsHole { get; } = loop.SignedArea() < 0;
+        public double Area { get; } = Math.Abs(loop.SignedArea());
+        public BoundingBox Box { get; } = BoundingBox.FromPoints(loop.Points.Select(p => p.ToPoint3(0)));
+        public List<WaterlineContour> Below { get; } = [];
+        public int Waiting { get; set; }
+
+        /// <summary>Whether a point lies inside or, within the tolerance, on the contour (on a vertical wall all levels agree).</summary>
+        public bool Holds(Point2 p, double tolerance)
+        {
+            if (p.X < Box.Min.X - tolerance || p.X > Box.Max.X + tolerance || p.Y < Box.Min.Y - tolerance || p.Y > Box.Max.Y + tolerance) return false;
+            return Inside([Loop.Points], p) || Point2.Distance(Loop.StartNearest(p).Start, p) <= tolerance;
+        }
+    }
+
     private static void WaterlineFinish(GenContext ctx, Profile3DOp op, Mesh mesh, List<Path2> boundary, MoveBuilder mb)
     {
         var dia = ctx.ToolDiameter;
-        var grow = dia / 2 + op.RoughingClearance.Value;
+        var clearance = op.RoughingClearance.Value;
         var climb = op.MillingDirection.Value == MillingDirection.Climb;
-        var cutter = new LoopCutter(ctx, mb) { LeadIn = op.LeadInMove.Value };
-        var prev = ctx.StockSurface;
-        var silhouettes = new MeshSilhouettes(mesh, ctx.Cancel);
-        foreach (var z in WaterLevels(ctx, op, mesh))
+        var shape = Shape(op);
+        var cornerRadius = CornerRadius(ctx, op);
+        var levels = WaterLevels(ctx, op, mesh);
+
+        // The contours around the model of every level.
+        Func<double, IEnumerable<List<Point2>>> contoursAt;
+        if (shape == CutterShape.Flat)
+        {
+            var silhouettes = new MeshSilhouettes(mesh, ctx.Cancel);
+            contoursAt = z => Polygons.Offset(silhouettes.Above(z + OnLevel), dia / 2 + clearance).Select(p => p.Flatten());
+        }
+        else
+        {
+            var touching = new ToolContours(mesh, ctx.ToolRadius, shape, cornerRadius, clearance, ctx.Cancel);
+            contoursAt = z => touching.At(z + OnLevel).Select(c => Simplify([.. c.Append(c[0]).Select(p => p.ToPoint3(0))], 5e-4 * dia).Select(p => p.XY).ToList());
+        }
+        var contours = new List<List<WaterlineContour>>();
+        foreach (var z in levels)
         {
             ctx.Cancel.ThrowIfCancellationRequested();
             var bound = TaperedBoundary(ctx, op, boundary, z);
-            // Contours around the model (outer walls: CCW for conventional with a CW spindle).
-            foreach (var path in Polygons.Offset(silhouettes.Above(z + OnLevel), grow))
+            var level = new List<WaterlineContour>();
+            foreach (var path in contoursAt(z))
             {
-                var pts = LoopTools.Clean(path.Flatten());
+                var pts = LoopTools.Clean(path);
                 if (pts.Count < 3) continue;
-                var loop = new Loop { Points = pts, IsOutside = true };
-                var isHole = loop.SignedArea() < 0;
-                loop = loop.Oriented(isHole ? climb : !climb);
                 // Skip contours entirely outside the boundary.
                 if (!pts.Any(p => bound.Any(b => b.Contains(p)))) continue;
-                if (mb.Position is { } pos) loop = loop.StartNearest(pos.XY);
-                cutter.Cut(loop, z, prev, []);
-                mb.Retract();
+                level.Add(new WaterlineContour(contours.Count, new Loop { Points = pts, IsOutside = true }));
             }
-            prev = z;
+            contours.Add(level);
+        }
+        OrderDownwards(contours, 0.01 * dia);
+
+        // Down along each wall as far as possible instead of level by level, so that the tool can stay in the cut.
+        var cutter = new LoopCutter(ctx, mb) { LeadIn = op.LeadInMove.Value };
+        var maxCross = op.LeadInMove.Value.LeadMoveType == LeadMoveType.Tangent ? -1 : op.MaxCrossoverDistance.Value * dia;
+        var stepFeed = op.StepoverFeedrate.Value == StepoverFeedrate.CutFeedrate ? ctx.CutFeed : ctx.PlungeFeed;
+        // The way to the next contour at the present height must not touch the model (but for rounding at its ends).
+        var slack = 1e-3 * dia;
+        bool Free(Point3 from, Point2 to)
+        {
+            var n = (int)Math.Ceiling(Point2.Distance(from.XY, to) / (0.05 * dia));
+            for (var i = 0; i <= n; i++)
+            {
+                var p = n == 0 ? to : from.XY + (to - from.XY) * ((double)i / n);
+                if (mesh.DropCutter(p.X, p.Y, dia / 2 + Math.Max(clearance, 0) - slack, shape, Math.Max(cornerRadius + Math.Max(clearance, 0) - slack, 0)) + clearance > from.Z + slack)
+                    return false;
+            }
+            return true;
+        }
+        var ready = contours.SelectMany(l => l).Where(c => c.Waiting == 0).ToList();
+        while (ready.Count > 0)
+        {
+            ctx.Cancel.ThrowIfCancellationRequested();
+            // First what can be reached without going up: the deeper level, then the nearer. Else the highest level, then the nearer.
+            (WaterlineContour Contour, Loop Loop, bool Linked)? best = null;
+            var bestDistance = 0.0;
+            foreach (var c in ready)
+            {
+                if (mb.Position is not { } pos)
+                {
+                    if (best == null || c.Level < best.Value.Contour.Level) best = (c, c.Loop, false);
+                    continue;
+                }
+                if (best is { } b && (b.Linked ? c.Level < b.Contour.Level : c.Level > b.Contour.Level && levels[c.Level] > pos.Z + 1e-9)) continue;
+                var loop = c.Loop.StartNearest(pos.XY);
+                var distance = Point2.Distance(pos.XY, loop.Start);
+                var linked = distance <= maxCross + 1e-9 && pos.Z < mb.ClearanceZ - 1e-9 && levels[c.Level] <= pos.Z + 1e-9 && Free(pos, loop.Start);
+                var better = best is not { } old || (linked != old.Linked ? linked
+                    : c.Level != old.Contour.Level ? linked == c.Level > old.Contour.Level
+                    : distance < bestDistance);
+                if (better) (best, bestDistance) = ((c, loop, linked), distance);
+            }
+            var (contour, start, link) = best!.Value;
+            ready.Remove(contour);
+            if (link) mb.Line(start.Start.ToPoint3(mb.Position!.Value.Z), stepFeed);
+            else mb.Retract();
+            // Outer walls: CCW for conventional with a CW spindle.
+            cutter.Cut(start.Oriented(contour.IsHole ? climb : !climb), levels[contour.Level], contour.Level == 0 ? ctx.StockSurface : levels[contour.Level - 1], []);
+            foreach (var below in contour.Below)
+                if (--below.Waiting == 0) ready.Add(below);
+        }
+    }
+
+    /// <summary>
+    /// Which contours of a level must be cut before one of the next level. Downwards the model only gets wider: a contour
+    /// around it goes on from all those above inside it, one around an opening from the opening above it lies in. An
+    /// opening that was still joined to the outside above waits for that whole level.
+    /// </summary>
+    private static void OrderDownwards(List<List<WaterlineContour>> contours, double tolerance)
+    {
+        static void Join(WaterlineContour above, WaterlineContour below)
+        {
+            above.Below.Add(below);
+            below.Waiting++;
+        }
+        for (var k = 1; k < contours.Count; k++)
+        {
+            var (above, level) = (contours[k - 1], contours[k]);
+            foreach (var a in above.Where(c => !c.IsHole))
+                if (level.Where(c => !c.IsHole && c.Holds(a.Loop.Start, tolerance)).MinBy(c => c.Area) is { } around) Join(a, around);
+            foreach (var hole in level.Where(c => c.IsHole))
+                if (above.Where(c => c.IsHole && c.Holds(hole.Loop.Start, tolerance)).MinBy(c => c.Area) is { } opening) Join(opening, hole);
+                else foreach (var a in above) Join(a, hole);
         }
     }
 }
