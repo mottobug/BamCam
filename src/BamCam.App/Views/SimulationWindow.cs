@@ -44,6 +44,9 @@ public sealed class SimulationWindow : Window
         [("Coarse", 2), ("Normal", 1), ("Fine", 0.5), ("Very fine", 0.25), ("Own size", 0)];
     private readonly ComboBox _resolution = new() { MinWidth = 100 };
 
+    /// <summary>The picture of the workpiece (a recording script turns it).</summary>
+    public SimulationView Picture => _view;
+
     /// <summary>Chooses a resolution by its English name (Coarse, Normal, Fine, VeryFine), as a recording script does;
     /// the simulation starts again. False for an unknown name.</summary>
     public bool SelectResolution(string name)

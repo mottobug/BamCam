@@ -457,6 +457,8 @@ public sealed partial class PropertyGrid : DockPanel
         object? value = node.Type == typeof(bool) ? bool.Parse(text)
             : node.Type == typeof(int) ? int.Parse(text, Inv)
             : node.Type == typeof(double) ? double.Parse(text, NumberStyles.Float, Inv)
+            : node.Type == typeof(Point2) ? ParsePoint(text).XY
+            : node.Type == typeof(Point3) ? ParsePoint(text)
             : node.Type.IsEnum ? Enum.Parse(node.Type, text)
             : node.Type == typeof(Matrix4) ? Matrix4.FromArray(text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(s => double.Parse(s, NumberStyles.Float, Inv)).ToArray())
             : text;

@@ -161,6 +161,14 @@ public sealed class SimulationView : Control
         e.Pointer.Capture(this);
     }
 
+    /// <summary>Turns the view as dragging with the left button over these pixels does (recorded tutorials).</summary>
+    public void RotateByDrag(double dx, double dy)
+    {
+        _yaw += (Math.Sin(_pitch) < 0 ? -1 : 1) * dx * 0.01;
+        _pitch -= dy * 0.01;
+        InvalidateVisual();
+    }
+
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         var d = e.GetPosition(this) - _dragStart;

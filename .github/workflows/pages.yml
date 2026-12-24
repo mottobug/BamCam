@@ -105,12 +105,14 @@ jobs:
       - name: Record tutorials
         if: steps.videos.outputs.record == 'true'
         continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           dotnet build src/BamCam.App -c Release -o "$RUNNER_TEMP/bamcam" -nologo -v q
-          # The plugins that tutorials show (the boxes, gear and pulley plugins that come with BamCam, the community
-          # plugins): next to the program, each in its own folder, approved in the settings.
+          # The plugins that tutorials show (the boxes, gear, pulley and trochoidal milling plugins that come with
+          # BamCam, the community plugins): next to the program, each in its own folder, approved in the settings.
           echo '{"Plugins": []}' > "$RUNNER_TEMP/settings.json"
-          for project in plugins/BamCam.BoxesPlugin plugins/BamCam.GearPlugin plugins/BamCam.PulleyPlugin \
+          for project in plugins/BamCam.BoxesPlugin plugins/BamCam.GearPlugin plugins/BamCam.PulleyPlugin plugins/BamCam.MatmillPlugin \
                          plugins/community/GeoffRoy.RemoveArcs plugins/community/GeoffRoy.RevolveXY \
                          plugins/community/GeoffRoy.WrapGCode plugins/community/GeoffRoy.Voronoi plugins/community/GeoffRoy.DSMExport \
                          plugins/community/GeoffRoy.InlayPath; do
@@ -125,6 +127,19 @@ jobs:
             jq --arg file "$folder/$name.dll" --arg hash "$hash" '.Plugins += [{File: $file, Hash: $hash, Enabled: true}]' \
               "$RUNNER_TEMP/settings.json" > "$RUNNER_TEMP/settings.tmp" && mv "$RUNNER_TEMP/settings.tmp" "$RUNNER_TEMP/settings.json"
           done
+          # The STEP/IGES import as it comes with the newest full release: its helper program is not built here.
+          name=BamCam.StepImport
+          folder="$RUNNER_TEMP/bamcam/plugins/$name"
+          latest=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName')
+          if gh release download "$latest" --repo "$GITHUB_REPOSITORY" -p "$name-*-linux-x64.zip" -D "$RUNNER_TEMP/step-import"; then
+            mkdir -p "$folder"
+            unzip -q "$RUNNER_TEMP"/step-import/*.zip -d "$folder"
+            hash=$(sha256sum "$folder/$name.dll" | cut -d' ' -f1 | tr a-f A-F)
+            jq --arg file "$folder/$name.dll" --arg hash "$hash" '.Plugins += [{File: $file, Hash: $hash, Enabled: true}]' \
+              "$RUNNER_TEMP/settings.json" > "$RUNNER_TEMP/settings.tmp" && mv "$RUNNER_TEMP/settings.tmp" "$RUNNER_TEMP/settings.json"
+          else
+            echo "::warning::no STEP/IGES import plugin in $latest"
+          fi
           mkdir -p _site/tutorials "$RUNNER_TEMP/tutorials"
           export BAMCAM_PIPER="$RUNNER_TEMP/piper" BAMCAM_SETTINGS="$RUNNER_TEMP/settings.json"
           for script in docs/tutorials/*.demo; do

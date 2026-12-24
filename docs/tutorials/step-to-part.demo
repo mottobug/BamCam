@@ -1,0 +1,215 @@
+# BamCam tutorial: from a STEP file to the finished part – import, turn it up, zero point, stock and all operations from
+# one side. Needs the plugins STEP/IGES Import and Trochoidal Milling. Steps: see docs/tutorials/README.md.
+# The drawing made here is examples/STEP part (measuring adapter).cb (the step "save", from the English recording).
+
+title de: Vom STEP-Modell zum Frästeil | en: From a STEP model to the milled part
+order 24
+size 1280 720
+fps 25
+pace 1.1
+
+caption de: Ein Messadapter aus dem CAD soll gefräst werden, alles von einer Seite | en: A measuring adapter from the CAD is to be milled, all from one side
+caption de: Datei einfügen liest die STEP-Datei, mit dem Plugin STEP/IGES-Import | en: Insert File reads the STEP file, with the plugin STEP/IGES Import
+file Messadapter.STEP
+menu File > Insert _File...
+wait 1
+axis ISO
+zoom
+wait 0.5
+caption de: Der Körper ist da, aber er liegt auf der Seite | en: The body is there, but it lies on its side
+rotate 60,0
+rotate -60,0
+caption de: Die Umrisse vom Import gehören zu dieser Lage und werden nicht gebraucht | en: The outlines of the import belong to this position and are not needed
+tree de: Umrisse | en: Outlines
+key Delete
+
+caption de: Fläche nach oben drehen: die Fläche anklicken, die oben liegen soll | en: Turn Face Up: click the face that is to be on top
+menu Edit > Sur_face > Turn Face _Up
+click -19.3,7.3
+caption de: BamCam sucht auf Wunsch gleich die Umrisse der Flächen, die jetzt oben liegen | en: If you like, BamCam finds the outlines of the faces that are on top now
+press Yes
+zoom
+wait 1
+
+caption de: Der Nullpunkt: alles auswählen und als Ganzes ausrichten | en: The zero point: select everything and align it as one block
+menu Edit > Select _All
+menu Edit > Transform > A_lign...
+value X Left
+value Y Bottom
+value Z Bottom
+value Reference Origin
+value Together true
+say de: Links, unten, und in Z die Unterseite auf null | en: Left, bottom, and in Z the underside to zero
+caption de: Links, unten, und in Z die Unterseite auf 0 | en: Left, bottom, and in Z the underside to 0
+ok
+zoom
+wait 0.5
+
+say de: Das Rohteil ist ringsum 10 Millimeter und oben 1 Millimeter größer als das Teil | en: The stock is 10 millimeters larger than the part all round and 1 millimeter at the top
+caption de: Das Rohteil: ringsum 10 mm und oben 1 mm größer als das Teil | en: The stock: 10 mm larger than the part all round, 1 mm at the top
+tree de: Bearbeitung | en: Machining
+property Stock.Width 71.5
+property Stock.Length 45
+property Stock.Thickness 36
+property Stock.Surface 36
+property Stock.Corner -10,-10
+zoom
+wait 1
+
+caption de: Das Schruppen soll nicht in die Bohrung gehen: ein Stopfen verschließt sie, zuerst sein Kreis | en: Roughing is to stay out of the hole: a plug closes it, first its circle
+button Circle
+click 41.5,12.5
+click 45.5,12.5
+key Escape
+tree de: Kreis (5) | en: Circle (5)
+caption de: Mitte wie die Bohrung, Durchmesser 8 mm: etwas kleiner als sie | en: Its centre as the hole, diameter 8 mm: a little smaller than the hole
+property Center 41.5,12.5,0
+property Diameter 8
+answer 10
+answer 0
+answer 0
+caption de: Daraus ein Volumenkörper, so hoch wie die Platte: 10 mm | en: Made into a solid as high as the plate: 10 mm
+menu Draw > Surface > Extrude _Solid...
+wait 0.5
+
+caption de: Erstens Schruppen, trochoidal: den Körper und den Stopfen zusammen auswählen | en: First roughing, trochoidal: select the body and the plug together
+tree de: Fläche (1) | en: Surface (1)
+tree+ de: Fläche (6) | en: Surface (6)
+menu Machining > Trochoidal 3D Rough
+property Name de: Schruppen trochoidal | en: Trochoidal roughing
+property ToolNumber 1
+# The question about a missing tool library; record with BAMCAM_IGNORE_CAMBAM=1 and a BAMCAM_SYSTEM folder of its own.
+press Later
+property ToolDiameter 8
+property StockSurface 36
+property ClearancePlane 41
+property TargetDepth 0
+caption de: Kleine Schnittbreite, dafür tief: 13 mm je Ebene, so liegt eine Ebene genau auf der Platte | en: A narrow cut, but a deep one: 13 mm per level, so that one level is exactly on the plate
+property StepOver 0.2
+property DepthIncrement 13
+say de: 0,3 Millimeter Aufmaß bleiben für das Schlichten stehen | en: 0.3 millimeters are left for finishing
+caption de: 0,3 mm Aufmaß bleiben für das Schlichten stehen | en: 0.3 mm are left for finishing
+property RoughingClearance 0.3
+caption de: Der Rand reicht über das Rohteil hinaus: so wird alles Material ringsum entfernt | en: The margin reaches beyond the stock: so all the material around is removed
+property BoundaryMethod BoundingBox
+property BoundaryMargin 14
+button Generate toolpaths (Ctrl+T)
+wait 3
+
+caption de: Zweitens den Radius vorschruppen: nur die hohen Stufen, die das Schruppen dort gelassen hat | en: Second, rough the radius: only the high steps that the roughing left there
+tree de: Fläche (1) | en: Surface (1)
+button 3D Profile
+property Name de: Radius vorschruppen | en: Radius roughing
+property ToolNumber 1
+property ToolDiameter 8
+property StockSurface 36
+property ClearancePlane 41
+property TargetDepth 23
+property DepthIncrement 1
+property RoughingClearance 0.3
+property RestFromOperation de: Schruppen trochoidal | en: Trochoidal roughing
+property BoundaryMethod BoundingBox
+property BoundaryMargin 5
+button Generate toolpaths (Ctrl+T)
+wait 2
+
+caption de: Drittens die Bohrung: der Kreis aus den Umrissen, spiralförmig gefräst | en: Third the hole: the circle of the outlines, milled in a spiral
+tree de: Kreis (4) | en: Circle (4)
+button Drill
+property Name de: Bohrung | en: Hole
+property ToolNumber 1
+property ToolDiameter 8
+property StockSurface 10
+property ClearancePlane 41
+property TargetDepth 0
+property DrillingMethod SpiralMill_CW
+property HoleDiameter 10
+property DepthIncrement 1
+
+caption de: Viertens die Wand über der Platte: Waterline Schlichten, nur in ihrem Bereich | en: Fourth the wall above the plate: Waterline Finish, only in its area
+tree de: Fläche (1) | en: Surface (1)
+button 3D Profile
+property Name de: Wand schlichten | en: Wall finishing
+property ToolNumber 1
+property ToolDiameter 8
+property StockSurface 36
+property ClearancePlane 41
+property TargetDepth 10
+property DepthIncrement 13
+property Profile3DMethod WaterlineFinish
+property ClipAreaMin 15,-5
+property ClipAreaMax 24,30
+property BoundaryMargin 5
+button Generate toolpaths (Ctrl+T)
+wait 1.5
+
+caption de: Fünftens die Außenkontur: die Silhouette ist der Umriss des ganzen Teils von oben | en: Fifth the outside: the silhouette is the outline of the whole part from above
+tree de: Fläche (1) | en: Surface (1)
+answer 0
+menu Edit > Sur_face > _Silhouette...
+wait 0.5
+tree de: Polylinie (7) | en: Polyline (7)
+button Profile
+property Name de: Außenkontur schlichten | en: Outline finishing
+property ToolNumber 1
+property ToolDiameter 8
+property StockSurface 36
+property ClearancePlane 41
+property TargetDepth 0
+property DepthIncrement 13
+caption de: Ein Bogen zum Ein- und Auslaufen, damit keine Marke bleibt | en: An arc to lead in and out, so that no mark is left
+property LeadInMove.LeadMoveType Tangent
+property LeadInMove.SpiralAngle 90
+property LeadInMove.TangentRadius 2
+property LeadOutMove.LeadMoveType Tangent
+property LeadOutMove.SpiralAngle 90
+property LeadOutMove.TangentRadius 2
+button Generate toolpaths (Ctrl+T)
+wait 1.5
+
+caption de: Sechstens der Radius: ein Kugelfräser mit 6 mm fährt quer über den Bogen | en: Sixth the radius: a 6 mm ball nose goes across the arc
+tree de: Fläche (1) | en: Surface (1)
+button 3D Profile
+property Name de: Radius schlichten | en: Radius finishing
+property ToolNumber 2
+property ToolDiameter 6
+property ToolProfile BallNose
+property StockSurface 36
+property ClearancePlane 41
+say de: Der Bogen endet bei 22,5. Die Kugel muss um ihren Radius tiefer: 19,5 | en: The arc ends at 22.5. The ball has to go deeper by its radius: 19.5
+caption de: Der Bogen endet bei Z 22,5; die Kugel muss um ihren Radius tiefer: 19,5 | en: The arc ends at Z 22.5; the ball has to go deeper by its radius: 19.5
+property TargetDepth 19.5
+caption de: Als Schlichten ein einziger Durchgang, die Bahnen 0,3 mm auseinander | en: As finishing it is a single pass, the paths 0.3 mm apart
+property RoughingFinishing Finishing
+property StepOver 0.05
+property MillingDirection Mixed
+property Profile3DMethod Vertical
+property Resolution 0.05
+caption de: Der Clip-Bereich begrenzt sie auf den Bogen | en: The clip area limits them to the arc
+property ClipAreaMin 0,-3.5
+property ClipAreaMax 15,28.5
+property BoundaryMethod BoundingBox
+property BoundaryMargin 4
+button Generate toolpaths (Ctrl+T)
+wait 2
+caption de: Die Zeichnung bekommt noch ihren Namen | en: The drawing gets its name
+tree Untitled
+property Name de: Messadapter | en: Measuring adapter
+save part.cb
+
+caption de: Die Simulation aller Bearbeitungen: das Rohteil wird ringsum ganz abgeräumt | en: The simulation of all operations: the stock is cleared completely all round
+tree Part1
+button 3D simulation (Ctrl+Shift+T)
+simresolution Fine
+wait 9
+rotate 0,45
+rotate 150,0
+wait 2
+close
+
+caption de: Haltestege gibt es nicht: das Teil wird von unten gehalten, etwa geklebt oder mit Vakuum | en: There are no holding tabs: the part is held from below, e.g. glued or by vacuum
+caption de: Nur die kleine Rundung an der Unterkante fehlt noch: sie braucht eine zweite Aufspannung | en: Only the small rounding at the lower edge is still missing: it needs a second setup
+wait 1
+caption de: Vorschub und Drehzahl noch an Maschine und Material anpassen, dann den G-Code erzeugen | en: Adapt feedrates and spindle speed to your machine and material, then produce the G-code
+gcode
+wait 2.5

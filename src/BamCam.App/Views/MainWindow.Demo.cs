@@ -226,7 +226,7 @@ public partial class MainWindow
                 {
                     // property Name value: sets it; property Name: only scrolls to its row (also a value that is only shown).
                     var space2 = arg.IndexOf(' ');
-                    await (space2 < 0 ? DemoProperty(arg.Trim(), null) : DemoProperty(arg[..space2], arg[(space2 + 1)..].Trim()));
+                    await (space2 < 0 ? DemoProperty(arg.Trim(), null) : DemoProperty(arg[..space2], ByLanguage(arg[(space2 + 1)..].Trim(), language)));
                     break;
                 }
                 case "gcode":
@@ -255,15 +255,22 @@ public partial class MainWindow
                 {
                     // rotate dx,dy: Alt + left drag over (dx, dy) pixels from the middle of the drawing.
                     var d = arg.Split(',').Select(s => double.Parse(s.Trim(), CultureInfo.InvariantCulture)).ToArray();
-                    var start = new Point(View.Bounds.Width / 2, View.Bounds.Height / 2);
-                    MovePointer(View, start);
-                    _demo.Key = "Alt";
+                    // With the simulation open its picture is turned, by a plain drag.
+                    var simulation = OwnedWindows.OfType<SimulationWindow>().FirstOrDefault();
+                    if (simulation?.Picture is { } picture)
+                        MovePointer(this, OwnedPlace(simulation) + (picture.TranslatePoint(new Point(picture.Bounds.Width / 2, picture.Bounds.Height / 2), simulation) ?? default));
+                    else
+                    {
+                        MovePointer(View, new Point(View.Bounds.Width / 2, View.Bounds.Height / 2));
+                        _demo.Key = "Alt";
+                    }
                     Snap(0.3 * _demoPace);
                     var frames = (int)(1.2 * _demoPace * _demoFps);
                     var from = _demo.Pointer!.Value;
                     for (var i = 1; i <= frames; i++)
                     {
-                        View.RotateByDrag(d[0] / frames, d[1] / frames);
+                        if (simulation != null) simulation.Picture.RotateByDrag(d[0] / frames, d[1] / frames);
+                        else View.RotateByDrag(d[0] / frames, d[1] / frames);
                         _demo.Pointer = from + new Vector(d[0] * i / frames, d[1] * i / frames);
                         Snap(1.0 / _demoFps);
                     }
@@ -282,7 +289,8 @@ public partial class MainWindow
                     break;
                 }
                 case "tree":
-                    await DemoTree(arg);
+                case "tree+":
+                    await DemoTree(ByLanguage(arg, language), add: command == "tree+");
                     _demoInTree = true;
                     break;
                 case "close":
@@ -312,6 +320,13 @@ public partial class MainWindow
                     break;
                 case "button":
                     await DemoButton(arg);
+                    break;
+                case "save":
+                    // The drawing as it is now, into the recording's folder (e.g. as an example); not seen in the video.
+                    BamCam.IO.Cb.CbWriter.Save(_session.Document, Path.Combine(_demoOut, arg));
+                    break;
+                case "press":
+                    await DemoPress(arg);
                     break;
                 case "move":
                     MovePointer(View, View.ToViewPoint(Coordinate(arg)), worldTarget: Coordinate(arg));
@@ -379,7 +394,7 @@ public partial class MainWindow
                 case "menu":
                     // "de: Bearbeiten > Bögen entfernen | en: Edit > Remove Arcs" for entries of plugins, which BamCam does
                     // not translate.
-                    await DemoMenu(System.Text.RegularExpressions.Regex.IsMatch(arg, @"^[a-z]{2}:") ? Pick(arg, language) : arg);
+                    await DemoMenu(ByLanguage(arg, language));
                     break;
                 case "show":
                 {
@@ -479,6 +494,10 @@ public partial class MainWindow
         return colon is > 0 and < 4 ? first[(colon + 1)..].Trim() : first;
     }
 
+    /// <summary>A text that may be given by language ("de: Text | en: Text"), else as it is.</summary>
+    private static string ByLanguage(string text, string language) =>
+        System.Text.RegularExpressions.Regex.IsMatch(text, @"^[a-z]{2}:") ? Pick(text, language) : text;
+
     private static double Seconds(string text) => double.Parse(text, CultureInfo.InvariantCulture);
 
     private static Point2 Coordinate(string text)
@@ -556,6 +575,25 @@ public partial class MainWindow
         Ring();
     }
 
+    /// <summary>Clicks the button with this text (translated) in the question BamCam asks.</summary>
+    private async Task DemoPress(string text)
+    {
+        var wanted = Tr.T(text);
+        for (var i = 0; i < 20 && OwnedWindows.Count == 0; i++) await Task.Delay(50);
+        var (window, button) = OwnedWindows.Reverse()
+            .SelectMany(w => w.GetVisualDescendants().OfType<Button>().Select(b => (Window: w, Button: b)))
+            .FirstOrDefault(x => x.Button.IsEffectivelyVisible && x.Button.Content is string s && s.Equals(wanted, StringComparison.OrdinalIgnoreCase));
+        if (button == null) throw new FormatException($"No question with the button '{text}' ({wanted}).");
+        Snap(0.8 * _demoPace);
+        MovePointer(this, OwnedPlace(window) + (button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window) ?? default));
+        _demo!.ClickPhase = 0;
+        Snap(1.0 / _demoFps);
+        Ring();
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Task.Delay(400);
+        Snap(0.4 * _demoPace);
+    }
+
     /// <summary>
     /// Sets a property of what the properties show (e.g. <c>ToolDiameter</c> of a machining operation): moves to its
     /// row, types the value into its field and enters it.
@@ -563,14 +601,22 @@ public partial class MainWindow
     private async Task DemoProperty(string key, string? value)
     {
         var label = Properties.DisplayNameFor(key) ?? throw new FormatException($"No property '{key}' shown.");
-        var row = Properties.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.IsEffectivelyVisible && t.Text == label)
+        TextBlock row;
+        Point? place;
+        var tries = 0;
+        do
+        {
+            row = Properties.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.IsEffectivelyVisible && t.Text == label)
                   ?? throw new FormatException($"No row '{label}' in the properties.");
-        // A row further down is scrolled into view first.
-        row.BringIntoView();
-        await Task.Delay(150);
-        UpdateLayout();
+            // A row further down is scrolled into view first.
+            row.BringIntoView();
+            await Task.Delay(150);
+            UpdateLayout();
+            // The rows may have been built again meanwhile (after the value set before): then the new one is looked up.
+            place = row.TranslatePoint(new Point(0, 0), Properties);
+        } while (place == null && ++tries < 10);
+        if (place is not { } rowAt) throw new FormatException($"Row '{label}' not placed.");
         Snap(0.3 * _demoPace);
-        if (row.TranslatePoint(new Point(0, 0), Properties) is not { } rowAt) throw new FormatException($"Row '{label}' not placed.");
         if (value == null)
         {
             // Only pointed at: the pointer on the row.
@@ -624,17 +670,25 @@ public partial class MainWindow
     }
 
     /// <summary>Clicks the entry of the drawing tree with this text (a layer, object, part or operation).</summary>
-    private async Task DemoTree(string text)
+    private async Task DemoTree(string text, bool add = false)
     {
         var label = DrawingTree.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.IsEffectivelyVisible && (t.Text == text || t.Text?.TrimEnd(' ', '◄') == text))
                     ?? throw new FormatException($"No '{text}' in the drawing tree.");
         var item = label.FindAncestorOfType<TreeViewItem>() ?? throw new FormatException($"'{text}' is no tree entry.");
         MovePointer(label, new Point(Math.Min(label.Bounds.Width / 2, 40), label.Bounds.Height / 2));
+        // Added to what is selected, as with Ctrl held.
+        if (add) _demo!.Key = "Ctrl";
         _demo!.ClickPhase = 0;
         Snap(1.0 / _demoFps);
-        DrawingTree.SelectedItem = item;
+        if (add) DrawingTree.SelectedItems.Add(item);
+        else DrawingTree.SelectedItem = item;
         await Task.Delay(150);
         Ring();
+        if (add)
+        {
+            Snap(0.3 * _demoPace);
+            _demo.Key = null;
+        }
     }
 
     /// <summary>
