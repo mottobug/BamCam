@@ -300,4 +300,37 @@ public class MillingSimulationTests
         else Assert.True(tool.HeightAt(3) > 0.5, $"{profile}: {tool.HeightAt(3)}");
         Assert.True(lines.Max(l => Math.Max(l.From.Z, l.To.Z)) >= 20 - 1e-9); // the shank reaches up
     }
+
+    [Fact]
+    public void Rest_material_beside_a_wall_is_as_thick_as_it_is_not_as_high_as_the_wall()
+    {
+        // A step: the target is 10 high up to x = 5 and 0 beyond.
+        var f = new HeightField(0, 0, 0.1, 100, 40, 10, 0);
+        for (var j = 0; j < f.Ny; j++)
+        for (var i = 0; i < f.Nx; i++)
+        {
+            f.Target[j * f.Nx + i] = i < 50 ? 10 : 0.5f;
+            f.Z[j * f.Nx + i] = i < 50 ? 10 : 0.5f;
+        }
+        Assert.Equal((0, 0.0, 0), f.CompareWithTarget(0.05));
+
+        // One cell beside the wall is what the grid cannot tell from the wall.
+        for (var j = 0; j < f.Ny; j++) f.Z[j * f.Nx + 50] = 10;
+        Assert.Equal(0, f.CompareWithTarget(0.05).Left);
+
+        // 0.4 left on the wall, 9.5 high.
+        for (var j = 0; j < f.Ny; j++)
+        for (var i = 50; i < 54; i++) f.Z[j * f.Nx + i] = 10;
+        var (left, most, tooDeep) = f.CompareWithTarget(0.05);
+        Assert.Equal(3 * (f.Ny - 1), left);
+        Assert.InRange(most, 0.3, 0.5);
+        Assert.Equal(0, tooDeep);
+
+        // On a flat face the distance is the height.
+        Array.Fill(f.Target, 0.5f);
+        Array.Fill(f.Z, 3.5f);
+        Assert.Equal(3, f.CompareWithTarget(0.05).MostLeft, 6);
+        Array.Fill(f.Z, 0.2f);
+        Assert.Equal((f.Nx - 1) * (f.Ny - 1), f.CompareWithTarget(0.05).TooDeep);
+    }
 }

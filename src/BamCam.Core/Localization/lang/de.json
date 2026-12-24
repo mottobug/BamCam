@@ -2318,7 +2318,7 @@
   "Left drag: rotate, right drag: move, wheel: zoom, double click: reset. Arrow keys: previous / next move, Home / End: start / end, Space: play.": "Links ziehen: drehen, rechts ziehen: verschieben, Mausrad: zoomen, Doppelklick: zurücksetzen. Pfeiltasten: vorige / nächste Bewegung, Pos1 / Ende: Anfang / Ende, Leertaste: abspielen.",
   "{0} x {1} cells, {2:0.##} s.": "{0} x {1} Zellen, {2:0.##} s.",
   "No rest material.": "Kein Restmaterial.",
-  "Rest material on {0:0.#} {1}, up to {2:0.###} above the target.": "Restmaterial auf {0:0.#} {1}, bis {2:0.###} über dem Ziel.",
+  "Rest material on {0:0.#} {1}, at most {2:0.###} from the target surface.": "Restmaterial auf {0:0.#} {1}, höchstens {2:0.###} von der Zielfläche entfernt.",
   "Cut below the target on {0:0.#} {1}.": "Unter das Ziel geschnitten auf {0:0.#} {1}.",
   "There are no operations to simulate.": "Es gibt keine Bearbeitungen zum Simulieren.",
   "Threading cycle": "Gewindezyklus",

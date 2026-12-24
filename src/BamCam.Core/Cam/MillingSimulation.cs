@@ -104,6 +104,99 @@ public sealed class HeightField
         foreach (var (node, height) in changed) top[node] = under[node] = height;
     }
 
+    /// <summary>
+    /// How far the material between four neighbouring nodes is off the target: what all of them with a target share, so
+    /// that a wall, whose nodes reach the target at its foot or at its top, counts as reached. Above the target (material
+    /// left) positive, on the underside below it; NaN without a target.
+    /// </summary>
+    public static double Deviation(float[] heights, float[] target, bool underside, int a, int b, int c, int d)
+    {
+        var result = double.NaN;
+        foreach (var k in (ReadOnlySpan<int>)[a, b, c, d])
+        {
+            if (float.IsNaN(target[k])) continue;
+            var e = underside ? target[k] - heights[k] : heights[k] - target[k];
+            if (double.IsNaN(result) || Math.Abs(e) < Math.Abs(result)) result = e;
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// The material against the target, as the simulation colours it: the squares of the grid (a cell in size, top and
+    /// underside counted by themselves) with material left or cut too deep by more than the tolerance, and how far the
+    /// material left is from the target surface at most, by the shortest way: beside a steep wall a thin rest is as high as the wall.
+    /// </summary>
+    public (int Left, double MostLeft, int TooDeep) CompareWithTarget(double tolerance)
+    {
+        const float through = 1e-4f;
+        int rest = 0, tooDeep = 0;
+        var maxRest = 0.0;
+        (int I, int J) wayTop = (0, 0), wayUnder = (0, 0);
+        void Count(float[] heights, float[] target, bool underside, int a, int b, int c, int d, ref (int I, int J) way)
+        {
+            var e = Deviation(heights, target, underside, a, b, c, d);
+            if (e > tolerance)
+            {
+                rest++;
+                // A slightly larger one is not looked for: smooth faces would need a search for nearly every node.
+                var enough = maxRest * 1.02;
+                if (e <= enough) return;
+                foreach (var k in (ReadOnlySpan<int>)[a, b, c, d])
+                    if (Math.Abs((underside ? target[k] - heights[k] : heights[k] - target[k]) - e) < 1e-6)
+                    {
+                        // Not more than enough: the search ended early, its value is only an upper bound.
+                        var distance = DistanceToTarget(heights, target, underside, k, e, enough, ref way);
+                        if (distance > enough) maxRest = distance;
+                        break;
+                    }
+            }
+            else if (e < -tolerance) tooDeep++;
+        }
+        for (var j = 0; j + 1 < Ny; j++)
+        for (var i = 0; i + 1 < Nx; i++)
+        {
+            int a = j * Nx + i, b = a + 1, c = a + Nx, d = c + 1;
+            // Cut through: nothing left there to compare.
+            if (Z[a] <= Low[a] + through && Z[b] <= Low[b] + through && Z[c] <= Low[c] + through && Z[d] <= Low[d] + through) continue;
+            Count(Z, Target, false, a, b, c, d, ref wayTop);
+            Count(Low, TargetLow, true, a, b, c, d, ref wayUnder);
+        }
+        return (rest, maxRest, tooDeep);
+    }
+
+    /// <summary>
+    /// Shortest way from the material at a node, which stands 'above' the target there, to the target surface. Looked for
+    /// in rings round the node, the farther out the coarser, after the way found for the node before
+    /// (it mostly fits its neighbour too); ends early once it cannot exceed 'enough'.
+    /// </summary>
+    private double DistanceToTarget(float[] heights, float[] target, bool underside, int node, double above, double enough, ref (int I, int J) way)
+    {
+        int i = node % Nx, j = node / Nx;
+        var best = above;
+        var found = way;
+        void Look(int di, int dj)
+        {
+            int a = i + di, b = j + dj;
+            if (a < 0 || b < 0 || a >= Nx || b >= Ny || float.IsNaN(target[b * Nx + a])) return;
+            var up = Math.Max(0, underside ? target[b * Nx + a] - heights[node] : heights[node] - target[b * Nx + a]);
+            var distance = Math.Sqrt((di * di + dj * dj) * Cell * Cell + up * up);
+            if (distance >= best) return;
+            best = distance;
+            found = (di, dj);
+        }
+        Look(way.I, way.J);
+        for (var r = 1; r * Cell < best && best > enough; r += Math.Max(1, r / 8))
+        for (var s = -r; s < r; s += Math.Max(1, r / 8))
+        {
+            Look(s, -r);
+            Look(r, s);
+            Look(-s, r);
+            Look(-r, -s);
+        }
+        way = found;
+        return best;
+    }
+
     /// <summary>Counts the changes of the material (moves cut, reset, restored), so that a view can keep what it made of it.</summary>
     public int Version { get; set; }
 

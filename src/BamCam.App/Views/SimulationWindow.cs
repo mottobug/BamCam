@@ -782,28 +782,12 @@ public sealed class SimulationWindow : Window
             return;
         }
         if (_field is not { } f) return;
-        var rest = 0;
-        var gouge = 0;
-        var maxRest = 0.0;
-        for (var k = 0; k < f.Z.Length; k++)
-        {
-            if (float.IsNaN(f.Target[k])) continue;
-            var e = f.Z[k] - f.Target[k];
-            if (e > _view.Tolerance) { rest++; maxRest = Math.Max(maxRest, e); }
-            else if (e < -_view.Tolerance) gouge++;
-        }
-        for (var k = 0; k < f.Z.Length; k++)
-        {
-            // The underside of back face operations: material left below its target is rest material.
-            if (float.IsNaN(f.TargetLow[k])) continue;
-            var e = f.TargetLow[k] - f.Low[k];
-            if (e > _view.Tolerance) { rest++; maxRest = Math.Max(maxRest, e); }
-            else if (e < -_view.Tolerance) gouge++;
-        }
+        // Counted as the picture is coloured.
+        var (rest, maxRest, gouge) = f.CompareWithTarget(_view.Tolerance);
         var area = f.Cell * f.Cell;
         var unit = _doc.Units == DrawingUnits.Inches ? "in²" : "mm²";
         _info.Text = _cellNote + F("{0} x {1} cells, {2:0.##} s.", f.Nx, f.Ny, elapsed.TotalSeconds) + "\n" +
-                     (rest == 0 ? T("No rest material.") : F("Rest material on {0:0.#} {1}, up to {2:0.###} above the target.", rest * area, unit, maxRest)) +
+                     (rest == 0 ? T("No rest material.") : F("Rest material on {0:0.#} {1}, at most {2:0.###} from the target surface.", rest * area, unit, maxRest)) +
                      (gouge == 0 ? "" : "\n" + F("Cut below the target on {0:0.#} {1}.", gouge * area, unit));
     }
 

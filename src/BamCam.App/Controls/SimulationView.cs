@@ -433,37 +433,10 @@ public sealed class SimulationView : Control
             return Argb((int)(baseColor.R * lambert), (int)(baseColor.G * lambert), (int)(baseColor.B * lambert));
         }
 
-        // Height above the target that all corners of a quad with a target share (walls, which reach the target at
-        // their foot, stay material coloured); NaN without target.
-        double Deviation(int a, int b, int c, int d)
-        {
-            var result = double.NaN;
-            foreach (var k in (ReadOnlySpan<int>)[a, b, c, d])
-            {
-                if (float.IsNaN(target[k])) continue;
-                var e = z[k] - target[k];
-                if (double.IsNaN(result) || Math.Abs(e) < Math.Abs(result)) result = e;
-            }
-            return result;
-        }
-
         var projectedUnder = new (double X, double Y, double Depth)[nx * ny];
         for (var j = 0; j < ny; j++)
         for (var i = 0; i < nx; i++)
             projectedUnder[j * nx + i] = Project(i * cell, j * cell, under[j * nx + i]);
-
-        // Material left below the underside target (cut from below) counts like rest material on top.
-        double DeviationUnder(int a, int b, int c, int d)
-        {
-            var result = double.NaN;
-            foreach (var k in (ReadOnlySpan<int>)[a, b, c, d])
-            {
-                if (float.IsNaN(targetUnder[k])) continue;
-                var e = targetUnder[k] - under[k];
-                if (double.IsNaN(result) || Math.Abs(e) < Math.Abs(result)) result = e;
-            }
-            return result;
-        }
 
         for (var j = 0; j + 1 < ny; j++)
         for (var i = 0; i + 1 < nx; i++)
@@ -475,7 +448,7 @@ public sealed class SimulationView : Control
             if (z[a] <= under[a] + Through && z[b] <= under[b] + Through && z[c] <= under[c] + Through && z[d] <= under[d] + Through) continue;
             var dzdx = (z[b] + z[d] - z[a] - z[c]) / (2 * cell);
             var dzdy = (z[c] + z[d] - z[a] - z[b]) / (2 * cell);
-            var color = Shade(-dzdx, -dzdy, 1, ColorOf(Deviation(a, b, c, d), f),
+            var color = Shade(-dzdx, -dzdy, 1, ColorOf(HeightField.Deviation(z, target, false, a, b, c, d), f),
                 shadow == null ? 0 : (shadow[a] + shadow[b] + shadow[c] + shadow[d]) / 4);
             Triangle(projected[a], projected[b], projected[d], color);
             Triangle(projected[a], projected[d], projected[c], color);
@@ -483,7 +456,8 @@ public sealed class SimulationView : Control
             if (!cutBelow && cp >= 0) continue;
             var udx = (under[b] + under[d] - under[a] - under[c]) / (2 * cell);
             var udy = (under[c] + under[d] - under[a] - under[b]) / (2 * cell);
-            var underColor = Shade(udx, udy, -1, ColorOf(DeviationUnder(a, b, c, d), f));
+            // Material left below the underside target (cut from below) counts like rest material on top.
+            var underColor = Shade(udx, udy, -1, ColorOf(HeightField.Deviation(under, targetUnder, true, a, b, c, d), f));
             Triangle(projectedUnder[a], projectedUnder[b], projectedUnder[d], underColor);
             Triangle(projectedUnder[a], projectedUnder[d], projectedUnder[c], underColor);
         }

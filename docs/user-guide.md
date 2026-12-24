@@ -587,7 +587,8 @@ along the longer side of the stock (on a rotary axis round it), *Coarse* half as
 four times as many; finer shows small details such as an engraving but takes longer. *Own size* takes the edge length of
 a cell typed in. At most 4000 cells fit along a side; a smaller size is enlarged to fit, and the window says so.
 Material more than half a cell above the target is shown as rest material (yellow to red), more than half a cell below
-it as cut too deep (magenta); the legend gives the amount. **Add to Drawing** puts the material as it is at the move shown on a
+it as cut too deep (magenta); the text under the legend gives the area and how far the rest material is from the target
+surface at most, by the shortest way: a thin rest on a steep wall counts with its thickness, not with the height of the wall. **Add to Drawing** puts the material as it is at the move shown on a
 new layer as a surface (a closed mesh through the centres of the cells, with sides and bottom), for example for a 3D
 profile; **Save STL...** writes the same mesh as a binary STL file. Fields with more than a million triangles are
 thinned to every second or third cell. While the view moves it is drawn quickly, coarser and with fewer pixels; a moment

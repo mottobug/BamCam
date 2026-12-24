@@ -2249,7 +2249,7 @@
   "Left drag: rotate, right drag: move, wheel: zoom, double click: reset. Arrow keys: previous / next move, Home / End: start / end, Space: play.": "Glisser gauche : rotation, glisser droit : déplacement, molette : zoom, double-clic : réinitialiser. Flèches : mouvement précédent / suivant, Origine / Fin : début / fin, Espace : lecture.",
   "{0} x {1} cells, {2:0.##} s.": "{0} x {1} cellules, {2:0.##} s.",
   "No rest material.": "Aucune matière restante.",
-  "Rest material on {0:0.#} {1}, up to {2:0.###} above the target.": "Matière restante sur {0:0.#} {1}, jusqu'à {2:0.###} au-dessus de la cible.",
+  "Rest material on {0:0.#} {1}, at most {2:0.###} from the target surface.": "Matière restante sur {0:0.#} {1}, à {2:0.###} au plus de la surface cible.",
   "Cut below the target on {0:0.#} {1}.": "Usiné sous la cible sur {0:0.#} {1}.",
   "There are no operations to simulate.": "Il n'y a aucune opération à simuler.",
   "Threading cycle": "Cycle de filetage",
