@@ -47,6 +47,15 @@ public partial class MainWindow
         if (ItemAt(e.Source) is not { Tag: Entity or MachineOp or Layer or Part } item) return;
         _treeDragStart = e.GetPosition(DrawingTree);
         _treeDragItem = item;
+        // Ctrl+click on an object adds it to the objects selected in the drawing, as in the drawing itself. The tree may show
+        // something else at that moment (the operation just created from them): those objects come back into it first,
+        // else they would be lost and only the clicked one be selected.
+        if (item.Tag is Entity && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0 && _session.Selection.Count > 0
+            && !_session.Selection.All(SelectedTags().Contains))
+        {
+            _treeFocus = null;
+            SyncTreeSelection();
+        }
         // Pressed on one of several selected objects (not on the expander, without Ctrl or Shift): the selection stays,
         // so that all of them can be dragged; a click without dragging selects that one object on release.
         // Ctrl (Option on a Mac) pressed on a selected operation: the selection stays too, to copy it by dragging (a click
