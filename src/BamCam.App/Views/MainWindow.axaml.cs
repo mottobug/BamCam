@@ -158,9 +158,10 @@ public partial class MainWindow : Window
             is Avalonia.Controls.ApplicationLifetimes.IActivatableLifetime activatable)
             activatable.Activated += async (_, e) =>
             {
-                if (e is Avalonia.Controls.ApplicationLifetimes.FileActivatedEventArgs files &&
-                    files.Files.FirstOrDefault()?.TryGetLocalPath() is { } path && (AddsToDrawing(path) || await ConfirmDiscard()))
-                    OpenPath(path);
+                if (e is not Avalonia.Controls.ApplicationLifetimes.FileActivatedEventArgs files ||
+                    files.Files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
+                await _pluginsReady.Task;
+                if (AddsToDrawing(path) || await ConfirmDiscard()) OpenPath(path);
             };
         Closing += OnClosing;
         Closed += (_, _) => SaveSettings();
@@ -175,8 +176,8 @@ public partial class MainWindow : Window
         Opened += async (_, _) =>
         {
             if (_settings.NumericTransformOpen && !_screenshotMode) ShowNumericTransform(restore: true);
-            _pluginsReady = LoadPluginsAsync();
-            await _pluginsReady;
+            try { await LoadPluginsAsync(); }
+            finally { _pluginsReady.TrySetResult(); }
             await StartupUpdateCheck();
             await LinuxRenderingNote();
         };
@@ -184,8 +185,11 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ messages / status
 
-    /// <summary>Done when the plugins are loaded (a recording waits for it: its steps may use their commands).</summary>
-    private Task _pluginsReady = Task.CompletedTask;
+    /// <summary>
+    /// Done when the questions about new plugins are answered and the plugins loaded. A drawing given at start waits for it
+    /// (operations of a plugin not loaded yet would be read as unknown ones and stay so), as does a recording.
+    /// </summary>
+    private readonly TaskCompletionSource _pluginsReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private void Log(string message)
     {
@@ -298,7 +302,12 @@ public partial class MainWindow : Window
     private static readonly FilePickerFileType NcType = new("G-code") { Patterns = ["*.nc", "*.tap", "*.gcode", "*.ngc", "*.cnc"] };
     private static FilePickerFileType AllType => new(T("All files")) { Patterns = ["*"] };
 
-    public void OpenFileOnStartup(string path) => Dispatcher.UIThread.Post(() => OpenPath(path));
+    /// <summary>Opens a drawing given on the command line or by a double click, once the plugins are loaded.</summary>
+    public void OpenFileOnStartup(string path) => Dispatcher.UIThread.Post(async () =>
+    {
+        await _pluginsReady.Task;
+        OpenPath(path);
+    });
 
     /// <summary>Diagnostics: renders the window to a PNG after start-up and exits.</summary>
     public void CaptureScreenshotAndExit(string path, bool generate, IReadOnlyDictionary<string, string>? options = null)

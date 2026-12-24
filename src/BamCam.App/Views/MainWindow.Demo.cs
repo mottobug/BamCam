@@ -112,7 +112,7 @@ public partial class MainWindow
 
     private async Task PlayDemo(string script, string language)
     {
-        await _pluginsReady;
+        await _pluginsReady.Task;
         var lines = File.ReadAllLines(script);
         var baseDir = Path.GetDirectoryName(script)!;
         _demoBaseDir = baseDir;
