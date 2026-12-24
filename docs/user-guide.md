@@ -247,6 +247,19 @@ shorter by its diameter. Style, dash length and gap stay in the properties, a do
 the style *Continuous* brings the line back. *Fit To Length* stretches the pattern a little, so that a line begins and
 ends with a whole dash and a closed one meets evenly. In a .cb file each dash is a polyline, so CamBam opens it as well.
 
+**Dimensions** (Draw ▸ Dimension, also in the toolbar): click what is to be measured, then where the number goes.
+
+- A circle gives its diameter, an arc its radius, an edge its length.
+- Two points (corners, ends, middles, centres) give their distance: along X with the number above or below them, along Y
+  with it beside them, straight otherwise.
+- After an edge a second edge gives the angle, or the distance of parallel ones; a point gives its distance from the edge.
+
+The dimensions follow their objects when these are moved or changed. When an object is deleted, its dimensions stay
+where they were, turn red with a question mark and are not printed; one that lies on the same point of another object
+holds on to that. With the tool active a number can be dragged, and `Del` removes the one under the cursor. View ▸ Show
+Dimensions hides them. They are saved in the .cb file, but are no drawing objects: operations never cut them, and CamBam
+does not know them.
+
 **Centre lines** (Draw ▸ Centre Lines): a horizontal and a vertical centre line for the selected circle or rectangle.
 This is a plugin that comes with BamCam; Tools ▸ Plugins switches it off.
 
@@ -884,8 +897,12 @@ Special operations:
 File ▸ Print writes a true-to-scale PDF and opens it in your PDF viewer (choose "actual size" there for 1:1);
 large drawings at 1:1 are split over several pages. File ▸ Export writes DXF (R2000 or R12) or PDF.
 
+The window shows the pages as they will come out, with the scale and the number of pages, and follows every change of the
+options. They are kept for the next time.
+
 **With dimensions**, to take the drawing to the workshop:
 
+- *Placed Dimensions* prints the dimensions you placed with Draw ▸ Dimension (see section 3).
 - *Sketch Dimensions* prints the dimensions of sketches where you placed them, and their construction lines: only the
   values, without names and formulas.
 - *Automatic Dimensions* dimensions all other objects by itself: the overall size, the positions of edges, corners and

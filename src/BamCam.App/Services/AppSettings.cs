@@ -168,6 +168,9 @@ public sealed class AppSettings
     /// <summary>Align dialog: the objects moved as one block (their places to each other kept).</summary>
     [Browsable(false)] public bool AlignTogether { get; set; }
 
+    /// <summary>Last inputs of File ▸ Print and the PDF export.</summary>
+    [Browsable(false)] public PrintOptions Print { get; set; } = new();
+
     /// <summary>Last inputs of Tools ▸ Speeds and Feeds.</summary>
     [Browsable(false)] public SpeedsFeedsSettings SpeedsFeeds { get; set; } = new();
 
@@ -253,6 +256,7 @@ public sealed class AppSettings
     /// <summary>Repairs values that would break the UI (from hand-edited or older files).</summary>
     public void Sanitize()
     {
+        Print ??= new PrintOptions();
         // Settings saved while yellow green was the default layer colour: still that default, they get light grey once;
         // a colour chosen in the options stays.
         if (LayerColorVersion < 1)

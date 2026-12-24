@@ -317,6 +317,7 @@ public partial class MainWindow
             Check("Show _Grid", () => s.ShowGrid, v => s.ShowGrid = v),
             Check("Show _Axis", () => s.ShowAxis, v => s.ShowAxis = v),
             Check("Show Axis In_dicator", () => s.ShowAxisIndicator, v => s.ShowAxisIndicator = v),
+            Check("Show Dimensions", () => s.ShowDimensions, v => s.ShowDimensions = v),
             Check("Show _Nests", () => s.ShowNests, v => s.ShowNests = v),
             Check("Holding Tab Drag Toolpath Refresh", () => s.TabDragToolpathRefresh, v => s.TabDragToolpathRefresh = v),
             Item("Toolpath View _Filter...", ShowToolpathFilter, "Ctrl+F"),
@@ -343,6 +344,7 @@ public partial class MainWindow
         Item("_Circle", () => View.SetTool(new CircleTool())),
         Item("_Rectangle", () => View.SetTool(new RectangleTool())),
         Item("S_ketch", NewSketch),
+        Item("_Dimension", StartDimension),
         Sub("Point _List",
             Item("_Draw", () => View.SetTool(new PointListTool())),
             Item("Di_vide Geometry...", DividePoints),
@@ -648,6 +650,7 @@ public partial class MainWindow
         var sketchButton = ToolModeButton("IconSketch", "Sketch: geometry held by constraints and dimensions", NewSketch, t => t is Sketching.SketchTool);
         _notInSketch.Remove(sketchButton);
         p.Children.Add(sketchButton);
+        p.Children.Add(ToolModeButton("IconDimension", "Dimension: click a circle, an arc, an edge or two points", StartDimension, t => t is DimensionTool));
         p.Children.Add(ToolSeparator());
         // Aligning: the Align dialog (X, Y and Z, the reference, distances, as one block).
         p.Children.Add(ToolButton("IconAlignLeft", "Align (Ctrl+L)", () => _ = AlignDialog()));

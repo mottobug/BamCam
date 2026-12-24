@@ -383,6 +383,7 @@ public partial class MainWindow : Window
                 {
                     "line" => new PolylineTool(linesOnly: true),
                     "circle" => new CircleTool(),
+                    "dimension" => new DimensionTool(),
                     "rectangle" => new RectangleTool(),
                     "textpath" => new TextOnPathTool(_session.Document.AllEntities().OfType<TextEntity>().First(),
                         _session.Document.AllEntities().First(e => e is not TextEntity)),
@@ -527,6 +528,7 @@ public partial class MainWindow : Window
                     "script" => new ScriptEditorWindow(Core.Model.ScriptEntity.DefaultScript.Replace("Add(Circle(0, 0, 40));", "Add(Circle(0, 0, ));"),
                         t => (null, Core.Model.ScriptEntity.Runner!(t).Error)),
                     "transform" => CreateNumericTransformWindow(),
+                    "print" => NewPrintWindow(export: false, new PrintOptions { AutomaticDimensions = true }),
                     "resize" => ResizeDialog.Preview(Core.Cad.CadOps.Bounds(_session.Document.AllEntities())),
                     "scriptfile" => new ScriptEditorWindow("var a = 1 +;\nAdd(Circel(0, 0, 1));\nLog(Document.Name);\n", null, new ScriptFileActions((_, _) => Task.FromResult<string?>(null), _ => { })),
                     "values" => DiagnosticValuesDialog(),

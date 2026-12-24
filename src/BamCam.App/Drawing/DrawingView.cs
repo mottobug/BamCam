@@ -790,6 +790,8 @@ public sealed partial class DrawingView : Control, IToolHost
             RenderNests(dc);
             RenderTabs(dc);
             RenderMachiningOrigins(dc);
+            if (Settings.ShowDimensions)
+                foreach (var d in _session.Document.Dimensions) DimensionDrawing.Draw(dc, _view, d);
             _tool.RenderOverlay(dc, _view);
             RenderSnapMarker(dc);
             RenderPointCursor(dc);
@@ -1353,6 +1355,8 @@ public sealed class ViewSettings
     public bool ShowToolpaths { get; set; } = true;
     public bool ShowRapids { get; set; } = true;
     public bool ShowStock { get; set; } = true;
+    /// <summary>The dimensions placed in the drawing.</summary>
+    public bool ShowDimensions { get; set; } = true;
     public bool ShowDirectionArrows { get; set; } = true;
     /// <summary>Meshes as shaded surfaces instead of wireframes.</summary>
     public bool ShadeSurfaces { get; set; } = true;

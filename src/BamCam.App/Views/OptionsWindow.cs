@@ -56,6 +56,7 @@ public sealed class OptionsWindow : Window
                 NumericTransformOpen = _edited.NumericTransformOpen,
                 NumericTransformX = _edited.NumericTransformX,
                 NumericTransformY = _edited.NumericTransformY,
+                Print = _edited.Print,
             };
             _edited = fresh;
             _grid.SelectedObject = _edited;

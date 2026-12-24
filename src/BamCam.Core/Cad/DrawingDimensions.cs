@@ -47,6 +47,9 @@ public sealed class DrawingDimensions
     /// <summary>The positions along an edge were left out, as there are more than <see cref="MaxPositions"/>.</summary>
     public bool TooMany { get; private set; }
 
+    /// <summary>Circles and arcs that have a placed diameter or radius.</summary>
+    private readonly List<(Point2 Center, double Radius)> _given = [];
+
     private DrawingDimensions(DimensionPaper paper) => _paper = paper;
 
     private double Mm(double paper) => paper * _paper.Unit;
@@ -77,9 +80,13 @@ public sealed class DrawingDimensions
     }
 
     /// <param name="zero">The zero point the positions are measured from.</param>
-    public static DrawingDimensions Create(IReadOnlyList<Entity> entities, Point2 zero, bool sketches, bool automatic, DimensionPaper paper)
+    /// <param name="placed">Dimensions placed in the drawing.</param>
+    public static DrawingDimensions Create(IReadOnlyList<Entity> entities, Point2 zero, bool sketches, bool automatic, DimensionPaper paper,
+        IReadOnlyList<DrawingDimension>? placed = null)
     {
         var result = new DrawingDimensions(paper);
+        foreach (var (s, c) in (placed ?? []).Select(d => d.ToSketch())) result.AddDimension(s, c, Matrix4.Identity);
+        result._given.AddRange((placed ?? []).Where(d => d.Kind is DrawingDimensionKind.Radius or DrawingDimensionKind.Diameter).Select(d => (d.Anchors[0].At, d.Anchors[0].Radius)));
         var dimensioned = new HashSet<Entity>();
         if (sketches)
             foreach (var e in entities.OfType<SketchEntity>())
@@ -100,37 +107,39 @@ public sealed class DrawingDimensions
         var s = entity.GetSketch();
         var dimensions = s.Constraints.Where(c => c.IsDimension).ToList();
         if (dimensions.Count == 0) return false;
-        var scale = m.ScaleXY;
         foreach (var g in s.Geometry.Where(g => g.Construction && g.Kind != SketchGeometryKind.Point))
             AddPath(CentreLines, s.PathOf(g).Transformed(m));
-        foreach (var c in dimensions)
-        {
-            // Two points held at the same height, say: nothing to measure.
-            if (Format(s.Measure(c)) == "0") continue;
-            var layout = SketchDimensionLayout.Of(s, c, Mm(6) / scale, Mm(0.3) / scale);
-            foreach (var (a, b) in layout.Lines) Lines.Add((m.Transform(a), m.Transform(b)));
-            var ends = layout.Ends.Select(e => (Tip: m.Transform(e.At), Direction: (m.Transform(e.At + e.Direction) - m.Transform(e.At)).Normalized())).ToList();
-            // No room between them: the arrows point at each other from outside.
-            var outside = ends.Count == 2 && c.Kind != ConstraintKind.Diameter && Point2.Distance(ends[0].Tip, ends[1].Tip) < Mm(2.4 * ArrowLength);
-            foreach (var (tip, direction) in ends)
-            {
-                Arrows.Add((tip, outside ? direction * -1 : direction));
-                if (outside) Lines.Add((tip, tip + direction * Mm(1.6 * ArrowLength)));
-            }
-            var angle = c.Kind == ConstraintKind.Angle;
-            var value = Format(s.Measure(c) * (angle ? 1 : scale));
-            var text = c.Kind switch
-            {
-                ConstraintKind.Radius => "R " + value,
-                ConstraintKind.Diameter => "Ø " + value,
-                ConstraintKind.ArcLength => Tr.F("arc {0}", value),
-                ConstraintKind.Angle => value + "°",
-                _ => value,
-            };
-            if (layout.ZeroAt is { } zero) AddOnce(new DimensionText("0", m.Transform(zero)));
-            Texts.Add(new DimensionText(c.Reference ? $"({text})" : text, m.Transform(layout.LabelAt)));
-        }
+        foreach (var c in dimensions) AddDimension(s, c, m);
         return true;
+    }
+
+    private void AddDimension(Sketch s, SketchConstraint c, Matrix4 m)
+    {
+        var scale = m.ScaleXY;
+        // Two points held at the same height, say: nothing to measure.
+        if (Format(s.Measure(c)) == "0") return;
+        var layout = SketchDimensionLayout.Of(s, c, Mm(6) / scale, Mm(0.3) / scale);
+        foreach (var (a, b) in layout.Lines) Lines.Add((m.Transform(a), m.Transform(b)));
+        var ends = layout.Ends.Select(e => (Tip: m.Transform(e.At), Direction: (m.Transform(e.At + e.Direction) - m.Transform(e.At)).Normalized())).ToList();
+        // No room between them: the arrows point at each other from outside.
+        var outside = ends.Count == 2 && c.Kind != ConstraintKind.Diameter && Point2.Distance(ends[0].Tip, ends[1].Tip) < Mm(2.4 * ArrowLength);
+        foreach (var (tip, direction) in ends)
+        {
+            Arrows.Add((tip, outside ? direction * -1 : direction));
+            if (outside) Lines.Add((tip, tip + direction * Mm(1.6 * ArrowLength)));
+        }
+        var angle = c.Kind == ConstraintKind.Angle;
+        var value = Format(s.Measure(c) * (angle ? 1 : scale));
+        var text = c.Kind switch
+        {
+            ConstraintKind.Radius => "R " + value,
+            ConstraintKind.Diameter => "Ø " + value,
+            ConstraintKind.ArcLength => Tr.F("arc {0}", value),
+            ConstraintKind.Angle => value + "°",
+            _ => value,
+        };
+        if (layout.ZeroAt is { } zero) AddOnce(new DimensionText("0", m.Transform(zero)));
+        Texts.Add(new DimensionText(c.Reference ? $"({text})" : text, m.Transform(layout.LabelAt)));
     }
 
     /// <summary>Several ordinate dimensions share a zero point: marked once.</summary>
@@ -408,6 +417,8 @@ public sealed class DrawingDimensions
                 if (!list.Any(o => Point2.Distance(o.Center, r.Center) < 1e-6 && Math.Abs(Math.Cos(o.Middle - r.Middle) - 1) < 1e-9)) list.Add(r);
                 return list;
             });
+            // All of them dimensioned by hand: nothing to add.
+            if (members.All(r => _given.Any(g => Point2.Distance(g.Center, r.Center) < 1e-6 && Math.Abs(g.Radius - r.Radius) < 1e-6))) continue;
             var text = (members.Count > 1 ? $"{members.Count}× " : "") + sign + group.Key;
             var half = Mm(_paper.Width(text) / 2 + 0.6);
             (double Cost, Point2 Tip, Point2 Bend, Point2 End, Point2 At)? best = null;

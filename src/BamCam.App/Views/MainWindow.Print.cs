@@ -6,7 +6,15 @@ namespace BamCam.App.Views;
 
 public partial class MainWindow
 {
-    private readonly PrintOptions _printOptions = new();
+    private PrintWindow NewPrintWindow(bool export, PrintOptions options) =>
+        new(export, options, o => PdfPrint.Prepare(_session.Document, _session.Toolpaths, o));
+
+    /// <summary>Draw ▸ Dimension: places dimensions in the drawing.</summary>
+    private void StartDimension()
+    {
+        View.Settings.ShowDimensions = true;
+        View.SetTool(new Drawing.DimensionTool());
+    }
 
     /// <summary>
     /// File ▸ Print (PDF opened in the PDF viewer, which prints) or File ▸ Export ▸ PDF (saved where the user chooses).
@@ -18,8 +26,11 @@ public partial class MainWindow
             Log(T("The drawing is empty."));
             return;
         }
-        if (!await new ObjectDialog(export ? T("Export PDF") : T("Print"), _printOptions,
-                T("The drawing is written as PDF true to scale; printing happens in your PDF viewer (use \"actual size\" there for 1:1).")).ShowFor(this)) return;
+        // Changed on a copy: Cancel leaves the options as they were; else they are kept for the next time.
+        var options = _settings.Print.Clone();
+        if (!await NewPrintWindow(export, options).ShowFor(this)) return;
+        _settings.Print = options;
+        SaveSettings();
         string path;
         if (export)
         {
@@ -42,9 +53,12 @@ public partial class MainWindow
         }
         try
         {
-            var pages = PdfPrint.Write(_session.Document, _session.Toolpaths, _printOptions, path, out var tooMany);
-            if (tooMany) Log(F("Automatic dimensions: more than {0} positions along an edge, so the positions were left out. Hide layers that need no dimensions.", Core.Cad.DrawingDimensions.MaxPositions));
-            Log(F("PDF written: {0} ({1} pages)", path, pages));
+            using (var job = PdfPrint.Prepare(_session.Document, _session.Toolpaths, options))
+            {
+                job.Save(path);
+                Log(F("PDF written: {0} ({1} pages)", path, job.Pages));
+                foreach (var note in PrintWindow.Notes(job)) Log(note);
+            }
             if (!export) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = path, UseShellExecute = true });
         }
         catch (Exception ex)

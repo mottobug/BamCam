@@ -84,13 +84,34 @@ public static class CbReader
                     break;
                 case "ActiveLayer": doc.ActiveLayerName = el.Value; break;
                 case "ActivePart": doc.ActivePartName = el.Value; break;
+                case CbWriter.DimensionsElement: ReadDimensions(doc, el); break;
                 default: doc.Extensions.Add(new XElement(el)); break;
             }
         }
         if (doc.Layers.Count == 0) doc.Layers.Add(new Layer("Default"));
         if (doc.Units == DrawingUnits.Inches) UseInchDefaultsForMissingValues(doc);
+        doc.UpdateDimensions();
         doc.IsModified = false;
         return doc;
+    }
+
+    /// <summary>The dimensions placed in the drawing; one that makes no sense is left out.</summary>
+    private static void ReadDimensions(CadDocument doc, XElement el)
+    {
+        static Point2 Pt2(XAttribute? a) => CbFormat.ParsePoint3((string?)a ?? "0,0").XY;
+        foreach (var x in el.Elements("dimension"))
+        {
+            if (!Enum.TryParse<DrawingDimensionKind>((string?)x.Attribute("kind"), out var kind)) continue;
+            var d = new DrawingDimension { Kind = kind, Label = Pt2(x.Attribute("label")) };
+            foreach (var a in x.Elements("anchor"))
+                d.Anchors.Add(new DimensionAnchor
+                {
+                    Entity = CbFormat.ParseInt((string?)a.Attribute("id") ?? "0"), Key = (string?)a.Attribute("key") ?? "",
+                    Kind = Enum.TryParse<AnchorKind>((string?)a.Attribute("kind"), out var k) ? k : AnchorKind.End, Shape = (string?)a.Attribute("shape") ?? "",
+                    At = Pt2(a.Attribute("at")), Radius = CbFormat.ParseDouble((string?)a.Attribute("r") ?? "0"), Lost = (string?)a.Attribute("lost") == "true",
+                });
+            if (d.Anchors.Count == DrawingDimension.AnchorCount(kind)) doc.Dimensions.Add(d);
+        }
     }
 
     /// <summary>

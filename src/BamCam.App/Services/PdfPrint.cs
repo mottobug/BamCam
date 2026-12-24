@@ -36,6 +36,9 @@ public sealed class PrintOptions
     [Category("Dimensions"), DisplayName("Sketch Dimensions"), Description("Prints the dimensions of sketches where they were placed, and their construction lines. Only the values, without names and formulas.")]
     public bool SketchDimensions { get; set; } = true;
 
+    [Category("Dimensions"), DisplayName("Placed Dimensions"), Description("Prints the dimensions placed with Draw > Dimension. Those whose object is gone (red in the drawing) are left out.")]
+    public bool PlacedDimensions { get; set; } = true;
+
     [Category("Dimensions"), DisplayName("Automatic Dimensions"), Description("Dimensions all other objects by itself: overall size, positions from the machining origin along the edges, diameters and radii (equal ones once with their number). Of texts, splines and outlines with very many corners only the size is given.")]
     public bool AutomaticDimensions { get; set; }
 
@@ -45,22 +48,61 @@ public sealed class PrintOptions
     [Category("Dimensions"), DisplayName("Decimal Places"), Description("Decimal places of the dimensions at most; zeros at the end are left out.")]
     public int DecimalPlaces { get; set; } = 2;
 
+    public PrintOptions Clone() => (PrintOptions)MemberwiseClone();
+
     public override string ToString() => "Print";
+}
+
+/// <summary>A drawing laid out on pages: saved as PDF, or drawn page by page for a preview.</summary>
+public sealed class PrintJob(string title, PrintLayout layout, Action<SKCanvas, int> draw, IDisposable font) : IDisposable
+{
+    private const float PointsPerMm = 72f / 25.4f;
+
+    public PrintLayout Layout => layout;
+    [Browsable(false)] public int Pages => layout.Pages.Count;
+
+    /// <summary>Automatic positions were left out, as there are too many.</summary>
+    [Browsable(false)] public bool TooManyPositions { get; init; }
+
+    /// <summary>How many placed dimensions were left out, as their object is gone.</summary>
+    [Browsable(false)] public int LostDimensions { get; init; }
+
+    /// <summary>Draws a page (from 0) in paper millimetres, y downwards.</summary>
+    public void DrawPage(SKCanvas canvas, int page) => draw(canvas, page);
+
+    public void Save(string path)
+    {
+        using var stream = File.Create(path);
+        using var pdf = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata { Title = title, Creator = "BamCam" });
+        for (var i = 0; i < Pages; i++)
+        {
+            using var canvas = pdf.BeginPage((float)layout.PaperWidth * PointsPerMm, (float)layout.PaperHeight * PointsPerMm);
+            canvas.Scale(PointsPerMm);
+            DrawPage(canvas, i);
+            pdf.EndPage();
+        }
+        pdf.Close();
+    }
+
+    public void Dispose() => font.Dispose();
 }
 
 /// <summary>Writes the drawing as PDF (vector, true to scale) for printing.</summary>
 public static class PdfPrint
 {
-    private const float PointsPerMm = 72f / 25.4f;
     private const double CaptionHeight = 6;
 
     /// <summary>Writes the PDF and returns the number of pages.</summary>
-    public static int Write(CadDocument doc, IReadOnlyDictionary<MachineOp, Toolpath> toolpaths, PrintOptions o, string path) => Write(doc, toolpaths, o, path, out _);
-
-    /// <param name="tooManyPositions">Automatic positions were left out, as there are too many.</param>
-    public static int Write(CadDocument doc, IReadOnlyDictionary<MachineOp, Toolpath> toolpaths, PrintOptions o, string path, out bool tooManyPositions)
+    public static int Write(CadDocument doc, IReadOnlyDictionary<MachineOp, Toolpath> toolpaths, PrintOptions o, string path)
     {
-        tooManyPositions = false;
+        using var job = Prepare(doc, toolpaths, o);
+        job.Save(path);
+        return job.Pages;
+    }
+
+    /// <summary>Lays the drawing out on its pages, for a file or a preview. Fails for an empty drawing.</summary>
+    public static PrintJob Prepare(CadDocument doc, IReadOnlyDictionary<MachineOp, Toolpath> toolpaths, PrintOptions o)
+    {
         var mm = CuttingData.MillimetresPerUnit(doc.Units);
         var entities = doc.Layers.Where(l => l.Visible).SelectMany(l => l.Entities.Where(e => !e.Hidden).Select(e => (Layer: l, Entity: e)))
             .Where(x => x.Entity is not SurfaceEntity).ToList();
@@ -75,36 +117,36 @@ public static class PdfPrint
 
         PrintLayout Layout(BoundingBox b) => PrintLayout.Create(new BoundingBox(b.Min * mm, b.Max * mm), o.Paper, o.Orientation, o.Scale, o.Factor, o.Margin, o.Caption ? CaptionHeight : 0);
         var layout = Layout(extents);
+        // Placed dimensions: not those of hidden objects, and none that lost their object (its value may be wrong).
+        var shown = entities.Select(x => x.Entity.Id).ToHashSet();
+        var visible = o.PlacedDimensions ? doc.Dimensions.Where(d => d.Anchors.All(a => shown.Contains(a.Entity)) || d.Lost).ToList() : [];
+        var placed = visible.Where(d => !d.Lost).ToList();
         // The dimensions have a fixed size on the paper, so with Fit To Page they change the scale they are made for.
         DrawingDimensions? dimensions = null;
         var textHeight = Math.Clamp(o.TextHeight, 1, 20);
-        using var dimensionFont = new SKFont(SKTypeface.Default, (float)(textHeight / 0.72)) // the height of the digits
+        var dimensionFont = new SKFont(SKTypeface.Default, (float)(textHeight / 0.72)) // the height of the digits
         {
             // Sizes in millimetres are tiny for a font: without these the widths are rounded to whole ones.
             Subpixel = true, LinearMetrics = true, Hinting = SKFontHinting.None,
         };
         using var textPaint = new SKPaint(dimensionFont);
-        if (o.SketchDimensions || o.AutomaticDimensions)
+        if (o.SketchDimensions || o.AutomaticDimensions || placed.Count > 0)
             for (var pass = 0; pass < 8; pass++)
             {
                 var paper = new DimensionPaper(1 / (mm * layout.Scale), textHeight, Math.Clamp(o.DecimalPlaces, 0, 6), t => textPaint.MeasureText(t));
-                dimensions = DrawingDimensions.Create(entities.Select(x => x.Entity).ToList(), ZeroPoint(doc), o.SketchDimensions, o.AutomaticDimensions, paper);
+                dimensions = DrawingDimensions.Create(entities.Select(x => x.Entity).ToList(), ZeroPoint(doc), o.SketchDimensions, o.AutomaticDimensions, paper, placed);
                 var next = Layout(extents.Union(dimensions.Bounds()));
                 var settled = Math.Abs(next.Scale / layout.Scale - 1) < 1e-3;
                 layout = next;
                 if (settled) break;
             }
-        tooManyPositions = dimensions?.TooMany == true;
-        // As in a technical drawing: the edges of the part stand out from the thin grey lines of the dimensions.
-        var dimensioned = dimensions is { Texts.Count: > 0 };
-        using var stream = File.Create(path);
-        using var pdf = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata { Title = doc.Name, Creator = "BamCam" });
-        var number = 0;
-        foreach (var page in layout.Pages)
+        return new PrintJob(doc.Name, layout, Draw, dimensionFont) { TooManyPositions = dimensions?.TooMany == true, LostDimensions = visible.Count - placed.Count };
+
+        void Draw(SKCanvas canvas, int number)
         {
-            number++;
-            using var canvas = pdf.BeginPage((float)layout.PaperWidth * PointsPerMm, (float)layout.PaperHeight * PointsPerMm);
-            canvas.Scale(PointsPerMm); // from here on: paper millimetres, y downwards
+            var page = layout.Pages[number];
+            // As in a technical drawing: the edges of the part stand out from the thin grey lines of the dimensions.
+            var dimensioned = dimensions is { Texts.Count: > 0 };
             var area = new SKRect((float)layout.Margin, (float)layout.Margin,
                 (float)(layout.Margin + layout.AreaWidth), (float)(layout.PaperHeight - layout.Margin - (o.Caption ? CaptionHeight : 0)));
             SKPoint Map(Point2 p) => new(
@@ -153,15 +195,12 @@ public static class PdfPrint
                 using var text = new SKPaint { Color = SKColors.Black, IsAntialias = true };
                 // Numbers and date in the interface language.
                 var scaleText = layout.Scale >= 1 ? string.Format(Culture, "{0:0.###}:1", layout.Scale) : string.Format(Culture, "1:{0:0.###}", 1 / layout.Scale);
-                var pageText = layout.Pages.Count > 1 ? $"   {F("Page {0}/{1} (row {2}, column {3})", number, layout.Pages.Count, page.Row + 1, page.Column + 1)}" : "";
+                var pageText = layout.Pages.Count > 1 ? $"   {F("Page {0}/{1} (row {2}, column {3})", number + 1, layout.Pages.Count, page.Row + 1, page.Column + 1)}" : "";
                 var unitText = dimensioned ? "   " + (doc.Units == DrawingUnits.Inches ? T("Dimensions in inches") : T("Dimensions in mm")) : "";
                 var caption = $"{doc.Name}   {T("Scale")} {scaleText}{pageText}{unitText}   {DateTime.Now.ToString("d", Culture)}";
                 canvas.DrawText(caption, (float)layout.Margin, (float)(layout.PaperHeight - layout.Margin - 1), font, text);
             }
-            pdf.EndPage();
         }
-        pdf.Close();
-        return layout.Pages.Count;
     }
 
     /// <summary>The machining origin of the drawing, or of its only part with one of its own.</summary>

@@ -89,6 +89,12 @@ public static class CbWriter
         if (!doc.ShowRapids) root.Add(new XElement("ShowRapids", "false"));
         if (!doc.ShowStock) root.Add(new XElement("ShowStock", "false"));
         if (doc.ToolpathVisibility == ToolpathVisibility.SelectedOnly) root.Add(new XElement("ToolpathVisibility", "SelectedOnly"));
+        // Only BamCam knows them; CamBam ignores the element.
+        if (doc.Dimensions.Count > 0) root.Add(new XElement(DimensionsElement, doc.Dimensions.Select(d => new XElement("dimension",
+            new XAttribute("kind", d.Kind.ToString()), new XAttribute("label", Pt2(d.Label)),
+            d.Anchors.Select(a => new XElement("anchor", new XAttribute("id", a.Entity), new XAttribute("key", a.Key), new XAttribute("kind", a.Kind.ToString()),
+                new XAttribute("shape", a.Shape), new XAttribute("at", Pt2(a.At)), new XAttribute("r", CbFormat.Double(a.Radius)),
+                a.Lost ? new XAttribute("lost", "true") : null))))));
         foreach (var x in doc.Extensions) root.Add(new XElement(x));
         if (!string.IsNullOrEmpty(doc.Script)) root.Add(new XText(doc.Script));
         root.Add(new XElement("ActiveLayer", doc.ActiveLayer.Name));
@@ -96,6 +102,11 @@ public static class CbWriter
 
         return new XDocument(new XDeclaration("1.0", "utf-8", null), root);
     }
+
+    /// <summary>Root element with the dimensions placed in the drawing.</summary>
+    public const string DimensionsElement = "BamCamDimensions";
+
+    private static string Pt2(Point2 p) => CbFormat.Double(p.X) + "," + CbFormat.Double(p.Y);
 
     private static XElement WriteLayer(Layer layer, ref int nextId)
     {

@@ -121,6 +121,18 @@ public sealed class CadDocument
     [Browsable(false)]
     public List<XElement> Extensions { get; } = [];
 
+    /// <summary>Dimensions placed in the drawing; they follow the objects they hold on to (<see cref="UpdateDimensions"/>).</summary>
+    [Browsable(false)]
+    public List<DrawingDimension> Dimensions { get; } = [];
+
+    /// <summary>Lets the dimensions follow their objects, after a change.</summary>
+    public void UpdateDimensions()
+    {
+        if (Dimensions.Count == 0) return;
+        var cache = new Dictionary<Entity, List<AnchorPoint>>();
+        foreach (var a in Dimensions.SelectMany(d => d.Anchors)) a.Follow(this, cache);
+    }
+
     /// <summary>Raised after any structural or geometric modification.</summary>
     public event EventHandler? Changed;
 
@@ -130,6 +142,7 @@ public sealed class CadDocument
     public void NotifyChanged()
     {
         IsModified = true;
+        UpdateDimensions();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
