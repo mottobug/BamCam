@@ -900,6 +900,9 @@ large drawings at 1:1 are split over several pages. File ▸ Export writes DXF (
 The window shows the pages as they will come out, with the scale and the number of pages, and follows every change of the
 options. They are kept for the next time.
 
+*Print What* prints all visible objects, only the selected ones, or those the operations of the active part use, with the
+toolpaths and the machining origin of that part. It starts with everything each time.
+
 **Several pages** (*Scale* true size or a custom factor, when the drawing is larger than the paper): neighbouring pages
 both show a strip (*Overlap*). *Marks For Gluing* prints crosses there, with the same letter on both pages, and a dashed
 line: cut one page along it and lay it on the other, cross on cross. *Check Ruler* prints 100 mm (4 inches in an inch
@@ -914,7 +917,12 @@ the PDF viewer.
 - *Automatic Dimensions* dimensions all other objects by itself: the overall size, the positions of edges, corners and
   holes from the machining origin (marked with a circle) along the lower and left side, and diameters and radii, equal
   ones once with their number (4× Ø 6). Of texts, splines and outlines with more than 40 segments only the size is given.
-  Sketches that have dimensions keep theirs; hide layers that need none.
+  Sketches that have dimensions keep theirs; hide layers that need none. What you dimensioned yourself is
+  not repeated: a diameter, a radius, the overall size, or a position measured from the zero point.
+- *Depths* writes how deep the operations go: behind diameters (4× Ø 6, 10 deep) and to pockets and other outlines, from
+  the top of the stock, or *through* where they reach its bottom. The deepest operation counts, and drilled points get the
+  diameter of the drill. An outline cut through is the edge of the part and gets no text. 3D profiles, V-engraving,
+  engravings and turning are left out.
 - *Text Height* and *Decimal Places* set the numbers. The edges of the part are drawn thicker than the dimension lines.
 
 ## 6. Plugins and settings

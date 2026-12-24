@@ -7,7 +7,9 @@ namespace BamCam.App.Views;
 public partial class MainWindow
 {
     private PrintWindow NewPrintWindow(bool export, PrintOptions options) =>
-        new(export, options, o => PdfPrint.Prepare(_session.Document, _session.Toolpaths, o));
+        new(export, options, o => PdfPrint.Prepare(_session.Document, _session.Toolpaths, o, SelectedIds()));
+
+    private List<int> SelectedIds() => _session.Selection.Select(e => e.Id).ToList();
 
     /// <summary>Draw ▸ Dimension: places dimensions in the drawing.</summary>
     private void StartDimension()
@@ -28,6 +30,7 @@ public partial class MainWindow
         }
         // Changed on a copy: Cancel leaves the options as they were; else they are kept for the next time.
         var options = _settings.Print.Clone();
+        options.What = PrintContent.Everything;
         if (!await NewPrintWindow(export, options).ShowFor(this)) return;
         _settings.Print = options;
         SaveSettings();
@@ -53,7 +56,7 @@ public partial class MainWindow
         }
         try
         {
-            using (var job = PdfPrint.Prepare(_session.Document, _session.Toolpaths, options))
+            using (var job = PdfPrint.Prepare(_session.Document, _session.Toolpaths, options, SelectedIds()))
             {
                 job.Save(path);
                 Log(F("PDF written: {0} ({1} pages)", path, job.Pages));

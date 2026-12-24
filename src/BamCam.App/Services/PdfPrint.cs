@@ -8,6 +8,14 @@ using static BamCam.Core.Localization.Tr;
 
 namespace BamCam.App.Services;
 
+/// <summary>Which objects are printed.</summary>
+public enum PrintContent
+{
+    [Description("All visible objects")] Everything,
+    [Description("Selected objects")] Selection,
+    [Description("Active part")] ActivePart,
+}
+
 /// <summary>Settings of File ▸ Print and File ▸ Export ▸ PDF.</summary>
 public sealed class PrintOptions
 {
@@ -38,6 +46,10 @@ public sealed class PrintOptions
         _ => true,
     };
 
+    /// <summary>Only for this time: the next print starts with everything again.</summary>
+    [Category("Content"), DisplayName("Print What"), Description("All visible objects, only the selected ones, or those the operations of the active part machine (with the toolpaths and the machining origin of that part). Hidden objects and layers are never printed."), System.Text.Json.Serialization.JsonIgnore]
+    public PrintContent What { get; set; }
+
     [Category("Content"), DisplayName("Toolpaths"), Description("Print the generated toolpaths (cut moves) too.")]
     public bool Toolpaths { get; set; }
 
@@ -58,6 +70,9 @@ public sealed class PrintOptions
 
     [Category("Dimensions"), DisplayName("Automatic Dimensions"), Description("Dimensions all other objects by itself: overall size, positions from the machining origin along the edges, diameters and radii (equal ones once with their number). Of texts, splines and outlines with very many corners only the size is given.")]
     public bool AutomaticDimensions { get; set; }
+
+    [Category("Dimensions"), Description("Writes how deep the operations go behind diameters, and to pockets and other outlines: from the top of the stock, \"through\" where they reach its bottom. Drilled points get the diameter of the drill. Only with dimensions; not for 3D, V-engraving, engraving and turning.")]
+    public bool Depths { get; set; } = true;
 
     [Category("Dimensions"), DisplayName("Text Height"), Description("Height of the numbers on the paper (mm).")]
     public double TextHeight { get; set; } = 3;
@@ -118,13 +133,25 @@ public static class PdfPrint
     }
 
     /// <summary>Lays the drawing out on its pages, for a file or a preview. Fails for an empty drawing.</summary>
-    public static PrintJob Prepare(CadDocument doc, IReadOnlyDictionary<MachineOp, Toolpath> toolpaths, PrintOptions o)
+    /// <param name="selection">Ids of the selected objects, for <see cref="PrintContent.Selection"/>.</param>
+    public static PrintJob Prepare(CadDocument doc, IReadOnlyDictionary<MachineOp, Toolpath> toolpaths, PrintOptions o, IReadOnlyCollection<int>? selection = null)
     {
         var mm = CuttingData.MillimetresPerUnit(doc.Units);
         var entities = doc.Layers.Where(l => l.Visible).SelectMany(l => l.Entities.Where(e => !e.Hidden).Select(e => (Layer: l, Entity: e)))
             .Where(x => x.Entity is not SurfaceEntity).ToList();
+        var part = o.What == PrintContent.ActivePart ? doc.ActivePart : null;
+        var only = part != null ? part.Operations.Where(op => op.Enabled).SelectMany(op => op.PrimitiveIds).ToHashSet()
+            : o.What == PrintContent.Selection ? (selection ?? []).ToHashSet() : null;
+        if (only != null)
+        {
+            entities.RemoveAll(x => !only.Contains(x.Entity.Id));
+            if (entities.Count == 0)
+                throw new InvalidOperationException(part != null ? F("The operations of the part {0} use no visible objects that can be printed.", part.Name)
+                    : T("Nothing is selected that can be printed."));
+        }
+        // The toolpaths that belong to what is printed.
         var cuts = o.Toolpaths
-            ? toolpaths.Values.SelectMany(t => t.DisplaySegments()).Where(s => s.Kind != MoveKind.Rapid).ToList()
+            ? toolpaths.Where(t => part != null ? part.Operations.Contains(t.Key) : only == null || t.Key.PrimitiveIds.Any(only.Contains)).Select(t => t.Value).SelectMany(t => t.DisplaySegments()).Where(s => s.Kind != MoveKind.Rapid).ToList()
             : [];
 
         var extents = BoundingBox.Empty;
@@ -141,6 +168,8 @@ public static class PdfPrint
         var shown = entities.Select(x => x.Entity.Id).ToHashSet();
         var visible = o.PlacedDimensions ? doc.Dimensions.Where(d => d.Anchors.All(a => shown.Contains(a.Entity)) || d.Lost).ToList() : [];
         var placed = visible.Where(d => !d.Lost).ToList();
+        var depths = o.Depths ? MachinedDepths.Of(doc, part) : null;
+        var zero = part?.MachiningOrigin.Point is { } own ? own.XY : ZeroPoint(doc);
         // The dimensions have a fixed size on the paper, so with Fit To Page they change the scale they are made for.
         DrawingDimensions? dimensions = null;
         var textHeight = Math.Clamp(o.TextHeight, 1, 20);
@@ -154,7 +183,7 @@ public static class PdfPrint
             for (var pass = 0; pass < 8; pass++)
             {
                 var paper = new DimensionPaper(1 / (mm * layout.Scale), textHeight, Math.Clamp(o.DecimalPlaces, 0, 6), t => textPaint.MeasureText(t));
-                dimensions = DrawingDimensions.Create(entities.Select(x => x.Entity).ToList(), ZeroPoint(doc), o.SketchDimensions, o.AutomaticDimensions, paper, placed);
+                dimensions = DrawingDimensions.Create(entities.Select(x => x.Entity).ToList(), zero, o.SketchDimensions, o.AutomaticDimensions, paper, placed, depths);
                 var next = Layout(extents.Union(dimensions.Bounds()));
                 var settled = Math.Abs(next.Scale / layout.Scale - 1) < 1e-3;
                 layout = next;
@@ -219,7 +248,7 @@ public static class PdfPrint
                 var scaleText = layout.Scale >= 1 ? string.Format(Culture, "{0:0.###}:1", layout.Scale) : string.Format(Culture, "1:{0:0.###}", 1 / layout.Scale);
                 var pageText = layout.Pages.Count > 1 ? $"   {F("Page {0}/{1} (row {2}, column {3})", number + 1, layout.Pages.Count, page.Row + 1, page.Column + 1)}" : "";
                 var unitText = dimensioned ? "   " + (doc.Units == DrawingUnits.Inches ? T("Dimensions in inches") : T("Dimensions in mm")) : "";
-                var caption = $"{doc.Name}   {T("Scale")} {scaleText}{pageText}{unitText}   {DateTime.Now.ToString("d", Culture)}";
+                var caption = $"{doc.Name}{(part != null ? " - " + part.Name : "")}   {T("Scale")} {scaleText}{pageText}{unitText}   {DateTime.Now.ToString("d", Culture)}";
                 canvas.DrawText(caption, (float)layout.Margin, (float)(layout.PaperHeight - layout.Margin - 1), font, text);
             }
         }
