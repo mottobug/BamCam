@@ -19,6 +19,16 @@ public enum PrintScale
 /// <summary>One printed page: the drawing window it shows (drawing millimetres) and its place in the page grid.</summary>
 public sealed record PrintPage(BoundingBox Window, int Row, int Column);
 
+/// <summary>
+/// A cross on two neighbouring pages at the same place of the drawing, for gluing them together.
+/// </summary>
+/// <param name="At">Drawing millimetres.</param>
+/// <param name="Name">A letter, the same on both pages.</param>
+/// <param name="First">The left or upper page (from 0).</param>
+/// <param name="Second">The right or lower page.</param>
+/// <param name="Beside">The pages lie side by side, else one above the other.</param>
+public readonly record struct PrintMark(Point2 At, string Name, int First, int Second, bool Beside);
+
 /// <summary>Page layout of a printout: paper, scale and the pages (tiles) the drawing needs.</summary>
 public sealed record PrintLayout(double PaperWidth, double PaperHeight, double Margin, double Scale, IReadOnlyList<PrintPage> Pages)
 {
@@ -42,15 +52,16 @@ public sealed record PrintLayout(double PaperWidth, double PaperHeight, double M
     /// <summary>
     /// Layout for drawing extents <paramref name="extents"/> given in millimetres. <paramref name="reserved"/> is
     /// kept free at the bottom of each page for the caption. Auto orientation chooses the one that fits the
-    /// drawing better (fewer pages, or a larger fit scale).
+    /// drawing better (fewer pages, or a larger fit scale). Neighbouring pages share a strip of <paramref name="overlap"/>
+    /// paper millimetres.
     /// </summary>
     public static PrintLayout Create(BoundingBox extents, PaperSize paper, PaperOrientation orientation, PrintScale mode,
-        double factor, double margin, double reserved)
+        double factor, double margin, double reserved, double overlap = 0)
     {
         if (orientation == PaperOrientation.Auto)
         {
-            var portrait = Create(extents, paper, PaperOrientation.Portrait, mode, factor, margin, reserved);
-            var landscape = Create(extents, paper, PaperOrientation.Landscape, mode, factor, margin, reserved);
+            var portrait = Create(extents, paper, PaperOrientation.Portrait, mode, factor, margin, reserved, overlap);
+            var landscape = Create(extents, paper, PaperOrientation.Landscape, mode, factor, margin, reserved, overlap);
             if (mode == PrintScale.FitToPage) return landscape.Scale > portrait.Scale + 1e-12 ? landscape : portrait;
             return landscape.Pages.Count < portrait.Pages.Count ? landscape : portrait;
         }
@@ -71,18 +82,43 @@ public sealed record PrintLayout(double PaperWidth, double PaperHeight, double M
         // Drawing millimetres per page, then as many pages as the drawing needs (centred on the grid).
         var tileW = areaW / scale;
         var tileH = areaH / scale;
-        var columns = mode == PrintScale.FitToPage ? 1 : Math.Max(1, (int)Math.Ceiling(width / tileW - 1e-9));
-        var rows = mode == PrintScale.FitToPage ? 1 : Math.Max(1, (int)Math.Ceiling(height / tileH - 1e-9));
-        var x0 = extents.Center.X - columns * tileW / 2;
-        var y0 = extents.Center.Y + rows * tileH / 2;
+        var shared = mode == PrintScale.FitToPage ? 0 : Math.Clamp(overlap, 0, Math.Min(areaW, areaH) / 3) / scale;
+        int Count(double size, double tile) =>
+            mode == PrintScale.FitToPage || size <= tile + 1e-9 ? 1 : Math.Max(2, (int)Math.Ceiling((size - shared) / (tile - shared) - 1e-9));
+        var columns = Count(width, tileW);
+        var rows = Count(height, tileH);
+        var (stepX, stepY) = (tileW - shared, tileH - shared);
+        var x0 = extents.Center.X - (columns * stepX + shared) / 2;
+        var y0 = extents.Center.Y + (rows * stepY + shared) / 2;
         var pages = new List<PrintPage>();
         for (var r = 0; r < rows; r++)
         for (var c = 0; c < columns; c++)
         {
-            var min = new Point3(x0 + c * tileW, y0 - (r + 1) * tileH, 0);
-            var max = new Point3(x0 + (c + 1) * tileW, y0 - r * tileH, 0);
+            var min = new Point3(x0 + c * stepX, y0 - r * stepY - tileH, 0);
+            var max = new Point3(x0 + c * stepX + tileW, y0 - r * stepY, 0);
             pages.Add(new PrintPage(new BoundingBox(min, max), r, c));
         }
         return new PrintLayout(w, h, margin, scale, pages);
+    }
+
+    /// <summary>Two marks in the middle of each strip that neighbouring pages share, named A, B, C ... AA.</summary>
+    public List<PrintMark> Marks()
+    {
+        var result = new List<PrintMark>();
+        for (var i = 0; i < Pages.Count; i++)
+            foreach (var beside in new[] { true, false })
+            {
+                var page = Pages[i];
+                var j = Enumerable.Range(0, Pages.Count).FirstOrDefault(k => Pages[k].Row == page.Row + (beside ? 0 : 1) && Pages[k].Column == page.Column + (beside ? 1 : 0), -1);
+                if (j < 0) continue;
+                var (a, b) = (page.Window, Pages[j].Window);
+                foreach (var t in new[] { 0.25, 0.75 })
+                    result.Add(new PrintMark(beside
+                        ? new Point2((a.Max.X + b.Min.X) / 2, a.Max.Y - a.Height * t)
+                        : new Point2(a.Min.X + a.Width * t, (a.Min.Y + b.Max.Y) / 2), Name(result.Count), i, j, beside));
+            }
+        return result;
+
+        static string Name(int n) => (n >= 26 ? Name(n / 26 - 1) : "") + (char)('A' + n % 26);
     }
 }

@@ -21,6 +21,23 @@ public sealed class PrintOptions
     [Category("Scale"), DisplayName("Scale Factor"), Description("Used with Scale = Custom, e.g. 0.5 for 1:2 or 2 for 2:1.")]
     public double Factor { get; set; } = 1;
 
+    [Category("Scale"), Description("Strip that neighbouring pages both show (mm), when the drawing is split over several.")]
+    public double Overlap { get; set; } = 10;
+
+    [Category("Scale"), DisplayName("Marks For Gluing"), Description("Crosses with the same letter on neighbouring pages, and a dashed line to cut along: cut one page there and lay it on the other, cross on cross.")]
+    public bool Marks { get; set; } = true;
+
+    [Category("Scale"), DisplayName("Check Ruler"), Description("A ruler below the drawing to measure whether the printer kept the true size (it does not when it fits the page to the paper).")]
+    public bool Ruler { get; set; } = true;
+
+    /// <summary>Whether an option means something with the scale chosen.</summary>
+    public bool Shows(string property) => property switch
+    {
+        nameof(Factor) => Scale == PrintScale.Custom,
+        nameof(Overlap) or nameof(Marks) or nameof(Ruler) => Scale != PrintScale.FitToPage,
+        _ => true,
+    };
+
     [Category("Content"), DisplayName("Toolpaths"), Description("Print the generated toolpaths (cut moves) too.")]
     public bool Toolpaths { get; set; }
 
@@ -90,7 +107,7 @@ public sealed class PrintJob(string title, PrintLayout layout, Action<SKCanvas, 
 /// <summary>Writes the drawing as PDF (vector, true to scale) for printing.</summary>
 public static class PdfPrint
 {
-    private const double CaptionHeight = 6;
+    private const double CaptionHeight = 6, RulerHeight = 8;
 
     /// <summary>Writes the PDF and returns the number of pages.</summary>
     public static int Write(CadDocument doc, IReadOnlyDictionary<MachineOp, Toolpath> toolpaths, PrintOptions o, string path)
@@ -115,7 +132,10 @@ public static class PdfPrint
         foreach (var s in cuts) extents = extents.Include(s.From.XY).Include(s.To.XY);
         if (extents.IsEmpty) throw new InvalidOperationException(T("The drawing is empty."));
 
-        PrintLayout Layout(BoundingBox b) => PrintLayout.Create(new BoundingBox(b.Min * mm, b.Max * mm), o.Paper, o.Orientation, o.Scale, o.Factor, o.Margin, o.Caption ? CaptionHeight : 0);
+        // Below the drawing: the ruler and the caption.
+        var ruler = o.Ruler && o.Scale != PrintScale.FitToPage;
+        var reserved = (o.Caption ? CaptionHeight : 0) + (ruler ? RulerHeight : 0);
+        PrintLayout Layout(BoundingBox b) => PrintLayout.Create(new BoundingBox(b.Min * mm, b.Max * mm), o.Paper, o.Orientation, o.Scale, o.Factor, o.Margin, reserved, o.Overlap);
         var layout = Layout(extents);
         // Placed dimensions: not those of hidden objects, and none that lost their object (its value may be wrong).
         var shown = entities.Select(x => x.Entity.Id).ToHashSet();
@@ -148,7 +168,7 @@ public static class PdfPrint
             // As in a technical drawing: the edges of the part stand out from the thin grey lines of the dimensions.
             var dimensioned = dimensions is { Texts.Count: > 0 };
             var area = new SKRect((float)layout.Margin, (float)layout.Margin,
-                (float)(layout.Margin + layout.AreaWidth), (float)(layout.PaperHeight - layout.Margin - (o.Caption ? CaptionHeight : 0)));
+                (float)(layout.Margin + layout.AreaWidth), (float)(layout.PaperHeight - layout.Margin - reserved));
             SKPoint Map(Point2 p) => new(
                 (float)(layout.Margin + (p.X * mm - page.Window.Min.X) * layout.Scale),
                 (float)(layout.Margin + (page.Window.Max.Y - p.Y * mm) * layout.Scale));
@@ -189,6 +209,8 @@ public static class PdfPrint
             if (dimensioned) DrawDimensions(canvas, dimensions!, Map, dimensionFont, Math.Max(o.LineWidth / 2, 0.05));
             canvas.Restore();
 
+            if (o.Marks && o.Scale != PrintScale.FitToPage) DrawMarks(canvas, layout, number, area, p => Map(p * (1 / mm)));
+            if (ruler) DrawRuler(canvas, area, doc.Units == DrawingUnits.Inches);
             if (o.Caption)
             {
                 using var font = new SKFont(SKTypeface.Default, 3);
@@ -201,6 +223,52 @@ public static class PdfPrint
                 canvas.DrawText(caption, (float)layout.Margin, (float)(layout.PaperHeight - layout.Margin - 1), font, text);
             }
         }
+    }
+
+    /// <summary>The crosses a page shares with its neighbours, and the lines to cut along through them.</summary>
+    private static void DrawMarks(SKCanvas canvas, PrintLayout layout, int number, SKRect area, Func<Point2, SKPoint> map)
+    {
+        using var line = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 0.13f, Color = SKColors.Black, IsAntialias = true };
+        using var cut = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 0.13f, Color = new SKColor(120, 120, 120), IsAntialias = true, PathEffect = SKPathEffect.CreateDash([2, 2], 0) };
+        using var font = new SKFont(SKTypeface.Default, 3.5f) { Subpixel = true, LinearMetrics = true, Hinting = SKFontHinting.None };
+        using var text = new SKPaint { Color = SKColors.Black, IsAntialias = true };
+        var marks = layout.Marks().Where(m => m.First == number || m.Second == number).ToList();
+        // Two marks lie on each line.
+        foreach (var m in marks.DistinctBy(m => (m.First, m.Second)))
+        {
+            var p = map(m.At);
+            if (m.Beside) canvas.DrawLine(p.X, area.Top, p.X, area.Bottom, cut);
+            else canvas.DrawLine(area.Left, p.Y, area.Right, p.Y, cut);
+        }
+        foreach (var m in marks)
+        {
+            var p = map(m.At);
+            canvas.DrawLine(p.X - 4, p.Y, p.X + 4, p.Y, line);
+            canvas.DrawLine(p.X, p.Y - 4, p.X, p.Y + 4, line);
+            canvas.DrawCircle(p, 2, line);
+            // On the side of the line that stays on this page.
+            var (dx, dy) = m.Beside ? (m.First == number ? -5.5f : 3f, -2f) : (3f, m.First == number ? -2f : 4.5f);
+            canvas.DrawText(m.Name, p.X + dx, p.Y + dy, font, text);
+        }
+    }
+
+    /// <summary>100 mm (4 inches) to measure on the paper, as far as the page is wide enough.</summary>
+    private static void DrawRuler(SKCanvas canvas, SKRect area, bool inches)
+    {
+        var (unit, count) = inches ? (25.4f, 4) : (10f, 10);
+        while (count > 1 && unit * count > area.Width - 60) count--;
+        using var line = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 0.2f, Color = SKColors.Black, IsAntialias = true };
+        using var font = new SKFont(SKTypeface.Default, 3);
+        using var text = new SKPaint { Color = SKColors.Black, IsAntialias = true };
+        var y = area.Bottom + (float)RulerHeight - 1.5f;
+        canvas.DrawLine(area.Left, y, area.Left + unit * count, y, line);
+        for (var i = 0; i <= count; i++)
+        {
+            var high = i == 0 || i == count ? 4 : 2;
+            canvas.DrawLine(area.Left + unit * i, y, area.Left + unit * i, y - high, line);
+        }
+        var length = inches ? F("{0} inches", count) : $"{10 * count} mm";
+        canvas.DrawText(F("{0}: measure to check the size", length), area.Left + unit * count + 3, y, font, text);
     }
 
     /// <summary>The machining origin of the drawing, or of its only part with one of its own.</summary>

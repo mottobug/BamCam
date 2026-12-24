@@ -42,6 +42,8 @@ public sealed class PrintWindow : Window
         ShowInTaskbar = false;
 
         var grid = new PropertyGrid { NameColumnWidth = 180, Width = 400, SelectedObject = options, Title = Title };
+        grid.PropertyShown = (_, property) => options.Shows(property);
+        grid.Refresh();
         grid.ValueChanged += (_, _) =>
         {
             _wait.Stop();

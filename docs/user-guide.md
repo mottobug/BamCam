@@ -900,6 +900,12 @@ large drawings at 1:1 are split over several pages. File ▸ Export writes DXF (
 The window shows the pages as they will come out, with the scale and the number of pages, and follows every change of the
 options. They are kept for the next time.
 
+**Several pages** (*Scale* true size or a custom factor, when the drawing is larger than the paper): neighbouring pages
+both show a strip (*Overlap*). *Marks For Gluing* prints crosses there, with the same letter on both pages, and a dashed
+line: cut one page along it and lay it on the other, cross on cross. *Check Ruler* prints 100 mm (4 inches in an inch
+drawing) below the drawing: measure it before you use the print as a template. When it is off, choose "actual size" in
+the PDF viewer.
+
 **With dimensions**, to take the drawing to the workshop:
 
 - *Placed Dimensions* prints the dimensions you placed with Draw ▸ Dimension (see section 3).
