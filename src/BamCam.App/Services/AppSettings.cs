@@ -134,6 +134,12 @@ public sealed class AppSettings
     [Category("Files"), DisplayName("Drawing Template"),
      Description("A .cb drawing that File > New starts from (post processor, stock, styles, layers, objects and operations). Empty = an empty drawing. The template file itself is never changed; File > New from Template chooses one each time.")]
     public string DrawingTemplate { get; set; } = "";
+    [Category("Files"), DisplayName("Join DXF Outlines"),
+     Description("Opening or inserting a DXF file joins lines, arcs, splines and open polylines whose ends meet into outlines, each layer on its own. Undo brings the single objects back.")]
+    public bool DxfJoin { get; set; } = true;
+    [Category("Files"), DisplayName("DXF Join Tolerance"),
+     Description("How far apart the ends may be to be joined when a DXF file is read, in the units of the file.")]
+    public double DxfJoinTolerance { get; set; } = 0.001;
     [Category("Files"), DisplayName("DXF Export Version"),
      Description("R2000 keeps splines as splines; R12 is read by older programs (splines and texts become polylines).")]
     public BamCam.IO.Dxf.DxfVersion DxfExportVersion { get; set; } = BamCam.IO.Dxf.DxfVersion.R2000;

@@ -265,6 +265,8 @@ public partial class MainWindow
             Item("Remove _Overlaps", RemoveOverlaps),
             Item("_Fillet / Chamfer", FilletChamfer)),
         Sub("Sur_face",
+            Item("Turn Face _Up", TurnFaceUp),
+            Item("Find _Outlines", () => _ = FindOutlines()),
             Item("Plane Slice _X...", () => _ = SurfacePlaneSlice(0)),
             Item("Plane Slice _Y...", () => _ = SurfacePlaneSlice(1)),
             Item("Plane Slice _Z...", () => _ = SurfacePlaneSlice(2)),

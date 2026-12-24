@@ -124,7 +124,10 @@ quadrants (diamond) and intersections (cross).
 - **resize** (`Ctrl+E`): per axis X, Y, Z the current size, the new size and the percentage; with *Preserve Aspect
   Ratio* the switched-on axes scale alike. *mm → inch* and *inch → mm* scale by 1 / 25.4 or 25.4 in one click, for
   drawings in the other units. It scales about the centre of the selection or the drawing origin;
-- offset, join (`Ctrl+J`), union / subtract / intersection, explode, convert to polyline (`Ctrl+P`) or region;
+- **join** (`Ctrl+J`): lines, arcs, splines and open polylines whose ends meet within the tolerance become one outline;
+  without a selection all visible objects are taken. Only ends on the same layer and at the same height are joined, and
+  where more than two ends meet the outlines end, unless one goes straight on and a third piece only abuts. Circles and closed outlines stay as they are;
+- offset, union / subtract / intersection, explode, convert to polyline (`Ctrl+P`) or region;
 - **fillet / chamfer** (Edit ▸ Polyline): select a polyline or rectangle, type the radius, click corners;
   Space switches fillet / chamfer / corner overcut, `-` gives an inverted fillet, Esc ends;
 - **break at intersections** (Edit menu): select objects that cross; each line, arc, circle, rectangle, polyline or
@@ -180,6 +183,16 @@ selected.
 **Outlines of 3D models** (Edit ▸ Surface), for example the outline of a mould cavity as the boundary of a pocket
 or a profile. Select one or more surfaces (meshes) first; the polylines go to the active layer and are selected.
 
+- **Turn Face Up:** click a flat face of a body (it lights up under the mouse; Alt + drag turns the view to reach the
+  others) and the body is turned so that this face looks straight up. Its middle seen from above and its lowest point
+  stay where they are. With the body selected everything selected turns with it. BamCam then asks whether to find the
+  outlines as well.
+- **Find Outlines:** the outlines of all flat faces that look straight up, each at its height, with real arcs and
+  circles: what the STEP import does when it reads a file, for a body as it lies now, and also for STL files. It takes
+  the selected meshes, or without a selection all visible ones. The outlines go to the layer *Outlines*, or when that
+  is in use to a new one (*Outlines 2*), so that those of an earlier position can be deleted or hidden with their
+  layer. Arcs are found again from the corners of the mesh; in a coarse mesh (steps of more than about 30°) they stay
+  lines.
 - **Plane Slice X / Y / Z:** the model cut by planes across the axis, a distance apart from its highest point down,
   as 3D polylines: closed where the cut goes all round, open at the open borders of a mesh. Useful for 2D pockets
   and profiles and for the boundary of a 3D profile, without drawing the model again. A face that lies exactly in a
@@ -988,6 +1001,11 @@ header), BamCam uses them: File ▸ Open makes a drawing in inches or millimetre
 centimetres and metres millimetres), and File ▸ Insert File scales the objects into the units of the open drawing. The
 message window says which units the file gives. A file without units is taken in the units of the drawing.
 
+Most DXF files hold outlines as single lines and arcs. BamCam joins those whose ends meet as it reads the file, and the
+message window says how many outlines came of it and how many of them are open: an open one where you expect a closed one
+has a gap. Undo (`Ctrl+Z`) brings the single objects back. *Join DXF Outlines* and *DXF Join Tolerance* (Tools ▸ Options,
+Files) switch this off or join over larger gaps.
+
 **SVG** (from Inkscape, Illustrator, Affinity and others; File ▸ Open, File ▸ Insert File or drag and drop): the drawing
 keeps its real size (plain numbers are pixels at 96 per inch) and its place on the page, whose lower left corner
 becomes the origin. Inkscape layers become layers (in files of other programs the named top-level groups); objects
@@ -1008,6 +1026,10 @@ end up together (each insertion one undo step):
 - the planar faces that look straight up, the top of the part and the floors of pockets, as closed polylines at their
   height on the layer *Outlines*, for pockets and profiles; arcs of circles stay arcs;
 - in millimetres (a drawing in inches gets them converted when inserted), the parts of an assembly at their place.
+
+When the part lies wrong in the file, turn it after the import with Edit ▸ Surface ▸ Turn Face Up and let BamCam find
+the outlines again (Edit ▸ Surface ▸ Find Outlines); the layer *Outlines* of the import still shows the old position
+and can be deleted.
 
 The plugin reads the files with [Open CASCADE](https://dev.opencascade.org) in a helper program of its own, so a file it
 cannot read does not take BamCam down; it checks the helper's files against the checksums of its build before it runs

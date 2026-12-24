@@ -379,16 +379,31 @@ public partial class MainWindow : Window
                     st.SetMode(Enum.Parse<Sketching.SketchMode>(mode, ignoreCase: true));
             }
             else if (options.TryGetValue("--tool", out var toolName))
+            {
+                // Its clicks are on faces seen from the side.
+                if (toolName == "faceup" && options.TryGetValue("--view", out var toolView))
+                {
+                    View.SetStandardView(toolView);
+                    View.ZoomToFit();
+                }
                 View.SetTool(toolName switch
                 {
                     "line" => new PolylineTool(linesOnly: true),
                     "circle" => new CircleTool(),
                     "dimension" => new DimensionTool(),
+                    "faceup" => new TurnFaceUpTool(Millimetre, (body, normal) => _ = TurnFaceUp(body, normal)),
                     "rectangle" => new RectangleTool(),
                     "textpath" => new TextOnPathTool(_session.Document.AllEntities().OfType<TextEntity>().First(),
                         _session.Document.AllEntities().First(e => e is not TextEntity)),
                     _ => new PolylineTool(),
                 });
+            }
+            // --answers 0,1: the buttons pressed in the questions that follow (logged instead of shown).
+            if (options.TryGetValue("--answers", out var answers))
+            {
+                Dialogs.DiagnosticAnswers = new Queue<int>(answers.Split(',').Select(s => int.Parse(s, CultureInfo.InvariantCulture)));
+                Dialogs.DiagnosticLog = Log;
+            }
             // --pick <MOP name>: re-select its drawing objects (the clicks below change the selection), then Enter.
             var pickOp = options.TryGetValue("--pick", out var pickName)
                 ? _session.Document.Parts.SelectMany(p => p.Operations).FirstOrDefault(o => o.Name == pickName)
@@ -447,12 +462,6 @@ public partial class MainWindow : Window
             }
             // --set Key=value;Key=value: sets values of the inspected object as the properties would (tool and style
             // questions included) and logs the windows that are open afterwards.
-            // --answers 0,1: the buttons pressed in the questions that follow (logged instead of shown).
-            if (options.TryGetValue("--answers", out var answers))
-            {
-                Dialogs.DiagnosticAnswers = new Queue<int>(answers.Split(',').Select(s => int.Parse(s, CultureInfo.InvariantCulture)));
-                Dialogs.DiagnosticLog = Log;
-            }
             if (options.TryGetValue("--set", out var assignments))
             {
                 var inspected = Properties.SelectedObject;
@@ -687,7 +696,7 @@ public partial class MainWindow : Window
     /// </summary>
     private async void InsertFile()
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        var files = Dialogs.DemoOpenFile != null ? [] : await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = T("Insert File"),
             AllowMultiple = false,
@@ -695,7 +704,9 @@ public partial class MainWindow : Window
                 CbType, DxfType, SvgType, new FilePickerFileType(T("STL mesh")) { Patterns = ["*.stl"] },
                 .. _plugins.Importers.Select(i => new FilePickerFileType(i.Format.Name) { Patterns = i.Patterns }), NcType, AllType],
         });
-        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
+        // A tutorial being recorded chooses the file itself.
+        var path = Dialogs.DemoOpenFile is { } demo ? await demo(T("Insert File")) : files.Count == 0 ? null : files[0].TryGetLocalPath();
+        if (path == null) return;
         CadDocument source;
         try
         {
@@ -736,7 +747,7 @@ public partial class MainWindow : Window
             Log(F("Error opening {0}: {1}", path, ex.Message));
             return;
         }
-        await InsertDrawing(path, source);
+        await InsertDrawing(path, source, join: Path.GetExtension(path).Equals(".dxf", StringComparison.OrdinalIgnoreCase) && _settings.DxfJoin);
     }
 
     /// <summary>Says the units a DXF file gives, so that a file with wrong units shows at once.</summary>
@@ -747,7 +758,7 @@ public partial class MainWindow : Window
     /// Adds a read drawing to the open one (File ▸ Insert File, and File ▸ Open of formats that add, e.g. STEP): its
     /// objects on their layers, scaled when the units differ, its operations on request; one undo step.
     /// </summary>
-    private async Task InsertDrawing(string path, CadDocument source)
+    private async Task InsertDrawing(string path, CadDocument source, bool join = false)
     {
         var doc = _session.Document;
         var withOperations = false;
@@ -762,7 +773,11 @@ public partial class MainWindow : Window
         InsertedDrawing inserted = null!;
         _session.Execute(T("Insert drawing"), () => inserted = DrawingMerge.Insert(doc, source, withOperations));
         foreach (var op in inserted.Operations) LibraryFiles.ApplyStyle(doc, op);
-        _session.Select(inserted.Entities);
+        // A step of its own: undone, the single lines and arcs are there again.
+        var entities = inserted.Entities.ToList();
+        if (join && JoinOutlines(entities, _settings.DxfJoinTolerance * inserted.Scale, "DXF") is { } joined)
+            entities = [.. entities.Where(e => e.Layer != null), .. joined.Created];
+        _session.Select(entities);
         // The inserted objects fill the view: a small part beside a large drawing would otherwise be a dot.
         var box = inserted.Entities.Aggregate(Core.Geometry.BoundingBox.Empty, (b, e) => b.Union(e.Bounds()));
         if (box.IsEmpty) View.ZoomToFit();
@@ -866,6 +881,12 @@ public partial class MainWindow : Window
             if (View.Tool is Sketching.SketchTool) View.EndTool();
             _session.Replace(doc);
             AddRecentFile(path);
+            if (ext == ".dxf" && _settings.DxfJoin && JoinOutlines(doc.AllEntities().ToList(), _settings.DxfJoinTolerance, "DXF") != null)
+            {
+                // Part of opening the file: nothing to save yet.
+                doc.IsModified = false;
+                UpdateTitle();
+            }
             var ops = doc.Parts.Sum(p => p.Operations.Count);
             Log(F("Opened {0}: {1} objects, {2} layers, {3} machining operations.", path, doc.AllEntities().Count(), doc.Layers.Count, ops));
             foreach (var op in doc.Parts.SelectMany(p => p.Operations).OfType<Core.Cam.UnsupportedOp>())

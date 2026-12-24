@@ -96,12 +96,31 @@ public partial class MainWindow
 
     private void Explode() => ReplaceSelection(T("Explode"), s => s.SelectMany(CadOps.Explode));
 
+    /// <summary>Joins the selected objects whose ends meet; without a selection all that can be seen and edited.</summary>
     private async void Join()
     {
-        if (!RequireSelection()) return;
+        var chosen = Selected;
         var tol = await Dialogs.PromptNumber(this, T("Join"), T("Join tolerance:"), 0.001);
         if (tol == null) return;
-        ReplaceSelection(T("Join"), s => CadOps.Join(s, tol.Value));
+        var objects = chosen.Count > 0 ? chosen
+            : _session.Document.Layers.Where(l => l is { Visible: true, Locked: false }).SelectMany(l => l.Entities).Where(e => !e.Hidden).ToList();
+        if (JoinOutlines(objects, tol.Value, T("Join")) is { } joined)
+            _session.Select([.. chosen.Where(e => e.Layer != null), .. joined.Created]);
+        else Log(F("Join: no ends to join within {0}.", tol.Value.ToString("0.######", Inv)));
+    }
+
+    /// <summary>Joins what meets into outlines, as one undo step, and says what came of it; null when there was nothing.</summary>
+    private OutlineJoin? JoinOutlines(IEnumerable<Entity> objects, double tolerance, string name)
+    {
+        var join = OutlineJoin.Find(objects, tolerance);
+        if (join.Outlines > 0)
+        {
+            _session.Execute(T("Join"), () => join.Apply(_session.Document));
+            Log(F("{0}: {1} objects joined into {2} outlines, {3} closed, {4} open.", name, join.Pieces, join.Outlines, join.Closed, join.Open));
+        }
+        if (join.Junctions > 0) Log(F("{0}: {1} place(s) where more than two ends meet were left apart.", name, join.Junctions));
+        if (join.Doubled > 0) Log(F("{0}: {1} object(s) lying exactly on another one were left out.", name, join.Doubled));
+        return join.Outlines > 0 ? join : null;
     }
 
     /// <summary>Splits the selected objects where they cross each other (or themselves) into separate polylines.</summary>
