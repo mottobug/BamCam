@@ -82,7 +82,7 @@ public static class CbWriter
         var nextId = doc.AllEntities().Select(e => e.Id).DefaultIfEmpty(0).Max() + 1;
         root.Add(new XElement("layers", doc.Layers.Select(l => WriteLayer(l, ref nextId))));
         root.Add(WriteMachining(doc.Machining));
-        root.Add(new XElement("parts", doc.Parts.Select(WritePart)));
+        root.Add(new XElement("parts", doc.Parts.Select(p => WritePart(doc, p))));
 
         if (doc.ShowCutWidths) root.Add(new XElement("ShowCutWidths", "true"));
         if (!doc.ShowDirectionVector) root.Add(new XElement("ShowDirectionVector", "false"));
@@ -402,10 +402,10 @@ public static class CbWriter
         return el.HasElements ? el : null;
     }
 
-    private static XElement WritePart(Part part)
+    private static XElement WritePart(CadDocument doc, Part part)
     {
         var el = new XElement("part", new XAttribute("Name", part.Name));
-        el.Add(new XElement("machineops", part.Operations.Select(WriteOp)));
+        el.Add(new XElement("machineops", part.Operations.Select(o => WriteOp(doc, o))));
         el.Add(WriteStock(part.Stock));
         el.Add(CbFormat.ToolProfileElement(part.ToolProfile));
         if (!part.Enabled) el.Add(new XElement("Enabled", "false"));
@@ -468,7 +468,7 @@ public static class CbWriter
                          "LeadOutMove BoundaryMethod BoundaryShapes BoundaryMargin BoundaryTaper RegionFillStyle").Split(' '),
     };
 
-    private static XElement WriteOp(MachineOp op)
+    private static XElement WriteOp(CadDocument doc, MachineOp op)
     {
         if (op is UnsupportedOp { RawXml: { } raw })
         {
@@ -519,6 +519,9 @@ public static class CbWriter
                                 // A single edge of the sketch rather than the outline it belongs to.
                                 c.Edge ? new XAttribute("edge", 1) : null))));
                     return;
+                case "BoundaryMargin" when op is Profile3DOp { BoundaryMethod.Value: BoundaryMethod.Stock } bounded:
+                    el.Add(CbParams.WriteBoundaryMargin(bounded.BoundaryMargin, PartSetup.BoundingBoxMargin(doc, bounded)));
+                    return;
                 case "BoundaryShapes":
                     if (op is Profile3DOp p3 && (p3.BoundaryShapes.Count > 0 || op.ElementOrder.Contains("BoundaryShapes")))
                         el.Add(new XElement("BoundaryShapes", p3.BoundaryShapes.Select(id => new XElement("id", id))));
@@ -556,6 +559,8 @@ public static class CbWriter
         // units (inch starting values), and a value left out would come back as the millimetre one (issue 32).
         foreach (var (name, param) in parameters)
             if (!written.Contains(name) && (param.State != ParamState.Default || op.OnlyInBamCam)) WriteName(name);
+        // A default margin is needed all the same when the stock is the boundary: CamBam gets the size of the stock with it.
+        if (!written.Contains("BoundaryMargin") && op is Profile3DOp { BoundaryMethod.Value: BoundaryMethod.Stock }) WriteName("BoundaryMargin");
         if (!written.Contains("Enabled") && !op.Enabled) WriteName("Enabled");
         if (!written.Contains("Style") && !string.IsNullOrEmpty(op.Style)) WriteName("Style");
         if (!written.Contains("Tag") && !string.IsNullOrEmpty(op.Tag)) WriteName("Tag");

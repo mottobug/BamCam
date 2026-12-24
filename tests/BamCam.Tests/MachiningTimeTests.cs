@@ -67,4 +67,34 @@ public class MachiningTimeTests
         Assert.All(moves, m => Assert.True(m.Seconds > 0));
         Assert.Equal(tp.EstimateSeconds(), moves.Sum(m => m.Seconds), 9);
     }
+
+    [Fact]
+    public void Times_are_summed_up_for_each_part_and_its_copies()
+    {
+        var doc = BamCam.Core.Model.CadDocument.CreateNew();
+        doc.Parts.Clear();
+        var paths = new Dictionary<MachineOp, Toolpath>();
+        foreach (var name in new[] { "Top", "Bottom", "Empty" })
+        {
+            var part = new Part { Name = name };
+            doc.Parts.Add(part);
+            if (name == "Empty") continue;
+            for (var i = 1; i <= 2; i++)
+            {
+                var op = new EngraveOp();
+                part.Operations.Add(op);
+                var path = new Toolpath { StartPosition = new Point3(0, 0, 0) };
+                path.Moves.Add(Move.Line(new Point3(100 * i, 0, 0), 600)); // 10 and 20 s
+                paths[op] = path;
+            }
+        }
+        doc.Parts[1].Nesting.NestMethod = NestMethod.Manual;
+        for (var i = 0; i < 3; i++) doc.Parts[1].NestingItems.Add(new NestingItem());
+
+        var times = PartTime.Of(doc, paths.Keys, paths);
+        Assert.Equal([("Top", 2, 1, 30.0), ("Bottom", 2, 3, 90.0)], times.Select(t => (t.Part.Name, t.Operations, t.Copies, Math.Round(t.Seconds, 6))));
+        var one = Assert.Single(PartTime.Of(doc, [doc.Parts[0].Operations[1]], paths));
+        Assert.Equal(20, one.Seconds, 6);
+        Assert.Equal("25:01:05", PartTime.Clock(25 * 3600 + 65.9));
+    }
 }

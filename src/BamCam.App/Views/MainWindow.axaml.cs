@@ -576,8 +576,8 @@ public partial class MainWindow : Window
                     // --sim-view below: then from below (the underside cut by back face operations).
                     if (options.TryGetValue("--sim-view", out var simView) && simView == "below")
                     {
-                        simulation.ViewFromBelow();
-                        await Task.Delay(3000);
+                        await simulation.ViewFromBelowAsync();
+                        await Task.Delay(1000);
                     }
                 }
                 // --transform sx,sy,sz,rx,ry,rz,mx,my,mz: enters these values for all objects and applies them, as a user would.

@@ -562,8 +562,7 @@ public abstract class MachineOp
         // Photo engraving: the maximum depth from the line spacing and the V-bit (no stock needed).
         if (this is PhotoEngraveOp { MaxDepth.State: ParamState.Auto } photo && name == nameof(PhotoEngraveOp.MaxDepth))
             return Math.Round(photo.EffectiveMaxDepth, 4);
-        var part = doc.Parts.FirstOrDefault(p => p.Operations.Contains(this));
-        var stock = part is { Stock.IsEmpty: false } ? part.Stock : doc.Machining.Stock;
+        var stock = PartSetup.StockOf(doc, this);
         if (stock.IsEmpty) return null;
         return name switch
         {

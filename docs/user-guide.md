@@ -532,7 +532,8 @@ Everything can be undone with `Ctrl+Z`.
    as set. Boundary shapes and the clip area of a 3D profile and the start point move with them; the 3D simulation
    compares the cut with the transformed surface. The properties show the transform in words, e.g. "Mirror Y".
 4. **Generate toolpaths** (`Ctrl+T`) and check them in the drawing; View ▸ Toolpath View Filter (`Ctrl+F`) steps
-   through them.
+   through them. The message window gives the estimated time of each operation, of each part when there are several
+   (nested copies included), and of all together. Tool changes are not in it, and rapids count with 5000 units/min.
 5. **Choose the post processor** (Machining ▸ Post Processor, or the list *Post Processor* of the machining options
    in the drawing tree; it is saved in the drawing, so each file can have its own machine. Without a choice the default
    from the options applies) and **produce G-code** (`Ctrl+W`). This posts the whole drawing, as in CamBam; the
@@ -598,6 +599,10 @@ as wide as its kerf (without stock the sheet is as thick as in the cut data, els
 and cuts the stock from below, so front and back operations simulated together show the part as it comes off the
 machine, cut free where both sides meet; the tool of a back face move is drawn pointing up. Rest material on the
 underside is coloured like on top. The stock has one height for the top and one for the underside per cell.
+Make each setup a part of its own: when all 3D profiles of a part are turned over in the same way, its other operations
+(drills, pockets) are simulated from below too. Their objects are not turned: draw them where they lie with the part
+turned over, e.g. for *Flip Axis* X at -Y, and enter their heights from the turned zero point. On *Auto* the heights
+(stock surface, target depth) are those of the stock turned over with the part.
 Example: `examples/3D profile (pebble).cb`, a pebble roughed trochoidally and finished on both sides, with a
 waterline rough to compare (off) and the mould of it as a part of its own (off: select the part to simulate it alone).
 The pebble is computed by BamCam's tests, so the file has no third-party content.
@@ -1056,11 +1061,18 @@ way and goes up to the clearance plane between rows; *Climb* cuts every row the 
 starts within *Max Crossover Distance* × tool diameter, otherwise it goes up. Compared with CamBam in
 `examples_to_test/Vergleich Zickzack.cb`.
 
+**Boundary Method** of a 3D profile (and of the trochoidal roughing) limits where the centre of the tool may go: the
+outline of the surfaces, the rectangle round them, selected shapes, or the **Stock**. With *Stock* the
+tool goes a radius beyond the edge of the stock, so that all of it is cleared, and follows it when you change its size;
+*Boundary Margin* is added to that. CamBam has no such value: it opens the drawing with *Bounding Box* and a margin that covers the same area.
+
+**Waterline Rough** and **Waterline Finish** stay in the cut on the way to the next level when it starts within *Max
+Crossover Distance* × tool diameter and the way there is free; otherwise, and always with a tangent lead-in, they go up
+first.
+
 **Waterline Finish** follows the model at each level with the shape of the tool: a ball or bull nose comes as close to a
-slope as it can without cutting into it. It goes down along one wall as far as possible and stays in the cut on the way
-to the next level when that starts within *Max Crossover Distance* × tool diameter and the way there is free; otherwise,
-and always with a tangent lead-in, it goes up first. The levels are a *Depth Increment* apart, so shallow slopes keep
-wider steps and flat tops are not faced: finish those with *Horizontal* or *Vertical*, or with a smaller increment.
+slope as it can without cutting into it. It goes down along one wall as far as possible.
+The levels are a *Depth Increment* apart, so shallow slopes keep wider steps and flat tops are not faced: finish those with *Horizontal* or *Vertical*, or with a smaller increment.
 
 **Scan Angle** (only in BamCam, issue 15) turns the rows of *Horizontal* and *Vertical* by an angle (degrees,
 counter-clockwise about the origin), for example to cut along a slanted part without turning the drawing. Start Corner

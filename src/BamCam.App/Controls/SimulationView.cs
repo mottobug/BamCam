@@ -380,6 +380,7 @@ public sealed class SimulationView : Control
             targetUnder[j * nx + i] = tgtUnder;
             if (bottom > f.Bottom + 1e-4) cutBelow = true;
         }
+        if (cutBelow) HeightField.EndWallsAtUnderside(z, under, nx, ny);
 
         // Orthographic camera: yaw about Z, then tilt by pitch (0 = from above).
         double cy = Math.Cos(_yaw), sy = Math.Sin(_yaw), cp = Math.Cos(_pitch), sp = Math.Sin(_pitch);

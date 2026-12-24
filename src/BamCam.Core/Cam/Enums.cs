@@ -106,7 +106,8 @@ public enum MoldHalf
     [System.ComponentModel.Description("Upper Half")] Upper,
 }
 
-public enum BoundaryMethod { ShapeOutline, BoundingBox, SelectedShapes }
+/// <summary>What limits a 3D profile. Stock (the rectangle of the stock) is BamCam's own; CamBam gets a bounding box as large.</summary>
+public enum BoundaryMethod { ShapeOutline, BoundingBox, SelectedShapes, Stock }
 
 /// <summary>Grid nesting order: the first direction, then the direction of the next row/column.</summary>
 public enum NestGridOrder

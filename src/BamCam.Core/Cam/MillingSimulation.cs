@@ -62,24 +62,53 @@ public sealed class HeightField
     /// </summary>
     public List<(double Angle, HeightField Field)> IndexFields { get; } = [];
 
-    /// <summary>A copy of the heights (with those of the index fields), for <see cref="Restore"/>.</summary>
-    public object Snapshot() => new[] { (float[])Z.Clone() }.Concat(IndexFields.Select(x => (float[])x.Field.Z.Clone())).ToArray();
+    /// <summary>A copy of the heights, top and underside (with those of the index fields), for <see cref="Restore"/>.</summary>
+    public object Snapshot() => new[] { (float[])Z.Clone(), (float[])Low.Clone() }.Concat(IndexFields.Select(x => (float[])x.Field.Z.Clone())).ToArray();
 
     /// <summary>Back to a copy made by <see cref="Snapshot"/>.</summary>
     public void Restore(object snapshot)
     {
         var copies = (float[][])snapshot;
         Array.Copy(copies[0], Z, Z.Length);
-        for (var k = 0; k < IndexFields.Count && k + 1 < copies.Length; k++)
-            Array.Copy(copies[k + 1], IndexFields[k].Field.Z, IndexFields[k].Field.Z.Length);
+        Array.Copy(copies[1], Low, Low.Length);
+        for (var k = 0; k < IndexFields.Count && k + 2 < copies.Length; k++)
+            Array.Copy(copies[k + 2], IndexFields[k].Field.Z, IndexFields[k].Field.Z.Length);
         Version++;
+    }
+
+    /// <summary>
+    /// For showing the material as a surface over a grid of nodes: where it is cut through, top and underside meet at the
+    /// height the cuts left, e.g. deep below a part that is undercut from below, and a wall drawn from the last node with
+    /// material went down to there like a skin. The nodes beside material get the height of its underside instead.
+    /// </summary>
+    public static void EndWallsAtUnderside(float[] top, float[] under, int nx, int ny)
+    {
+        const float through = 1e-4f;
+        List<(int Node, float Height)> changed = [];
+        for (var j = 0; j < ny; j++)
+        for (var i = 0; i < nx; i++)
+        {
+            var k = j * nx + i;
+            if (top[k] > under[k] + through) continue;
+            float lowest = float.MaxValue, highest = float.MinValue;
+            for (var b = Math.Max(0, j - 1); b <= Math.Min(ny - 1, j + 1); b++)
+            for (var a = Math.Max(0, i - 1); a <= Math.Min(nx - 1, i + 1); a++)
+            {
+                var n = b * nx + a;
+                if (top[n] <= under[n] + through) continue;
+                lowest = Math.Min(lowest, top[n]);
+                highest = Math.Max(highest, under[n]);
+            }
+            if (highest > float.MinValue) changed.Add((k, Math.Min(highest, lowest)));
+        }
+        foreach (var (node, height) in changed) top[node] = under[node] = height;
     }
 
     /// <summary>Counts the changes of the material (moves cut, reset, restored), so that a view can keep what it made of it.</summary>
     public int Version { get; set; }
 
-    /// <summary>Number of heights, with those of the index fields (for the size of copies).</summary>
-    public long Size => Z.Length + IndexFields.Sum(x => (long)x.Field.Z.Length);
+    /// <summary>Number of heights, top and underside, with those of the index fields (for the size of copies).</summary>
+    public long Size => Z.Length + Low.Length + IndexFields.Sum(x => (long)x.Field.Z.Length);
 
     /// <summary>Centre of cell (i, j).</summary>
     public Point2 CellCentre(int i, int j) => new(X0 + (i + 0.5) * Cell, Y0 + (j + 0.5) * Cell);
@@ -171,14 +200,20 @@ public static class MillingSimulation
         var stock = part is { Stock.IsEmpty: false } ? part.Stock : doc.Machining.Stock;
         double x0, y0, x1, y1, top, bottom;
         // Back face toolpaths turned back into drawing coordinates: they cut the underside.
-        var cuts = jobs.SelectMany(j => j.Toolpath.DisplaySegments(0.05).Where(s => s.Kind != MoveKind.Rapid)
-            .Select(s => (j.Op, From: TurnOver(j.Op, s.From), To: TurnOver(j.Op, s.To), Below: IsBackFace(j.Op)))).ToList();
+        var cuts = jobs.SelectMany(j =>
+        {
+            var side = PartSetup.BackFaceOf(doc, j.Op);
+            return j.Toolpath.DisplaySegments(0.05).Where(s => s.Kind != MoveKind.Rapid)
+                .Select(s => (j.Op, From: PartSetup.TurnOver(side, s.From), To: PartSetup.TurnOver(side, s.To), Below: side != null));
+        }).ToList();
         var fromAbove = cuts.Where(s => !s.Below).ToList();
         var lowest = fromAbove.Count == 0 ? 0 : fromAbove.Min(s => Math.Min(s.From.Z, s.To.Z));
         if (!stock.IsEmpty)
         {
             (x0, y0, x1, y1) = (stock.PMin.X, stock.PMin.Y, stock.PMax.X, stock.PMax.Y);
-            (top, bottom) = (stock.PMax.Z, Math.Min(stock.PMin.Z, lowest));
+            // Cuts from above that go on below the stock lengthen it (its floor would be missing), but not when the underside
+            // is cut too: it is then where the stock ends.
+            (top, bottom) = (stock.PMax.Z, cuts.Any(s => s.Below) ? stock.PMin.Z : Math.Min(stock.PMin.Z, lowest));
         }
         else
         {
@@ -191,7 +226,7 @@ public static class MillingSimulation
                 x1 = cuts.Max(s => Math.Max(s.From.X, s.To.X)) + margin;
                 y1 = cuts.Max(s => Math.Max(s.From.Y, s.To.Y)) + margin;
             }
-            var front = jobs.Where(j => !IsBackFace(j.Op)).ToList();
+            var front = jobs.Where(j => PartSetup.BackFaceOf(doc, j.Op) == null).ToList();
             top = front.Count > 0 || cuts.Count == 0
                 ? front.Select(j => j.Op.StockSurface.Value).DefaultIfEmpty(0).Max()
                 : cuts.Max(s => Math.Max(s.From.Z, s.To.Z)) + 1; // only back faces: a little above their highest cut
@@ -205,8 +240,8 @@ public static class MillingSimulation
             if (lowest < top && profiles.Count > 0 && profiles.Min(s => Math.Min(s.From.Z, s.To.Z)) <= lowest + 1e-6)
                 bottom = Math.Min(lowest, top - sheet);
             // A back face starts at its stock surface, turned over: the underside of the material.
-            foreach (var (op, _) in jobs.Where(j => IsBackFace(j.Op)))
-                bottom = Math.Min(bottom, TurnOver(op, new Point3(0, 0, op.StockSurface.Value)).Z);
+            foreach (var (op, _) in jobs)
+                if (PartSetup.BackFaceOf(doc, op) is { } side) bottom = Math.Min(bottom, PartSetup.TurnOver(side, new Point3(0, 0, op.StockSurface.Value)).Z);
         }
         var widest = Math.Max(x1 - x0, y1 - y0);
         if (cell <= 0) cell = Math.Max(widest / 600, 0.01);
@@ -244,12 +279,16 @@ public static class MillingSimulation
 
         var surface = new SurfaceEntity();
         var (gx, gy) = (xs.Count, ys.Count);
-        foreach (var j in ys)
-        foreach (var i in xs)
+        var tops = ys.SelectMany(j => xs.Select(i => f[i, j])).ToArray();
+        var unders = ys.SelectMany(j => xs.Select(i => Math.Min(f.LowAt(i, j), f[i, j]))).ToArray();
+        HeightField.EndWallsAtUnderside(tops, unders, gx, gy);
+        void Vertices(float[] heights)
         {
-            var c = f.CellCentre(i, j);
-            surface.Vertices.Add(new Point3(c.X, c.Y, f[i, j]));
+            for (var j = 0; j < gy; j++)
+            for (var i = 0; i < gx; i++)
+                surface.Vertices.Add(f.CellCentre(xs[i], ys[j]).ToPoint3(heights[j * gx + i]));
         }
+        Vertices(tops);
         int Top(int i, int j) => j * gx + i;
         void Face(int a, int b, int c)
         {
@@ -266,12 +305,7 @@ public static class MillingSimulation
         }
         // The underside (flat at the bottom unless a back face operation cut it), facing down.
         var under = surface.Vertices.Count;
-        foreach (var j in ys)
-        foreach (var i in xs)
-        {
-            var c = f.CellCentre(i, j);
-            surface.Vertices.Add(new Point3(c.X, c.Y, Math.Min(f.LowAt(i, j), f[i, j])));
-        }
+        Vertices(unders);
         int Under(int i, int j) => under + j * gx + i;
         for (var j = 0; j + 1 < gy; j++)
         for (var i = 0; i + 1 < gx; i++)
@@ -326,20 +360,6 @@ public static class MillingSimulation
         public Point3 End => Pieces.Count > 0 ? Pieces[^1].To : EndPoint ?? Move.To;
     }
 
-    /// <summary>Whether the operation is cut with the part turned over (3D profile with Back Face).</summary>
-    public static bool IsBackFace(MachineOp op) => op is Profile3DOp { TurnedOver: true };
-
-    /// <summary>
-    /// A point of a back face toolpath in drawing coordinates, and back: the 3D profile turns the model 180° about the
-    /// flip axis with Back Face Zero Z becoming Z = 0, which is its own inverse.
-    /// </summary>
-    public static Point3 TurnOver(MachineOp op, Point3 p)
-    {
-        if (op is not Profile3DOp { TurnedOver: true } b) return p;
-        var zz = b.BackFaceZeroZ.Value;
-        return b.FlipAxis.Value == FlipAxis.X ? new Point3(p.X, -p.Y, zz - p.Z) : new Point3(-p.X, p.Y, zz - p.Z);
-    }
-
     /// <summary>All moves of the jobs in order (<see cref="SimMove.Index"/> counts within each toolpath, from 1).</summary>
     public static List<SimMove> Moves(CadDocument doc, IReadOnlyList<(MachineOp Op, Toolpath Toolpath)> jobs, double tolerance)
     {
@@ -349,7 +369,8 @@ public static class MillingSimulation
             var tool = ToolOf(doc, op);
             Point3? pos = toolpath.StartPosition;
             var index = 0;
-            var below = IsBackFace(op);
+            var side = PartSetup.BackFaceOf(doc, op);
+            var below = side != null;
             foreach (var m in toolpath.Moves)
             {
                 if (!m.IsMotion && m.Kind is not (MoveKind.DrillCycle or MoveKind.ThreadCycle)) continue;
@@ -357,10 +378,10 @@ public static class MillingSimulation
                 var single = new Toolpath { StartPosition = pos };
                 single.Moves.Add(m);
                 var pieces = single.DisplaySegments(tolerance)
-                    .Where(s => s.Kind != MoveKind.Rapid).Select(s => new Step(TurnOver(op, s.From), TurnOver(op, s.To), tool, op, below)).ToList();
+                    .Where(s => s.Kind != MoveKind.Rapid).Select(s => new Step(PartSetup.TurnOver(side, s.From), PartSetup.TurnOver(side, s.To), tool, op, below)).ToList();
                 var start = pos ?? m.To;
                 moves.Add((below
-                    ? new SimMove(op, m, index, TurnOver(op, start), pieces, true, TurnOver(op, m.To))
+                    ? new SimMove(op, m, index, PartSetup.TurnOver(side, start), pieces, true, PartSetup.TurnOver(side, m.To))
                     : new SimMove(op, m, index, start, pieces)) with { Seconds = Toolpath.MoveSeconds(pos, m, op.SpindleSpeed.Value) });
                 pos = m.Kind == MoveKind.DrillCycle ? start with { X = m.To.X, Y = m.To.Y } : m.To;
             }
@@ -406,7 +427,7 @@ public static class MillingSimulation
             {
                 var d = Path2.DistanceToSegment(new Point2(f.X0 + (i + 0.5) * f.Cell, f.Y0 + (j + 0.5) * f.Cell), a, b);
                 if (d > r) continue;
-                var z = (float)(z0 + tool.HeightAt(d));
+                var z = (float)Math.Max(z0 + tool.HeightAt(d), f.Bottom);
                 var idx = j * f.Nx + i;
                 if (z < f.Z[idx]) f.Z[idx] = z;
             }
@@ -431,7 +452,7 @@ public static class MillingSimulation
                 double dx = di * f.Cell - fx, dy = dj * f.Cell - fy;
                 var d2 = dx * dx + dy * dy;
                 if (d2 > r * r) continue;
-                var z = (float)(p.Z + tool.HeightAt(Math.Sqrt(d2)));
+                var z = (float)Math.Max(p.Z + tool.HeightAt(Math.Sqrt(d2)), f.Bottom);
                 var idx = j * f.Nx + i;
                 if (z < f.Z[idx]) f.Z[idx] = z;
             }
@@ -440,12 +461,31 @@ public static class MillingSimulation
 
     /// <summary>
     /// A back face step turned back into drawing coordinates: the tool points up, its tip at the step, and raises the
-    /// underside of the cells it reaches. Sampled along the step as a move with Z change from above.
+    /// underside of the cells it reaches. As from above: level moves exactly, others sampled along the step.
     /// </summary>
     private static void CutFromBelow(HeightField f, Step step)
     {
         var tool = step.Tool;
         var r = Reach(f, tool);
+        if (Math.Abs(step.From.Z - step.To.Z) < 1e-9)
+        {
+            if (step.From.Z <= f.Bottom) return;
+            Point2 a = step.From.XY, b = step.To.XY;
+            int i0 = Math.Max(0, (int)Math.Floor((Math.Min(a.X, b.X) - r - f.X0) / f.Cell));
+            int i1 = Math.Min(f.Nx - 1, (int)Math.Floor((Math.Max(a.X, b.X) + r - f.X0) / f.Cell));
+            int j0 = Math.Max(0, (int)Math.Floor((Math.Min(a.Y, b.Y) - r - f.Y0) / f.Cell));
+            int j1 = Math.Min(f.Ny - 1, (int)Math.Floor((Math.Max(a.Y, b.Y) + r - f.Y0) / f.Cell));
+            for (var j = j0; j <= j1; j++)
+            for (var i = i0; i <= i1; i++)
+            {
+                var d = Path2.DistanceToSegment(new Point2(f.X0 + (i + 0.5) * f.Cell, f.Y0 + (j + 0.5) * f.Cell), a, b);
+                if (d > r) continue;
+                var z = (float)(step.From.Z - tool.HeightAt(d));
+                var idx = j * f.Nx + i;
+                if (z > f.Low[idx]) f.Low[idx] = z;
+            }
+            return;
+        }
         var stamp = Stamp(f.Cell, tool);
         var length = Point3.Distance(step.From, step.To);
         var n = Math.Max(1, (int)Math.Ceiling(length / (f.Cell * 0.5)));
@@ -507,8 +547,7 @@ public static class MillingSimulation
         Array.Fill(f.TargetLow, float.NaN);
         foreach (var op in ops)
         {
-            var part = doc.Parts.FirstOrDefault(p => p.Operations.Contains(op));
-            var stock = part is { Stock.IsEmpty: false } ? part.Stock : doc.Machining.Stock;
+            var stock = PartSetup.StockOf(doc, op);
             var paths = op.SourcePaths(doc).Select(s => s.Path)
                 .Select(p => op.MOPTransform.Value.IsIdentity ? p : p.Transformed(op.MOPTransform.Value)).ToList();
             var closed = paths.Where(p => p.Closed && p.Count > 1).ToList();
@@ -527,7 +566,10 @@ public static class MillingSimulation
             if (region != null && !double.IsNaN(depth))
             {
                 var inner = region.SelectMany(s => Polygons.InsetShape(s, f.Cell * 1.5)).ToList();
-                Fill(f, inner, (float)depth);
+                if (PartSetup.BackFaceOf(doc, op) is { } side)
+                    Fill(f, Polygons.BuildShapes(inner.SelectMany(s => s.Holes.Prepend(s.Outer)).Select(p => Path2.FromPoints(p.Flatten(f.Cell / 4).Select(q => PartSetup.TurnOver(side, q.ToPoint3(0)).XY), closed: true))),
+                        (float)PartSetup.TurnOver(side, new Point3(0, 0, depth)).Z, underside: true);
+                else Fill(f, inner, (float)depth);
             }
             else if (op is Profile3DOp { BackFace.Value: false, Mold.Value: false, Additive.Value: false, MoldHalf.Value: MoldHalf.None })
             {
@@ -562,8 +604,8 @@ public static class MillingSimulation
     private static Path2 Circle(Point2 c, double r) => new([
         new Vertex(new Point3(c.X + r, c.Y, 0), 1), new Vertex(new Point3(c.X - r, c.Y, 0), 1)], true);
 
-    /// <summary>Sets the target of the cells whose centre lies in the shapes (lowest target wins).</summary>
-    private static void Fill(HeightField f, List<Shape> shapes, float z)
+    /// <summary>Sets the target of the cells whose centre lies in the shapes (lowest target wins; for the underside the highest).</summary>
+    private static void Fill(HeightField f, List<Shape> shapes, float z, bool underside = false)
     {
         foreach (var shape in shapes)
         {
@@ -588,7 +630,11 @@ public static class MillingSimulation
                     for (var i = from; i <= to; i++)
                     {
                         var idx = j * f.Nx + i;
-                        if (float.IsNaN(f.Target[idx]) || z < f.Target[idx]) f.Target[idx] = z;
+                        if (underside)
+                        {
+                            if (float.IsNaN(f.TargetLow[idx]) || z > f.TargetLow[idx]) f.TargetLow[idx] = z;
+                        }
+                        else if (float.IsNaN(f.Target[idx]) || z < f.Target[idx]) f.Target[idx] = z;
                     }
                 }
             }

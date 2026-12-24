@@ -156,7 +156,9 @@ public class Profile3DOp : AreaOp
     [Param(70, "Back Face")] public CamParam<bool> BackFace { get; set; } = new(false);
     [Param(71, "Back Face")] public CamParam<double> BackFaceZeroZ { get; set; } = new(0);
     [Param(72, "Back Face")] public CamParam<FlipAxis> FlipAxis { get; set; } = new(Cam.FlipAxis.X);
-    [Param(73, "Boundary")] public CamParam<BoundaryMethod> BoundaryMethod { get; set; } = new(Cam.BoundaryMethod.ShapeOutline);
+    [Param(73, "Boundary"), DisplayName("Boundary Method"),
+     Description("The area the centre of the tool may reach: the outline of the surfaces, the rectangle round them, chosen shapes, or the stock. With Stock the tool goes a radius beyond the edge of the stock, so that all of it is cleared, and follows it when its size changes; the margin is added to that. Only BamCam has Stock: CamBam gets a rectangle of that size.")]
+    public CamParam<BoundaryMethod> BoundaryMethod { get; set; } = new(Cam.BoundaryMethod.ShapeOutline);
     [Param(74, "Boundary")] public CamParam<double> BoundaryMargin { get; set; } = new(0);
     [Param(75, "Boundary")] public CamParam<double> BoundaryTaper { get; set; } = new(0);
     [Param(77, "3D"), DisplayName("Corner Radius"),

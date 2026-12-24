@@ -89,6 +89,13 @@ internal static class CbParams
             param.RawXml = new XElement(el);
         }
         if (type == typeof(ToolProfile) && CbFormat.IsLaser(el)) param.BoxedValue = ToolProfile.Laser;
+        // Boundary Method Stock and its margin (see WriteBoundaryMargin): CamBam saves without the attributes and keeps its rectangle.
+        if (type == typeof(BoundaryMethod) && (string?)el.Attribute("bamcam") == "Stock") param.BoxedValue = BoundaryMethod.Stock;
+        if (type == typeof(double) && (string?)el.Attribute("bamcam") is { } own)
+        {
+            param.BoxedValue = CbFormat.ParseDouble(own);
+            if ((string?)el.Attribute("bamcamState") == "Default") param.State = ParamState.Default;
+        }
     }
 
     private static void KeepUnknownChildren(ICamParam param, XElement el, params string[] known)
@@ -143,6 +150,18 @@ internal static class CbParams
             return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// The margin of a 3D profile bounded by the stock: for CamBam the one with which its bounding box is as large, and as an
+    /// attribute the margin from the edge of the stock.
+    /// </summary>
+    public static XElement WriteBoundaryMargin(CamParam<double> margin, double forCamBam)
+    {
+        var el = new XElement("BoundaryMargin", new XAttribute("state", "Value"), CbFormat.Double(forCamBam));
+        el.SetAttributeValue("bamcam", CbFormat.Double(margin.Value));
+        if (margin.State == ParamState.Default) el.SetAttributeValue("bamcamState", "Default");
+        return el;
     }
 
     public static XElement Write(string name, ICamParam param)
@@ -201,6 +220,11 @@ internal static class CbParams
             case ToolProfile.Laser:
                 el.Value = CbFormat.EnumText(ToolProfile.EndMill);
                 CbFormat.MarkLaser(el);
+                break;
+            case BoundaryMethod.Stock:
+                // CamBam knows no stock boundary and would refuse the value.
+                el.Value = CbFormat.EnumText(BoundaryMethod.BoundingBox);
+                el.SetAttributeValue("bamcam", "Stock");
                 break;
             case Enum e: el.Value = CbFormat.EnumText(e); break;
             case { } other: el.Value = other.ToString() ?? ""; break;

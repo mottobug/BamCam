@@ -725,7 +725,7 @@ Drill primitives in corpus: 11 `points`, 6 `circle`.
 | `BackFace` | `True`/`False` | machine back face |
 | `BackFaceZeroZ` | `0`, `-104` | |
 | `FlipAxis` | `X`, `Y` | |
-| `BoundaryMethod` | `ShapeOutline`, `SelectedShapes` | help: Bounding Box (`BoundingBox` UNVERIFIED) |
+| `BoundaryMethod` | `ShapeOutline`, `SelectedShapes` | help: Bounding Box (`BoundingBox` UNVERIFIED). BamCam's *Stock*: `BoundingBox` with `bamcam="Stock"`; `BoundaryMargin` then holds the margin that makes the box as large, its attribute `bamcam` the margin set in BamCam |
 | `BoundaryShapes` | `<id>1</id>…` (no state) | entity ids for SelectedShapes |
 | `BoundaryMargin` | `0`, `2`, `3` | |
 | `BoundaryTaper` | `0`, `3` | degrees |

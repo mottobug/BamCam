@@ -1066,15 +1066,28 @@ public partial class MainWindow
                 if (pos is { } p) len += Toolpath.MoveLength(p, m);
                 pos = m.To;
             }
-            var t = TimeSpan.FromSeconds(tp.EstimateSeconds(spindleSpeed: op.SpindleSpeed.Value));
-            Log(F("{0}: {1} moves, length {2:0.#}, est. time {3:hh\\:mm\\:ss}", op.Name, tp.Moves.Count, len, t));
+            var t = PartTime.Clock(tp.EstimateSeconds(spindleSpeed: op.SpindleSpeed.Value));
+            Log(F("{0}: {1} moves, length {2:0.#}, est. time {3}", op.Name, tp.Moves.Count, len, t));
             count++;
         }
         if (count == 0) Log(T("No enabled machining operations."));
         else Log(F("Toolpaths generated in {0} ms.", sw.ElapsedMilliseconds));
         UpdateNesting(_session.Document.Parts.Where(p => scope.Part == null || p == scope.Part));
+        LogTimes(ops.Select(o => o.Op));
         View.Invalidate();
         return true;
+    }
+
+    /// <summary>The estimated times summed up: of each part when there are several (or it is nested), and of all together.</summary>
+    private void LogTimes(IEnumerable<MachineOp> operations)
+    {
+        var parts = PartTime.Of(_session.Document, operations, _session.Toolpaths);
+        if (parts.Sum(p => p.Operations * p.Copies) < 2) return;
+        foreach (var p in parts.Where(p => parts.Count > 1 || p.Copies > 1))
+            Log(p.Copies > 1
+                ? F("Part {0}: {1} operation(s) x {2} copies, est. time {3}", p.Part.Name, p.Operations, p.Copies, PartTime.Clock(p.Seconds))
+                : F("Part {0}: {1} operation(s), est. time {2}", p.Part.Name, p.Operations, PartTime.Clock(p.Seconds)));
+        Log(F("Total est. time {0} (without tool changes)", PartTime.Clock(parts.Sum(p => p.Seconds))));
     }
 
     /// <summary>Re-lays out Grid / ISO Grid nest copies (spacing is measured between toolpaths).</summary>

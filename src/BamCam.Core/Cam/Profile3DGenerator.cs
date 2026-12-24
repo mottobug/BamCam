@@ -305,8 +305,23 @@ internal static class Profile3DGenerator
     private static List<Path2> Boundary(GenContext ctx, Profile3DOp op, Mesh mesh)
     {
         List<Path2> region;
-        switch (op.BoundaryMethod.Value)
+        var method = op.BoundaryMethod.Value;
+        if (method == BoundaryMethod.Stock && ctx.Stock.IsEmpty)
         {
+            ctx.Warnings.Add(Tr.F("{0}: Boundary Method is Stock, but there is no stock; using the bounding box.", op.Name));
+            method = BoundaryMethod.BoundingBox;
+        }
+        switch (method)
+        {
+            case BoundaryMethod.Stock:
+            {
+                var (a, b) = (ctx.Stock.PMin.XY, ctx.Stock.PMax.XY);
+                // A radius beyond the edge: the tool gets round the part however little the stock is larger.
+                a -= new Point2(ctx.ToolRadius, ctx.ToolRadius);
+                b += new Point2(ctx.ToolRadius, ctx.ToolRadius);
+                region = [Path2.FromPoints([a, new(b.X, a.Y), b, new(a.X, b.Y)], true)];
+                break;
+            }
             case BoundaryMethod.BoundingBox:
             {
                 var b = mesh.Bounds;
@@ -602,15 +617,37 @@ internal static class Profile3DGenerator
                     var loop = seq[i];
                     if (mb.Position is { } p && loop.Closed) loop = loop.StartNearest(p.XY);
                     double? link = null;
+                    // The first ring of an area: down from where the last level ended when that is near and the way free, else up first.
+                    if (i == 0 && mb.Position is { } last)
+                    {
+                        if (op.LeadInMove.Value.LeadMoveType != LeadMoveType.Tangent && last.Z >= z - 1e-9 && last.Z < mb.ClearanceZ - 1e-9 &&
+                            Point2.Distance(last.XY, loop.Start) <= maxCross + 1e-9 && FreeWay(ctx, op, mesh, last, loop.Start))
+                            mb.Line(loop.Start.ToPoint3(last.Z), stepFeed);
+                        else mb.Retract();
+                    }
                     if (i > 0 && mb.Position is { } q && Math.Abs(q.Z - z) < 1e-9 && Point2.Distance(q.XY, loop.Start) <= maxCross + 1e-9)
                         link = stepFeed;
                     cutter.Cut(loop, z, prev, [], link);
                 }
-                mb.Retract();
             }
             prev = z;
         }
         if (rest != null && mb.Position == null) ctx.Warnings.Add(RestDone(op));
+    }
+
+    /// <summary>Whether the tool can go straight to a point at its present height without touching the model (but for rounding at the ends).</summary>
+    private static bool FreeWay(GenContext ctx, Profile3DOp op, Mesh mesh, Point3 from, Point2 to)
+    {
+        var dia = ctx.ToolDiameter;
+        var slack = 1e-3 * dia;
+        var grown = Math.Max(op.RoughingClearance.Value, 0) - slack;
+        var n = (int)Math.Ceiling(Point2.Distance(from.XY, to) / (0.05 * dia));
+        for (var i = 0; i <= n; i++)
+        {
+            var p = n == 0 ? to : from.XY + (to - from.XY) * ((double)i / n);
+            if (mesh.DropCutter(p.X, p.Y, dia / 2 + grown, Shape(op), Math.Max(CornerRadius(ctx, op) + grown, 0)) + op.RoughingClearance.Value > from.Z + slack) return false;
+        }
+        return true;
     }
 
     /// <summary>A contour of a level of the waterline finish; it is cut after the contours above that it goes on from.</summary>
@@ -675,19 +712,6 @@ internal static class Profile3DGenerator
         var cutter = new LoopCutter(ctx, mb) { LeadIn = op.LeadInMove.Value };
         var maxCross = op.LeadInMove.Value.LeadMoveType == LeadMoveType.Tangent ? -1 : op.MaxCrossoverDistance.Value * dia;
         var stepFeed = op.StepoverFeedrate.Value == StepoverFeedrate.CutFeedrate ? ctx.CutFeed : ctx.PlungeFeed;
-        // The way to the next contour at the present height must not touch the model (but for rounding at its ends).
-        var slack = 1e-3 * dia;
-        bool Free(Point3 from, Point2 to)
-        {
-            var n = (int)Math.Ceiling(Point2.Distance(from.XY, to) / (0.05 * dia));
-            for (var i = 0; i <= n; i++)
-            {
-                var p = n == 0 ? to : from.XY + (to - from.XY) * ((double)i / n);
-                if (mesh.DropCutter(p.X, p.Y, dia / 2 + Math.Max(clearance, 0) - slack, shape, Math.Max(cornerRadius + Math.Max(clearance, 0) - slack, 0)) + clearance > from.Z + slack)
-                    return false;
-            }
-            return true;
-        }
         var ready = contours.SelectMany(l => l).Where(c => c.Waiting == 0).ToList();
         while (ready.Count > 0)
         {
@@ -705,7 +729,7 @@ internal static class Profile3DGenerator
                 if (best is { } b && (b.Linked ? c.Level < b.Contour.Level : c.Level > b.Contour.Level && levels[c.Level] > pos.Z + 1e-9)) continue;
                 var loop = c.Loop.StartNearest(pos.XY);
                 var distance = Point2.Distance(pos.XY, loop.Start);
-                var linked = distance <= maxCross + 1e-9 && pos.Z < mb.ClearanceZ - 1e-9 && levels[c.Level] <= pos.Z + 1e-9 && Free(pos, loop.Start);
+                var linked = distance <= maxCross + 1e-9 && pos.Z < mb.ClearanceZ - 1e-9 && levels[c.Level] <= pos.Z + 1e-9 && FreeWay(ctx, op, mesh, pos, loop.Start);
                 var better = best is not { } old || (linked != old.Linked ? linked
                     : c.Level != old.Contour.Level ? linked == c.Level > old.Contour.Level
                     : distance < bestDistance);

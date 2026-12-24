@@ -860,10 +860,11 @@ public sealed class SimulationWindow : Window
 
     /// <summary>Diagnostic: jumps back and forth and steps single moves, as a user would (--window simulation).</summary>
     /// <summary>Diagnostics (--sim-view below): the stock seen from below.</summary>
-    public void ViewFromBelow()
+    public async Task ViewFromBelowAsync()
     {
         RunTo(Count);
         _view.ViewFromBelow();
+        for (var i = 0; i < 300 && (_done < Count || _busy); i++) await Task.Delay(100);
     }
 
     public async Task ExerciseAsync()

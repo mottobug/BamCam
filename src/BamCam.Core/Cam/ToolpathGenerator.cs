@@ -220,7 +220,7 @@ internal sealed class GenContext
         Op = op;
         Part = doc.Parts.FirstOrDefault(p => p.Operations.Contains(op));
         ToolDiameter = op.EffectiveToolDiameter(doc);
-        var stock = Part is { Stock.IsEmpty: false } ? Part.Stock : doc.Machining.Stock;
+        var stock = PartSetup.StockOf(doc, op);
         Stock = stock;
 
         StockSurface = op.StockSurface.State == ParamState.Auto && !stock.IsEmpty ? stock.SurfaceZ : op.StockSurface.Value;
@@ -243,6 +243,7 @@ internal sealed class GenContext
     public MachineOp Op { get; }
     public CancellationToken Cancel { get; init; }
     public Part? Part { get; }
+    /// <summary>The stock as it lies for the operation (turned over with the part for the back face).</summary>
     public Stock Stock { get; }
     public double ToolDiameter { get; }
     public double ToolRadius => ToolDiameter / 2;
