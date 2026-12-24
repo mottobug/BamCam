@@ -7,8 +7,8 @@ say what each one shows.
 Everything in these files is made by BamCam's tests (`tests/BamCam.Tests/ExampleDrawingsTests.cs` and
 `PebbleExampleTests.cs`): shapes, texts, the 3D model and the G-code of the NC file. They contain nothing from
 third parties. The tests check that every operation in them makes its toolpath without a warning; with
-`BAMCAM_WRITE_EXAMPLES=1` they write the files again. The one exception is `STEP part (measuring adapter).cb`: a part
-from a STEP file (`docs/tutorials/Messadapter.STEP`), saved while its video tutorial was recorded.
+`BAMCAM_WRITE_EXAMPLES=1` they write the files again. The exceptions are the two `STEP part` files: parts from
+STEP files (`docs/tutorials/Messadapter.STEP` and `Auspuffadapter.STEP`), saved while their video tutorials were recorded.
 
 | File | Operations and options |
 |---|---|
@@ -29,3 +29,4 @@ from a STEP file (`docs/tutorials/Messadapter.STEP`), saved while its video tuto
 | `3D profile (pebble).cb` | Trochoidal and waterline roughing, rest roughing, waterline and scanline finishing, the back face with the part turned over, and the mould of it |
 | `Rotary axis.cb` | A shaft Ø 40 × 140 on a 4th axis turning about Y. Part *Wrapped*: the surface drawn unrolled (X 0 to π × 40 all round, Z the radius), X wrapped onto A: a helical groove, an engraved wave, a waist roughed and finished as a 3D profile, a pocket, a star outline and four radial holes. Part *Indexed*: drawn in the machine's coordinates, the axis turned by the index angle of each operation: four flats (face milling at 0, 90, 180, 270°), a cross hole at 0 and 90° and a keyway at 180° |
 | `STEP part (measuring adapter).cb` | A body from a STEP file, turned face up and machined from one side out of a block 10 mm larger all round and 1 mm at the top; all the material around the part is removed, so it is held from below (no tabs). Trochoidal 3D roughing down to Z 0 (a plug in the hole, a small solid, keeps it out of there), rest roughing of the radius, the hole milled in a spiral, the wall with a waterline finish in its clip area, the outline with arcs in and out, the radius with a 6 mm ball nose in one pass. The tutorial *From a STEP model to the milled part* shows every step. Feedrates and spindle speed are BamCam's defaults: set your own |
+| `STEP part (exhaust adapter, two sides).cb` | A body from a STEP file with an undercut, machined in two setups, each a part of its own, out of a block 2 mm larger all round. *Top side* (5 mm at the bottom in the vise): face milling, trochoidal 3D roughing limited by the stock, drilling and milling the channel, waterline finishing to 3 mm below the part. *Underside (turned over)* (held at the finished tube): 3D profiles with *Back Face* turned about X, their stock surface on *Auto*, and the two holes. The tutorial *Milling a part from two sides* shows every step. Feedrates and spindle speed are BamCam's defaults: set your own |

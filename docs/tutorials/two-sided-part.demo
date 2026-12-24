@@ -1,0 +1,306 @@
+# BamCam tutorial: a part machined from both sides – from the STEP file over two setups to the simulation of both.
+# Needs the plugins STEP/IGES Import and Trochoidal Milling. Steps: see docs/tutorials/README.md.
+# The drawing made here is examples/STEP part (exhaust adapter, two sides).cb (the step "save", from the English recording).
+
+title de: Ein Teil von zwei Seiten fräsen | en: Milling a part from two sides
+order 25
+size 1280 720
+fps 25
+pace 1.1
+
+caption de: Dieser Auspuffadapter lässt sich nicht von einer Seite fräsen | en: This exhaust adapter cannot be milled from one side
+file Auspuffadapter.STEP
+menu File > Insert _File...
+wait 0.5
+axis ISO
+zoom
+caption de: Der Kanal wird nach unten breiter, und außen gibt es einen Hinterschnitt | en: The channel gets wider towards the bottom, and there is an undercut outside
+rotate 60,0
+rotate -60,0
+caption de: Der Umriss vom Import wird nicht gebraucht | en: The outline of the import is not needed
+tree de: Umrisse | en: Outlines
+key Delete
+
+caption de: Fläche nach oben drehen: die Stirnfläche des Rohrs soll oben liegen | en: Turn Face Up: the end face of the tube is to be on top
+rotate 300,0
+zoom
+menu Edit > Sur_face > Turn Face _Up
+click 5,22
+press No
+axis ISO
+zoom
+wait 0.5
+
+caption de: Der Nullpunkt: in X und Y die Mitte, in Z die Unterseite | en: The zero point: the centre in X and Y, the underside in Z
+menu Edit > Select _All
+menu Edit > Transform > A_lign...
+value X Center
+value Y Center
+value Z Bottom
+value Reference Origin
+ok
+zoom
+wait 0.5
+
+say de: Das Rohteil ist ringsum 2 Millimeter größer als das Teil und oben 1 Millimeter | en: The stock is 2 millimeters larger than the part all round and 1 millimeter at the top
+caption de: Das Rohteil: ringsum 2 mm größer als das Teil, oben 1 mm | en: The stock: 2 mm larger than the part all round, 1 mm at the top
+tree de: Bearbeitung | en: Machining
+property Stock.Width 37.5
+property Stock.Length 15
+caption de: Unten kommen 8 mm dazu: 5 davon sind zum Spannen | en: 8 mm more at the bottom: 5 of them are for clamping
+property Stock.Thickness 31
+property Stock.Surface 23
+property Stock.Corner -18.75,-7.5
+zoom
+wait 1
+
+caption de: Hilfsgeometrie: ein Stopfen hält das Schruppen aus dem Rohr heraus, zuerst sein Kreis | en: Helper geometry: a plug keeps the roughing out of the tube, first its circle
+button Circle
+click 0,0
+click 4,0
+key Escape
+tree de: Kreis (3) | en: Circle (3)
+property Center 0,0,22
+property Diameter 8.6
+answer -11
+answer 0
+answer 0
+caption de: Daraus ein Volumenkörper, 11 mm nach unten: so tief ist das Rohr rund | en: Made into a solid, 11 mm down: so deep the tube is round
+menu Draw > Surface > Extrude _Solid...
+wait 0.5
+pace 0.7
+caption de: Zwei Kreise für die Löcher im Flansch | en: Two circles for the holes in the flange
+button Circle
+click 14,0
+click 15,0
+key Escape
+tree de: Kreis (5) | en: Circle (5)
+property Center 13.75,0,0
+property Diameter 2.5
+button Circle
+click -14,0
+click -15,0
+key Escape
+tree de: Kreis (6) | en: Circle (6)
+property Center -13.75,0,0
+property Diameter 2.5
+caption de: Und ein Rechteck, das später den Kanal von unten begrenzt | en: And a rectangle that will limit the channel from below
+button Rectangle
+click -11,-3
+click 11,3
+key Escape
+tree de: Rechteck (7) | en: Rectangle (7)
+property LowerLeft -11,-2.4,0
+property Height 4.8
+wait 0.5
+
+pace 1.1
+caption de: Die erste Aufspannung ist ein eigenes Teil: die Oberseite | en: The first setup is a part of its own: the top side
+tree Part1
+property Name de: Oberseite | en: Top side
+caption de: Erstens planen. Ohne ausgewähltes Objekt gilt das ganze Rohteil | en: First face milling. With no object selected it takes the whole stock
+menu Machining > _Face Milling
+property Name de: Oben planen | en: Face the top
+property ToolNumber 1
+# The question about a missing tool library; record with BAMCAM_IGNORE_CAMBAM=1 and a BAMCAM_SYSTEM folder of its own.
+press Later
+property ToolDiameter 6
+property StockSurface auto
+property ClearancePlane 28
+property TargetDepth 22
+property DepthIncrement 1
+
+caption de: Zweitens schruppen, trochoidal: Körper und Stopfen zusammen | en: Second roughing, trochoidal: the body and the plug together
+tree de: Fläche (1) | en: Surface (1)
+tree+ de: Fläche (4) | en: Surface (4)
+menu Machining > Trochoidal 3D Rough
+property Name de: Oben schruppen | en: Rough the top
+property ToolNumber 1
+property ToolDiameter 6
+property StockSurface 22
+property ClearancePlane 28
+say de: Die Außenseite wird gleich ganz fertig. Der Kugelfräser zum Schlichten ist unten rund, darum geht es 3 Millimeter unter das Teil | en: The outside is finished in this setup. The ball nose for finishing is round at its tip, so it goes 3 millimeters below the part
+caption de: Die Außenseite wird hier ganz fertig, darum geht es 3 mm unter das Teil | en: The outside is finished in this setup, so it goes 3 mm below the part
+property TargetDepth -3
+property DepthIncrement 3.125
+property StepOver 0.2
+property RoughingClearance 0.3
+caption de: Die Begrenzung Rohteil räumt alles ringsum ab, ohne dass man etwas ausrechnet | en: The boundary Stock clears everything around, with nothing to work out
+property BoundaryMethod Stock
+button Generate toolpaths (Ctrl+T)
+wait 2.5
+
+# The settings repeat from here on: faster.
+pace 0.6
+caption de: Drittens der Kanal: zuerst mit 5 mm durchbohren | en: Third the channel: first drill through it with 5 mm
+tree de: Kreis (3) | en: Circle (3)
+button Drill
+property Name de: Kanal vorbohren | en: Drill the channel
+property ToolNumber 3
+property ToolDiameter 5
+property ToolProfile Drill
+property StockSurface 22
+property ClearancePlane 28
+property TargetDepth -4
+property PeckDistance 3
+
+caption de: Viertens den Kanal schruppen, mit einem Kugelfräser von 4 mm | en: Fourth rough the channel, with a 4 mm ball nose
+tree de: Fläche (1) | en: Surface (1)
+button 3D Profile
+property Name de: Kanal oben schruppen | en: Rough the channel, top
+property ToolNumber 2
+property ToolDiameter 4
+property ToolProfile BallNose
+property StockSurface 22
+property ClearancePlane 28
+property TargetDepth -3
+property DepthIncrement 1
+property StepOver 0.3
+property RoughingClearance 0.3
+caption de: Der Kreis des Stopfens begrenzt ihn auf das Rohr | en: The circle of the plug limits it to the tube
+property BoundaryMethod SelectedShapes
+property BoundaryShapes 3
+
+caption de: Fünftens außen schlichten: Waterline Schlichten, 0,4 mm je Ebene | en: Fifth finish the outside: Waterline Finish, 0.4 mm per level
+tree de: Fläche (1) | en: Surface (1)
+tree+ de: Fläche (4) | en: Surface (4)
+button 3D Profile
+property Name de: Oben außen schlichten | en: Finish the outside, top
+property ToolNumber 2
+property ToolDiameter 4
+property ToolProfile BallNose
+property StockSurface 22
+property ClearancePlane 28
+property TargetDepth -3
+property DepthIncrement 0.4
+property RoughingFinishing Finishing
+property Profile3DMethod WaterlineFinish
+property BoundaryMethod BoundingBox
+property BoundaryMargin 5
+
+caption de: Sechstens den Kanal schlichten, ebenso | en: Sixth finish the channel, likewise
+tree de: Fläche (1) | en: Surface (1)
+button 3D Profile
+property Name de: Kanal oben schlichten | en: Finish the channel, top
+property ToolNumber 2
+property ToolDiameter 4
+property ToolProfile BallNose
+property StockSurface 22
+property ClearancePlane 28
+property TargetDepth -3
+property DepthIncrement 0.4
+property RoughingFinishing Finishing
+property Profile3DMethod WaterlineFinish
+property BoundaryMethod SelectedShapes
+property BoundaryShapes 3
+button Generate toolpaths (Ctrl+T)
+wait 5
+
+pace 1
+caption de: Der Übersicht wegen ab jetzt nur die Werkzeugwege zeigen, die ausgewählt sind | en: To keep the view clear, from now on show only the toolpaths that are selected
+tree Untitled
+property ToolpathVisibility SelectedOnly
+
+caption de: Die zweite Aufspannung: ein neues Teil für die Unterseite | en: The second setup: a new part for the underside
+menu Machining > New Part
+property Name de: Unterseite (gewendet) | en: Underside (turned over)
+say de: Das Werkstück wird um die X-Achse gewendet und am fertigen Rohr gespannt, am besten mit einem Dorn darin | en: The workpiece is turned over about the X axis and clamped at the finished tube, best with a mandrel in it
+caption de: Gewendet um X und am fertigen Rohr gespannt, am besten mit einem Dorn darin | en: Turned over about X and clamped at the finished tube, best with a mandrel in it
+tree de: Fläche (1) | en: Surface (1)
+menu Machining > Trochoidal 3D Rough
+property Name de: Unten planen und schruppen | en: Face and rough the underside
+property ToolNumber 1
+property ToolDiameter 6
+caption de: Rückseite dreht das Modell für diese Bearbeitung um, Z 0 ist jetzt die Unterseite | en: Back Face turns the model over for this operation, Z 0 is now the underside
+property BackFace true
+caption de: Auto nimmt die Oberfläche des gewendeten Rohteils: 8 mm | en: Auto takes the surface of the stock as it lies now: 8 mm
+property StockSurface auto
+property ClearancePlane 13
+property TargetDepth 0
+property DepthIncrement 2.7
+property StepOver 0.2
+property RoughingClearance 0.3
+property BoundaryMethod Stock
+
+pace 0.6
+caption de: Den Kanal von unten schruppen, begrenzt durch das Rechteck | en: Rough the channel from below, limited by the rectangle
+tree de: Fläche (1) | en: Surface (1)
+button 3D Profile
+property Name de: Kanal unten schruppen | en: Rough the channel, underside
+property ToolNumber 2
+property ToolDiameter 4
+property ToolProfile BallNose
+property BackFace true
+property StockSurface 0
+property ClearancePlane 5
+property TargetDepth -13
+property DepthIncrement 1
+property StepOver 0.3
+property RoughingClearance 0.3
+property BoundaryMethod SelectedShapes
+property BoundaryShapes 7
+
+caption de: Den Kanal und den Hinterschnitt außen zusammen schlichten | en: Finish the channel and the undercut outside together
+tree de: Fläche (1) | en: Surface (1)
+button 3D Profile
+property Name de: Unten schlichten | en: Finish the underside
+property ToolNumber 2
+property ToolDiameter 4
+property ToolProfile BallNose
+property BackFace true
+property StockSurface 0
+property ClearancePlane 5
+property TargetDepth -14
+property DepthIncrement 0.4
+property RoughingFinishing Finishing
+property Profile3DMethod WaterlineFinish
+property BoundaryMethod BoundingBox
+property BoundaryMargin 5
+
+caption de: Zuletzt die beiden Löcher, 2,5 mm: hier ist die Fläche zum Anbohren eben | en: Last the two holes, 2.5 mm: here the face to start the drill on is flat
+tree de: Kreis (5) | en: Circle (5)
+tree+ de: Kreis (6) | en: Circle (6)
+button Drill
+property Name de: Löcher bohren | en: Drill the holes
+property ToolNumber 4
+property ToolDiameter 2.5
+property ToolProfile Drill
+property StockSurface 0
+property ClearancePlane 5
+property TargetDepth -8.5
+property PeckDistance 2
+button Generate toolpaths (Ctrl+T)
+wait 5
+pace 1.1
+tree de: Unterseite (gewendet) | en: Underside (turned over)
+caption de: Ihre Wege liegen so, wie das Teil dann in der Maschine liegt: Z 0 ist die Unterseite | en: Its toolpaths lie as the part then lies in the machine: Z 0 is the underside
+caption de: Unter den Meldungen stehen die Zeiten: je Teil und zusammen | en: The messages give the times: of each part and of both together
+highlight messages
+wait 1.5
+highlight none
+caption de: Die Zeichnung bekommt noch ihren Namen | en: The drawing gets its name
+tree Untitled
+property Name de: Auspuffadapter | en: Exhaust adapter
+property ToolpathVisibility All
+save part.cb
+
+caption de: Die Simulation zeigt beide Aufspannungen an einem Rohteil | en: The simulation shows both setups on one stock
+tree de: Bearbeitung | en: Machining
+button 3D simulation (Ctrl+Shift+T)
+simresolution Fine
+wait 9
+rotate 120,0
+rotate -120,0
+caption de: Von unten: der Kanal, der Hinterschnitt und die Löcher sind frei | en: From below: the channel, the undercut and the holes are clear
+rotate 0,-150
+wait 1
+rotate 100,0
+wait 2
+close
+
+caption de: Den G-Code für jedes Teil einzeln erzeugen, denn dazwischen wird gewendet: Rechtsklick auf das Teil | en: Produce the G-code of each part by itself, as the workpiece is turned over in between: right-click the part
+tree de: Oberseite | en: Top side
+gcode part
+wait 2.5
+close
+caption de: Vorschub und Drehzahl vorher an Maschine und Material anpassen | en: Before that, adapt feedrates and spindle speed to your machine and material

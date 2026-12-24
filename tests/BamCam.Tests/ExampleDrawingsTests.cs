@@ -1076,14 +1076,15 @@ public class ExampleDrawingsTests
         Assert.Equal(110, holes.Geometry.Where(g => g.Kind == BamCam.Core.Sketching.SketchGeometryKind.Circle).Max(g => holes.P(g.Points[0]).X), 6);
     }
 
-    // From a STEP file, saved by the recording of docs/tutorials/step-to-part.demo: only checked here, not written.
-    private const string StepPart = "STEP part (measuring adapter)";
+    // From STEP files, saved by the recordings of docs/tutorials/step-to-part.demo and two-sided-part.demo: only checked
+    // here, not written.
+    private const string StepPart = "STEP part (measuring adapter)", TwoSidedPart = "STEP part (exhaust adapter, two sides)";
 
     public static IEnumerable<object[]> Examples() =>
     [
         ["Profile"], ["Pocket"], ["Engrave"], ["V-Engrave"], ["Drilling"], ["Thread milling and tapping"], ["Drag knife"], ["Plasma"],
         ["Turning"], ["Turning (sketch)"], ["Trochoidal milling"], ["NC file"], ["Sketch (mounting plate)"], ["Helix profile"], ["Rotary axis"],
-        [StepPart],
+        [StepPart], [TwoSidedPart],
     ];
 
     private static CadDocument Build(string name) => name switch
@@ -1111,7 +1112,7 @@ public class ExampleDrawingsTests
     public void The_example_cuts_with_every_operation(string name)
     {
         var file = Path.Combine(Dir, name + ".cb");
-        if (name != StepPart && Environment.GetEnvironmentVariable("BAMCAM_WRITE_EXAMPLES") == "1")
+        if (name is not (StepPart or TwoSidedPart) && Environment.GetEnvironmentVariable("BAMCAM_WRITE_EXAMPLES") == "1")
         {
             Directory.CreateDirectory(Dir);
             CbWriter.Save(Build(name), file);

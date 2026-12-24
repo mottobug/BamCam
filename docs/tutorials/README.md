@@ -40,8 +40,8 @@ One step per line; `#` starts a comment. Coordinates are drawing coordinates in 
 | `page 0.3,0.7 2.5` | Goes near a place of the page in the print window (0 to 1 from its left and top edge), here 2.5 times as large; `page` alone shows the whole page again |
 | `ok` | Closes the open window of values with OK; the print window then writes its PDF into the recording's folder and opens no viewer |
 | `grid on` | Shows the grid of the drawing (a recording starts without it: it reaches far beyond the drawing); `grid off` hides it again |
-| `property ToolDiameter 6` | Sets a property of what the properties show (the name of the property in the code): scrolls to its row, types the value and enters it; a choice by the name of its value in the code (`property MoldHalf Lower`), typed as the list shows it in the language of the video. The value can depend on the language: `property Name de: Bohrung \| en: Hole`. Without a value (`property Note`) it only scrolls to the row and points at it, also at a value that is only shown |
-| `gcode` | Produces the G-code with the toolbar button (into the recording's folder, without a file dialog) and shows the start of the file |
+| `property ToolDiameter 6` | Sets a property of what the properties show (the name of the property in the code): scrolls to its row, types the value and enters it; a choice by the name of its value in the code (`property MoldHalf Lower`), typed as the list shows it in the language of the video. `auto` sets a machining value to its calculated one, a list of objects is given by their ids (`property BoundaryShapes 3`). The value can depend on the language: `property Name de: Bohrung \| en: Hole`. Without a value (`property Note`) it only scrolls to the row and points at it, also at a value that is only shown |
+| `gcode` | Produces the G-code with the toolbar button (into the recording's folder, without a file dialog) and shows the start of the file. `gcode part` (after `tree` with a part) produces that of this part alone, with its context menu |
 | `simresolution Fine` | Sets the resolution of the open simulation window (`Coarse`, `Normal`, `Fine`, `VeryFine`); the simulation starts again |
 | `close` | Closes the windows BamCam opened (the simulation) and the G-code shown |
 | `highlight tree` | Frames a part of the window and dims the rest: `menu`, `toolbar`, `tree`, `properties`, `drawing`, `messages`, `status`; `none` ends it |
@@ -63,5 +63,5 @@ writes the pictures, `frames.txt`, the captions (`captions.srt`, `captions.vtt`)
 `BAMCAM_PIPER`, else in `%LOCALAPPDATA%/BamCamTutorials/piper` (`piper/piper(.exe)` and `voices/*.onnx`); without
 it the video has no sound. Use a settings file of its own (`BAMCAM_SETTINGS=...`) so that your own settings stay as
 they are. `BAMCAM_IGNORE_CAMBAM=1` and an empty `BAMCAM_SYSTEM` folder record as on a computer without CamBam and without
-tool libraries, as the website does (`step-to-part.demo` needs that, and the plugins STEP/IGES import and Trochoidal
+tool libraries, as the website does (`step-to-part.demo` and `two-sided-part.demo` need that, and the plugins STEP/IGES import and Trochoidal
 Milling approved in the settings file).

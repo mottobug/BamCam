@@ -24,6 +24,26 @@ public class PropertyGridTests
         Assert.Throws<FormatException>(() => PropertyGrid.ParseIds(text));
 
     [Fact]
+    public void A_renamed_layer_or_part_stays_the_active_one()
+    {
+        var doc = CadDocument.CreateNew();
+        var part = new Part { Name = "Part2" };
+        var layer = new Layer("Second");
+        doc.Parts.Add(part);
+        doc.Layers.Add(layer);
+        doc.SetActive(part);
+        doc.SetActive(layer);
+        Assert.True(doc.IsActive(part) && doc.IsActive(layer));
+        Assert.False(doc.IsActive(doc.Parts[0]) || doc.IsActive(doc.Layers[0]) || doc.IsActive(null));
+        part.Name = "Underside";
+        layer.Name = "Holes";
+        doc.SetActive(part);
+        doc.SetActive(layer);
+        Assert.Same(part, doc.ActivePart);
+        Assert.Same(layer, doc.ActiveLayer);
+    }
+
+    [Fact]
     public void General_comes_first_and_tool_last()
     {
         int Rank(string c) => PropertyGrid.CategoryRank(c, 0);

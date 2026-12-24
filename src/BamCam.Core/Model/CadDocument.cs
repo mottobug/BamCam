@@ -188,6 +188,17 @@ public sealed class CadDocument
         }
     }
 
+    /// <summary>Whether a layer or part is the active one: ask before its name changes, as the active one is known by its name.</summary>
+    public bool IsActive(object? layerOrPart) =>
+        layerOrPart is Layer l ? ActiveLayer == l : layerOrPart is Part p && ActivePart == p;
+
+    /// <summary>Makes a layer or part the active one, by the name it has now.</summary>
+    public void SetActive(object? layerOrPart)
+    {
+        if (layerOrPart is Layer l) ActiveLayerName = l.Name;
+        if (layerOrPart is Part p) ActivePartName = p.Name;
+    }
+
     public IEnumerable<Entity> AllEntities() => Layers.SelectMany(l => l.Entities);
 
     public Entity? FindEntity(int id) => AllEntities().FirstOrDefault(e => e.Id == id);

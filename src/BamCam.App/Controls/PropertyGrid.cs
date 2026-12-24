@@ -454,12 +454,23 @@ public sealed partial class PropertyGrid : DockPanel
     public bool SetForDiagnostics(string key, string text)
     {
         if (FindNode(key) is not { } node) return false;
+        // "auto" as typed text: the calculated value, as the state button of the row sets it.
+        if (text == "auto" && node.Param is { } param)
+        {
+            ValueChanging?.Invoke(this, EventArgs.Empty);
+            param.State = ParamState.Auto;
+            foreach (var other in node.OtherParams) other.State = ParamState.Auto;
+            ValueChanged?.Invoke(this, node.Key);
+            Rebuild();
+            return true;
+        }
         object? value = node.Type == typeof(bool) ? bool.Parse(text)
             : node.Type == typeof(int) ? int.Parse(text, Inv)
             : node.Type == typeof(double) ? double.Parse(text, NumberStyles.Float, Inv)
             : node.Type == typeof(Point2) ? ParsePoint(text).XY
             : node.Type == typeof(Point3) ? ParsePoint(text)
             : node.Type.IsEnum ? Enum.Parse(node.Type, text)
+            : node.Type == typeof(List<int>) ? ParseIds(text)
             : node.Type == typeof(Matrix4) ? Matrix4.FromArray(text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(s => double.Parse(s, NumberStyles.Float, Inv)).ToArray())
             : text;
         Apply(node, value);

@@ -74,13 +74,17 @@ public partial class MainWindow : Window
         };
 
         SetupToolAndStyleChoices();
+        // The active layer or part renamed in the properties stays the active one.
+        object? activeEdited = null;
         Properties.ValueChanging += (_, _) =>
         {
+            activeEdited = _session.Document.IsActive(Properties.SelectedObject) ? Properties.SelectedObject : null;
             // Configuration edits are not part of the drawing's undo history.
             if (Properties.SelectedObject is not (AppSettings or Core.Cam.ToolDefinition or Core.Cam.PlasmaCutData or Core.Post.PostProcessorDefinition)) _session.BeginEdit();
         };
         Properties.ValueChanged += (_, key) =>
         {
+            if (activeEdited != null && activeEdited == Properties.SelectedObject) _session.Document.SetActive(activeEdited);
             if (Properties.SelectedObject is AppSettings) OnSettingsEditedInGrid();
             else if (Properties.SelectedObject is Core.Cam.ToolDefinition tool)
             {

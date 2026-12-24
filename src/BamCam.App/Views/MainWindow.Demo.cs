@@ -220,6 +220,8 @@ public partial class MainWindow
                         await Task.Delay(TimeSpan.FromSeconds(step));
                         Snap(step);
                     }
+                    // Toolpaths that take longer are waited for without pictures: the steps after it need them.
+                    while (_generating) await Task.Delay(100);
                     break;
                 }
                 case "property":
@@ -230,7 +232,7 @@ public partial class MainWindow
                     break;
                 }
                 case "gcode":
-                    await DemoGCode();
+                    await DemoGCode(arg.Trim() == "part");
                     break;
                 case "highlight":
                     _demo.Highlight = DemoArea(arg);
@@ -265,7 +267,7 @@ public partial class MainWindow
                         _demo.Key = "Alt";
                     }
                     Snap(0.3 * _demoPace);
-                    var frames = (int)(1.2 * _demoPace * _demoFps);
+                    var frames = Math.Max(1, (int)(1.2 * _demoPace * _demoFps));
                     var from = _demo.Pointer!.Value;
                     for (var i = 1; i <= frames; i++)
                     {
@@ -303,6 +305,8 @@ public partial class MainWindow
                 case "simresolution":
                 {
                     // simresolution Coarse|Normal|Fine|VeryFine: the resolution of the open simulation window.
+                    // Its window opens when the toolpaths are all there.
+                    for (var tries = 0; tries < 1800 && (_generating || !OwnedWindows.OfType<SimulationWindow>().Any()); tries++) await Task.Delay(100);
                     var simulation = OwnedWindows.OfType<SimulationWindow>().FirstOrDefault()
                         ?? throw new FormatException("No simulation window open for 'simresolution'.");
                     if (!simulation.SelectResolution(arg)) throw new FormatException($"Unknown simulation resolution '{arg}'.");
@@ -675,6 +679,10 @@ public partial class MainWindow
         var label = DrawingTree.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.IsEffectivelyVisible && (t.Text == text || t.Text?.TrimEnd(' ', '◄') == text))
                     ?? throw new FormatException($"No '{text}' in the drawing tree.");
         var item = label.FindAncestorOfType<TreeViewItem>() ?? throw new FormatException($"'{text}' is no tree entry.");
+        // An entry further up or down is scrolled into view first.
+        label.BringIntoView();
+        await Task.Delay(100);
+        UpdateLayout();
         MovePointer(label, new Point(Math.Min(label.Bounds.Width / 2, 40), label.Bounds.Height / 2));
         // Added to what is selected, as with Ctrl held.
         if (add) _demo!.Key = "Ctrl";
@@ -692,16 +700,26 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Produces the G-code with the toolbar button, into the recording's folder (no file dialog), and shows the start of
-    /// the file.
+    /// Produces the G-code with the toolbar button (or that of the part chosen in the drawing tree, with its context menu),
+    /// into the recording's folder (no file dialog), and shows the start of the file.
     /// </summary>
-    private async Task DemoGCode()
+    private async Task DemoGCode(bool ofPart)
     {
-        var file = Path.Combine(_demoOut, (_session.Document.Name is { Length: > 0 } n ? n : "tutorial") + _settings.DefaultGCodeExtension);
+        var part = !ofPart ? null : _session.Inspected as Core.Cam.Part ?? throw new FormatException("'gcode part' without a part chosen in the drawing tree.");
+        var name = _session.Document.Name is { Length: > 0 } n ? n : "tutorial";
+        var file = Path.Combine(_demoOut, (part == null ? name : $"{name}.{part.Name}") + _settings.DefaultGCodeExtension);
         if (File.Exists(file)) File.Delete(file);
-        _session.Document.Machining.OutFile = file;
-        await DemoButton("Produce G-code (Ctrl+W)");
-        for (var i = 0; i < 100 && !File.Exists(file); i++) await Task.Delay(100);
+        if (part == null)
+        {
+            _session.Document.Machining.OutFile = file;
+            await DemoButton("Produce G-code (Ctrl+W)");
+        }
+        else
+        {
+            part.OutFile = file;
+            await DemoContextMenu("Produce Gcode");
+        }
+        for (var i = 0; i < 600 && !File.Exists(file); i++) await Task.Delay(100);
         await Task.Delay(300);
         if (!File.Exists(file)) throw new FormatException("No G-code was written.");
         _demo!.Document = (Path.GetFileName(file), File.ReadLines(file).Take(22).ToList());
@@ -715,11 +733,7 @@ public partial class MainWindow
     private async Task DemoMenu(string path)
     {
         var names = path.Split('>', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        static string Plain(object? header) => (header switch { string s => s, Avalonia.Controls.Primitives.AccessText a => a.Text, TextBlock t => t.Text, _ => null } ?? "").Replace("_", "");
-        // The English text, translated as it is or with the access key in front ("Edit" is "_Edit" in the language files).
-        bool Same(object? header, string name) => new[] { Tr.T(name), Tr.T("_" + name), name }
-            .Any(t => Plain(header).Equals(t.Replace("_", ""), StringComparison.OrdinalIgnoreCase));
-        var item = MainMenu.Items.OfType<MenuItem>().FirstOrDefault(m => Same(m.Header, names[0]))
+        var item = MainMenu.Items.OfType<MenuItem>().FirstOrDefault(m => IsMenuText(m.Header, names[0]))
                    ?? throw new FormatException($"No menu '{names[0]}'.");
         MovePointer(item, new Point(item.Bounds.Width / 2, item.Bounds.Height / 2));
         _demo!.ClickPhase = 0;
@@ -730,14 +744,14 @@ public partial class MainWindow
             for (var level = 1; level < names.Length; level++)
             {
                 var entries = item.Items.Where(e => e is MenuItem { IsVisible: true } or Separator).ToList();
-                var index = entries.FindIndex(e => e is MenuItem m && Same(m.Header, names[level]));
+                var index = entries.FindIndex(e => e is MenuItem m && IsMenuText(m.Header, names[level]));
                 if (index < 0) throw new FormatException($"No entry '{names[level]}' in the menu '{names[level - 1]}'.");
                 // A long menu: the entries before are left out, so that the one clicked is on the screen.
                 var first = 0;
-                while (first < index && at.Y + DemoOverlay.MenuTop(Lines(entries.Skip(first).ToList()), index - first) + DemoOverlay.MenuRow > Bounds.Height - 20) first++;
+                while (first < index && at.Y + DemoOverlay.MenuTop(MenuLines(entries.Skip(first).ToList()), index - first) + DemoOverlay.MenuRow > Bounds.Height - 20) first++;
                 entries = entries.Skip(first).ToList();
                 index -= first;
-                var lines = Lines(entries);
+                var lines = MenuLines(entries);
                 _demo.Menus.Add((at, lines, -1));
                 if (level == 1) Ring();
                 else Snap(0.3 * _demoPace);
@@ -766,9 +780,48 @@ public partial class MainWindow
         await Task.Delay(150);
         Snap(0.3 * _demoPace);
 
-        static IReadOnlyList<(string Text, string? Keys)?> Lines(List<object?> entries) => entries
-            .Select(e => e is MenuItem m ? ((string Text, string? Keys)?)(Plain(m.Header), m.InputGesture?.ToString().Replace("OemPlus", "+").Replace("OemMinus", "-")) : null)
+    }
+
+    private static string MenuText(object? header) =>
+        (header switch { string s => s, Avalonia.Controls.Primitives.AccessText a => a.Text, TextBlock t => t.Text, _ => null } ?? "").Replace("_", "");
+
+    // The English text, translated as it is or with the access key in front ("Edit" is "_Edit" in the language files).
+    private static bool IsMenuText(object? header, string name) => new[] { Tr.T(name), Tr.T("_" + name), name }
+        .Any(t => MenuText(header).Equals(t.Replace("_", ""), StringComparison.OrdinalIgnoreCase));
+
+    private static IReadOnlyList<(string Text, string? Keys)?> MenuLines(List<object?> entries) => entries
+            .Select(e => e is MenuItem m ? ((string Text, string? Keys)?)(MenuText(m.Header), m.InputGesture?.ToString().Replace("OemPlus", "+").Replace("OemMinus", "-")) : null)
             .ToList();
+
+    /// <summary>A right click on the entry chosen in the drawing tree, then on an entry of its context menu.</summary>
+    private async Task DemoContextMenu(string name)
+    {
+        if (DrawingTree.SelectedItem is not TreeViewItem { ContextMenu: { } menu }) throw new FormatException("Nothing with a context menu chosen in the drawing tree.");
+        var entries = menu.Items.Where(e => e is MenuItem { IsVisible: true } or Separator).ToList();
+        var index = entries.FindIndex(e => e is MenuItem m && IsMenuText(m.Header, name));
+        if (index < 0) throw new FormatException($"No entry '{name}' in the context menu.");
+        var lines = MenuLines(entries);
+        _demo!.ClickPhase = 0;
+        Snap(1.0 / _demoFps);
+        var at = _demo.Pointer!.Value;
+        try
+        {
+            _demo.Menus.Add((at, lines, -1));
+            Ring();
+            Snap(0.4 * _demoPace);
+            MovePointer(this, new Point(at.X + 48, at.Y + DemoOverlay.MenuTop(lines, index) + DemoOverlay.MenuRow / 2));
+            _demo.Menus[^1] = (at, lines, index);
+            Snap(0.6 * _demoPace);
+            _demo.ClickPhase = 0;
+            Snap(1.0 / _demoFps);
+            Ring();
+        }
+        finally
+        {
+            _demo.Menus.Clear();
+        }
+        Snap(1.0 / _demoFps);
+        ((MenuItem)entries[index]!).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
     }
 
     /// <summary>The file dialog of a plugin during the tutorial: the file of a <c>file</c> step, its name typed.</summary>
