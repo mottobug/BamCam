@@ -91,7 +91,7 @@ internal static class Profile3DGenerator
         foreach (var z in WaterLevels(ctx, op, mesh))
         {
             ctx.Cancel.ThrowIfCancellationRequested();
-            var centre = Polygons.Difference(TaperedBoundary(ctx, op, boundary, z), Polygons.Offset(silhouettes.Above(z), grow));
+            var centre = Polygons.Difference(TaperedBoundary(ctx, op, boundary, z), Polygons.Offset(silhouettes.Above(z + OnLevel), grow));
             if (rest != null) centre = rest.Only(centre, z);
             levels.Add(new WaterlineLevel(z, top, Polygons.BuildShapes(Polygons.Offset(centre, ctx.ToolRadius, simplify: simplify))));
             top = z;
@@ -554,6 +554,12 @@ internal static class Profile3DGenerator
 
     // ------------------------------------------------------------------ waterlines
 
+    /// <summary>
+    /// A flat face at the height of a level is not in the way there: the tool stands on it and clears it. The little more
+    /// is for heights that are off by rounding, as those of a turned body.
+    /// </summary>
+    private const double OnLevel = 1e-5;
+
     private static List<double> WaterLevels(GenContext ctx, Profile3DOp op, Mesh mesh)
     {
         var levels = ctx.Levels(op);
@@ -584,7 +590,7 @@ internal static class Profile3DGenerator
         foreach (var z in WaterLevels(ctx, op, mesh))
         {
             ctx.Cancel.ThrowIfCancellationRequested();
-            var blocked = Polygons.Offset(silhouettes.Above(z), grow); // area blocked for the tool centre
+            var blocked = Polygons.Offset(silhouettes.Above(z + OnLevel), grow); // area blocked for the tool centre
             var free = Polygons.Difference(TaperedBoundary(ctx, op, boundary, z), blocked);
             if (rest != null) free = rest.Only(free, z);
             foreach (var shape in Polygons.BuildShapes(free))
@@ -620,7 +626,7 @@ internal static class Profile3DGenerator
             ctx.Cancel.ThrowIfCancellationRequested();
             var bound = TaperedBoundary(ctx, op, boundary, z);
             // Contours around the model (outer walls: CCW for conventional with a CW spindle).
-            foreach (var path in Polygons.Offset(silhouettes.Above(z), grow))
+            foreach (var path in Polygons.Offset(silhouettes.Above(z + OnLevel), grow))
             {
                 var pts = LoopTools.Clean(path.Flatten());
                 if (pts.Count < 3) continue;

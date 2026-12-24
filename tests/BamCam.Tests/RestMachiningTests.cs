@@ -73,12 +73,15 @@ public class RestMachiningTests
         return op;
     }
 
-    /// <summary>Two blocks 8 high, 4 apart: the gap between them is x -2 to 2.</summary>
+    /// <summary>
+    /// Two blocks 4 apart: the gap between them is x -2 to 2. Their tops (8.5) lie between the levels: at a level they would
+    /// be cleared too, rest that the big tool left on them.
+    /// </summary>
     private static (CadDocument Doc, Profile3DOp Big) Blocks()
     {
         var doc = CadDocument.CreateNew();
-        doc.AddEntity(Box(-20, -10, -2, 10, 8));
-        doc.AddEntity(Box(2, -10, 20, 10, 8));
+        doc.AddEntity(Box(-20, -10, -2, 10, 8.5));
+        doc.AddEntity(Box(2, -10, 20, 10, 8.5));
         return (doc, Waterline<Profile3DOp>(doc, "big", 6, 4));
     }
 
@@ -117,7 +120,7 @@ public class RestMachiningTests
         {
             var c = f.CellCentre(i, j);
             var inBlock = Math.Abs(c.Y) < 10 - 0.15 && Math.Abs(c.X) > 2 + 0.15 && Math.Abs(c.X) < 20 - 0.15;
-            if (inBlock) Assert.True(f[i, j] > 8 - 0.01, $"cut into a block at {c}: {f[i, j]}");
+            if (inBlock) Assert.True(f[i, j] > 8.5 - 0.01, $"cut into a block at {c}: {f[i, j]}");
         }
     }
 
