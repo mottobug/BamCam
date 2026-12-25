@@ -158,6 +158,90 @@ public class TurningOpsTests
         Assert.NotEmpty(ToolpathGenerator.Generate(doc, op).Warnings);
     }
 
+    private static string[] Posted(CadDocument doc, PostProcessorDefinition post, out List<string> warnings)
+    {
+        var paths = doc.ActivePart.Operations.ToDictionary(o => o, o => ToolpathGenerator.Generate(doc, o));
+        var result = GCodePoster.Post(doc, paths, post);
+        warnings = result.Warnings.ToList();
+        return result.Text.Split("\r\n");
+    }
+
+    [Fact]
+    public void Feeds_per_revolution_are_output_between_G95_and_G94()
+    {
+        var (doc, facing, turning) = FacedAndTurned();
+        turning.FeedPerRevolution.Set(0.2);
+        turning.PlungeFeedPerRevolution.Set(0.05);
+        turning.SpindleSpeed.Set(500);
+        var lines = Posted(doc, TurnPost(""), out _).ToList();
+        int on = lines.IndexOf("G95"), off = lines.IndexOf("G94");
+        Assert.True(on > 0 && off > on);
+        // Facing before it stays per minute.
+        Assert.Contains(lines.Take(on), l => l.Contains("F800"));
+        var feeds = lines.Skip(on).Take(off - on).SelectMany(l => l.Split(' ')).Where(w => w.StartsWith('F')).Distinct().ToList();
+        Assert.Equal(["F0.05", "F0.2"], feeds);
+        // The same feed per minute for the times.
+        var tp = ToolpathGenerator.Generate(doc, turning);
+        Assert.All(tp.Moves.Where(m => m.Kind == MoveKind.Feed), m => Assert.Equal(m.PerRevolution * 500, m.Feed, 9));
+
+        // An operation changed after its toolpath was made: the toolpath counts, never F0.
+        turning.FeedPerRevolution.Set(0);
+        var old = ToolpathGenerator.Generate(doc, turning);
+        turning.FeedPerRevolution.Set(0.2);
+        var text = GCodePoster.Post(doc, new Dictionary<MachineOp, Toolpath> { [turning] = old }, TurnPost("")).Text;
+        Assert.DoesNotContain("G95", text);
+        Assert.Contains("F800", text);
+    }
+
+    [Fact]
+    public void Without_G95_the_feed_is_converted_at_the_speed_of_each_move()
+    {
+        var (doc, facing, turning) = FacedAndTurned();
+        doc.ActivePart.Operations.Remove(turning);
+        facing.FeedPerRevolution.Set(0.1);
+        facing.SurfaceSpeed.Set(100);
+        facing.MaxSpindleSpeed.Set(3000);
+        var post = TurnPost("");
+        post.FeedPerRevolution = "";
+        var lines = Posted(doc, post, out var warnings);
+        Assert.DoesNotContain("G95", lines);
+        Assert.DoesNotContain("G94", lines);
+        Assert.Single(warnings, w => w.Contains("feed per revolution"));
+        // From radius 11 to -1: mean radius 6, 100 m/min there are 2653 rpm.
+        var cut = ToolpathGenerator.Generate(doc, facing).Moves.First(m => m.Kind == MoveKind.Feed);
+        Assert.Equal(0.1 * 100_000 / (Math.PI * 12), cut.Feed, 6);
+    }
+
+    [Fact]
+    public void Turning_values_come_from_the_workpiece_diameter()
+    {
+        var steel = CuttingData.BuiltIn.First(m => m.Name == "Steel");
+        var rough = new LatheOp();
+        var start = CuttingData.ForTurning(steel, rough, 1.6, false, DrawingUnits.Millimeters);
+        Assert.Equal(new TurningStart(150, 0.2, 0), start);
+        rough.RoughingFinishing.Set(RoughingFinishing.Finishing);
+        Assert.Equal(0.1, CuttingData.ForTurning(steel, rough, 0.8, false, DrawingUnits.Millimeters).Feed);
+        Assert.Equal(38, CuttingData.ForTurning(steel, rough, 1.6, true, DrawingUnits.Millimeters).CuttingSpeed);
+        // 150 m/min on 50 mm: 955 rpm; on 12 mm it would be 3979, limited to 2000.
+        Assert.Equal((955.0, 191.0), (CuttingData.Turning(50, 150, 0.2, 0, DrawingUnits.Millimeters).SpindleSpeed, CuttingData.Turning(50, 150, 0.2, 0, DrawingUnits.Millimeters).CutFeedrate));
+        Assert.Equal(2000, CuttingData.Turning(12, 150, 0.2, 0, DrawingUnits.Millimeters, 2000).SpindleSpeed);
+        Assert.Equal(955, CuttingData.Turning(50 / 25.4, 150, 0.008, 0, DrawingUnits.Inches).SpindleSpeed);
+        // Every material has values for turning.
+        Assert.All(CuttingData.BuiltIn, m => Assert.True(m.TurningSpeed > 0 && m.TurningFeed > 0));
+    }
+
+    [Fact]
+    public void Feeds_per_revolution_are_saved_with_the_operation()
+    {
+        var (doc, facing, turning) = FacedAndTurned();
+        facing.FeedPerRevolution.Set(0.15);
+        turning.FeedPerRevolution.Set(0.2);
+        turning.PlungeFeedPerRevolution.Set(0.05);
+        var ops = CbReader.Parse(CbWriter.ToString(doc)).ActivePart.Operations.Cast<TurningOp>().ToList();
+        Assert.Equal([0.15, 0.2], ops.Select(o => o.FeedPerRevolution.Value));
+        Assert.Equal(0.05, ops[1].PlungeFeedPerRevolution.Value);
+    }
+
     private static (CadDocument Doc, LatheThreadOp Op, Dictionary<MachineOp, Toolpath> Paths) Thread()
     {
         // M12 x 1.5 outside thread over 20 mm at the end of the part.

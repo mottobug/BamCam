@@ -664,6 +664,16 @@ Special operations:
   They stay when facing leaves more material than the *Roughing Clearance* of the Lathe operation, or inside its *Inner
   Radius*. When the facing is switched off, moved or changed, the toolpath of the Lathe operation is removed and made anew
   with the next *Generate Toolpaths* or G-code.
+  **Feed per turn:** *Feed per Revolution* (0.2 for 0.2 mm per turn, as in the catalogue of the insert) takes the place of
+  the feeds per minute in turning, facing, grooving and drilling; *Plunge Feed per Revolution* is for plunging, 0 takes
+  the same. The G-code then has G95 at the start of the operation and G94 after it (*Feed per Revolution* and *Feed per
+  Minute* of the post processor, group Lathe; G99 and G98 on some Fanuc controls). The machine needs a spindle encoder.
+  With the post line empty, as for GRBL, the feeds are converted to feeds per minute at the spindle speed of each move.
+  **Speeds and Feeds for turning:** with a turning operation selected, Tools ▸ Speeds and Feeds calculates from the
+  diameter of the workpiece (of a drill its own) and suggests cutting speed and feed from the material, carbide or HSS, the
+  nose radius and roughing or finishing. *Constant Surface Speed* applies the cutting speed with a spindle speed limit (G96)
+  instead of one spindle speed. The values are starting points; best keep the ones that work in a CAM style per material
+  and kind of cut. In `cutting-materials.json` a material can have *TurningSpeed* (m/min) and *TurningFeed* (mm per turn).
   **Contours in the front face** (an O-ring or V groove, a step, a profile that ends at a bore): set *Turning
   Direction* of the Lathe operation to *Face*. Draw the face profile from its inner end (the bore, or the axis) to the
   outside of the stock. Roughing then cuts passes across the face, stepping into the part along Z by *Depth Increment*

@@ -30,12 +30,12 @@ public readonly record struct DrillCycle(double RetractZ, double Peck, double Dw
 /// <summary>
 /// One machine move. For arcs, <see cref="Center"/> is the arc centre (absolute XY) and the
 /// move ends at <see cref="To"/>; Z may change linearly (helix). For drill cycles, <see cref="To"/>
-/// is the hole bottom.
+/// is the hole bottom. A feed per turn of the spindle is in <c>PerRevolution</c>, <c>Feed</c> then is the same per minute.
 /// </summary>
 public readonly record struct Move(MoveKind Kind, Point3 To, double Feed = 0, Point2 Center = default,
     string? Text = null, double Seconds = 0, DrillCycle Cycle = default, ThreadCycle Thread = default,
     CutterSide Side = CutterSide.Off, IReadOnlyList<Move>? Programmed = null, TorchAction Torch = TorchAction.On,
-    double ProbeZ = 0)
+    double ProbeZ = 0, double PerRevolution = 0)
 {
     public static Move Rapid(Point3 to) => new(MoveKind.Rapid, to);
     public static Move Line(Point3 to, double feed) => new(MoveKind.Feed, to, feed);

@@ -169,6 +169,18 @@ public partial class MainWindow
     /// <summary>Tools ▸ Speeds and Feeds for the selected machining operation (or without one, to look values up).</summary>
     private async void ShowSpeedsFeeds()
     {
+        if (NewTurningSpeedsWindow() is { } turning)
+        {
+            await turning.Window.ShowDialog(this);
+            SaveSettings();
+            if (!turning.Window.Applied) return;
+            var t = turning.Op;
+            _session.Execute(T("Speeds and Feeds"), () => turning.Window.ApplyTo(t));
+            _session.Inspect(t);
+            Log(t is LatheThreadOp ? F("{0}: spindle speed {1:0} rpm.", turning.Name, t.SpindleSpeed.Value)
+                : F("{0}: spindle speed {1:0} rpm, feed {2:0.####} per turn.", turning.Name, t.SpindleSpeed.Value, t.FeedPerRevolution.Value));
+            return;
+        }
         var (window, op, name) = NewSpeedsFeedsWindow();
         await window.ShowDialog(this);
         SaveSettings();
@@ -183,21 +195,33 @@ public partial class MainWindow
         Log(F("{0}: spindle speed {1:0} rpm, cut feedrate {2:0.#}, plunge feedrate {3:0.#}.", name, r.SpindleSpeed, r.CutFeedrate, r.PlungeFeedrate));
     }
 
-    private (SpeedsFeedsWindow Window, MachineOp? Op, string? Name) NewSpeedsFeedsWindow()
+    /// <summary>The window for the turning operation selected, or null for another one or none.</summary>
+    private (TurningSpeedsWindow Window, TurningOp Op, string Name)? NewTurningSpeedsWindow()
     {
-        var doc = _session.Document;
-        var op = _session.Inspected as MachineOp;
-        List<CuttingMaterial> materials;
+        if (_session.Inspected is not TurningOp op) return null;
+        var name = string.IsNullOrEmpty(op.Name) ? T(op.DisplayType) : op.Name;
+        return (new TurningSpeedsWindow(LoadCuttingMaterials(), _settings.SpeedsFeeds, _session.Document, op, name), op, name);
+    }
+
+    private List<CuttingMaterial> LoadCuttingMaterials()
+    {
         var file = Path.Combine(Services.SystemLibrary.SystemFolder, "cutting-materials.json");
         try
         {
-            materials = CuttingData.Load(file);
+            return CuttingData.Load(file);
         }
         catch (Exception ex)
         {
             Log(F("Error opening {0}: {1}", file, ex.Message));
-            materials = CuttingData.BuiltIn.ToList();
+            return CuttingData.BuiltIn.ToList();
         }
+    }
+
+    private (SpeedsFeedsWindow Window, MachineOp? Op, string? Name) NewSpeedsFeedsWindow()
+    {
+        var doc = _session.Document;
+        var op = _session.Inspected as MachineOp;
+        var materials = LoadCuttingMaterials();
         var diameter = op?.EffectiveToolDiameter(doc) is > 0 and var known ? known : doc.Machining.ToolDiameter > 0 ? doc.Machining.ToolDiameter : 6;
         var part = op == null ? null : doc.Parts.FirstOrDefault(p => p.Operations.Contains(op));
         var tool = op == null ? null : CamLibraries.FindTool(doc, part, op.EffectiveToolNumber(doc), op is TurningOp);

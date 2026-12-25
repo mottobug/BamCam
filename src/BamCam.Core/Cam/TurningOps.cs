@@ -13,6 +13,30 @@ public abstract class TurningOp : MachineOp
         WorkPlane = new(Cam.WorkPlane.XZ) { State = ParamState.Value };
         ToolProfile = new(Cam.ToolProfile.Lathe);
     }
+
+    [Param(20, "Feedrates"), DisplayName("Feed per Revolution"),
+     Description("Feed in drawing units per turn of the spindle, as the makers of inserts give it (e.g. 0.2 mm); 0 = Cut Feedrate per minute. Output with G95, which needs a spindle encoder; a post processor without it gets the feed per minute. CamBam ignores it and uses the Cut Feedrate.")]
+    public CamParam<double> FeedPerRevolution { get; set; } = new(0);
+
+    [Param(21, "Feedrates"), DisplayName("Plunge Feed per Revolution"),
+     Description("Feed per turn of the spindle for plunging into the material; 0 = the Feed per Revolution. Used only when that is set.")]
+    public CamParam<double> PlungeFeedPerRevolution { get; set; } = new(0);
+
+    /// <summary>Whether the feeds are per turn of the spindle (a threading operation has its pitch instead).</summary>
+    internal bool FeedsPerRevolution => FeedPerRevolution.Value > 0 && this is not LatheThreadOp;
+
+    /// <summary>
+    /// Spindle speed (rpm) while cutting at a radius: the Spindle Speed, or with a constant cutting speed what it asks for
+    /// there, up to the Max Spindle Speed (else 10000, for times: towards the axis it has no end).
+    /// </summary>
+    internal double SpindleSpeedAt(double radius, Model.DrawingUnits units)
+    {
+        if (this is not SurfaceSpeedTurningOp { SurfaceSpeed.Value: > 0 } css) return Math.Max(1, SpindleSpeed.Value);
+        var most = css.MaxSpindleSpeed.Value > 0 ? css.MaxSpindleSpeed.Value : 10000;
+        var speed = css.SurfaceSpeed.Value * (units is Model.DrawingUnits.Inches or Model.DrawingUnits.Thousandths ? 0.3048 : 1);
+        var diameter = 2 * Math.Abs(radius) * CuttingData.MillimetresPerUnit(units);
+        return diameter < 1e-6 ? most : Math.Min(most, speed * 1000 / (Math.PI * diameter));
+    }
 }
 
 /// <summary>
@@ -93,6 +117,8 @@ public sealed class LatheThreadOp : TurningOp
 {
     public override string XmlName => "BamCamLatheThread";
     public override string DisplayType => "Lathe Threading";
+    public override IReadOnlySet<string> HiddenParameters => PitchIsTheFeed;
+    private static readonly HashSet<string> PitchIsTheFeed = [nameof(FeedPerRevolution), nameof(PlungeFeedPerRevolution)];
 
     [Param(70, "Thread"), Description("Thread pitch (distance per turn).")]
     public CamParam<double> Pitch { get; set; } = new(1.5);
@@ -127,7 +153,8 @@ public sealed class LatheDrillOp : TurningOp
 {
     public override string XmlName => "BamCamLatheDrill";
     public override string DisplayType => "Lathe Drilling";
-    public override IReadOnlySet<string> HiddenParameters => NoShapesToJoin;
+    public override IReadOnlySet<string> HiddenParameters => Hidden;
+    private static readonly HashSet<string> Hidden = [.. NoShapesToJoin, nameof(PlungeFeedPerRevolution)];
 
     [Param(70, "Drilling"), DisplayName("Peck Distance"), Description("Depth per peck with full retract; 0 = drill in one go.")]
     public CamParam<double> PeckDistance { get; set; } = new(0);

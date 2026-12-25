@@ -364,4 +364,10 @@ public sealed class SpeedsFeedsSettings
     public double MinRpm { get; set; } = 5000;
     public double MaxRpm { get; set; } = 24000;
     public double PlungeFactor { get; set; } = 0.3;
+
+    // Turning (the window for a turning operation).
+    public string TurningMaterial { get; set; } = "Steel";
+    public double TurningMaxRpm { get; set; } = 2000;
+    public bool HighSpeedSteel { get; set; }
+    public bool ConstantSurfaceSpeed { get; set; }
 }

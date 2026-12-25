@@ -540,7 +540,7 @@ public partial class MainWindow : Window
                 extra = which switch
                 {
                     "plugins" => new PluginManagerWindow(_plugins, _settings.Plugins),
-                    "speeds" => NewSpeedsFeedsWindow().Window,
+                    "speeds" => (Window?)NewTurningSpeedsWindow()?.Window ?? NewSpeedsFeedsWindow().Window,
                     "simulation" => SimulationForDiagnostics(),
                     "color" => ColorDialog.Preview(Core.Model.RgbColor.DefaultLayer),
                     "language" => new LanguageEditorWindow(Path.Combine(Services.SystemLibrary.SystemFolder, "lang"), Core.Localization.Tr.Language, Core.Localization.Tr.Language),

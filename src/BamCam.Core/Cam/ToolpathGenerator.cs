@@ -95,6 +95,7 @@ public static class ToolpathGenerator
             tool.LatheToolType != needed)
             tp.Warnings.Add(Tr.F("{0}: tool {1} \"{2}\" is a {3} tool; this operation needs a {4} tool.",
                 op.Name, tool.Index, tool.Name, Tr.T(tool.LatheToolType.ToString()), Tr.T(needed.ToString())));
+        if (op is TurningOp { FeedsPerRevolution: true } perTurn) TurningGenerators.PerRevolution(ctx, perTurn, tp);
         if (op is not NcFileOp) tp.TrimTrailingRetracts();
         // Clamps: rapid moves go over them, cuts into them are reported (the cuts touch them with the tool's edge).
         if (op is not (NcFileOp or TurningOp) && tp.Moves.Count > 0)
@@ -258,8 +259,10 @@ internal sealed class GenContext
     public double FastPlunge { get; }
     public List<string> Warnings { get; } = [];
 
-    public double PlungeFeed => Op.PlungeFeedrate.Value;
-    public double CutFeed => Op.CutFeedrate.Value;
+    /// <summary>Feeds per minute; of a turning operation with feeds per revolution those (see <see cref="TurningGenerators.PerRevolution"/>).</summary>
+    public double PlungeFeed => Op is not TurningOp { FeedsPerRevolution: true } t ? Op.PlungeFeedrate.Value
+        : t is not LatheDrillOp && t.PlungeFeedPerRevolution.Value > 0 ? t.PlungeFeedPerRevolution.Value : t.FeedPerRevolution.Value;
+    public double CutFeed => Op is TurningOp { FeedsPerRevolution: true } t ? t.FeedPerRevolution.Value : Op.CutFeedrate.Value;
 
     public IEnumerable<(Entity Entity, Path2 Path)> SourcePaths()
     {

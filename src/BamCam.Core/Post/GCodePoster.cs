@@ -847,6 +847,9 @@ public sealed partial class GCodePoster
         return CamLibraries.FindTool(_doc, part, job.Op.EffectiveToolNumber(_doc), lathe: true) is { LatheSide: LatheToolSide.NegativeX } ? -1 : 1;
     }
 
+    private string NoFeedPerRevolution(MachineOp op) =>
+        Tr.F("{0}: post processor '{1}' has no feed per revolution; the feeds are converted to feeds per minute.", op.Name, _post.Name);
+
     /// <summary>
     /// Turning moves: drawing X (minus origin) becomes lathe Z, the distance from the spindle axis lathe X.
     /// Arcs use I (along X) and K (along Z); their direction is taken in the Z-X view and flipped when the
@@ -879,6 +882,17 @@ public sealed partial class GCodePoster
             if (max > 0) regs['D'] = max;
             Line(MoveLine(_post.ConstantSurfaceSpeed, MoveKind.Comment, regs, forceEmit: true));
         }
+        // Feed per turn of the spindle; a control without it gets the feed per minute of each move.
+        // As the toolpath was made: the operation may have been changed since.
+        var feedsPerTurn = job.Op is TurningOp && job.Toolpath.Moves.Any(m => m.PerRevolution > 0);
+        var perTurn = feedsPerTurn && _post.FeedPerRevolution.Trim().Length > 0;
+        if (perTurn)
+        {
+            Line(_post.FeedPerRevolution);
+            _last.Remove('F');
+        }
+        else if (feedsPerTurn && !_warnings.Contains(NoFeedPerRevolution(job.Op))) _warnings.Add(NoFeedPerRevolution(job.Op));
+        double Feed(Move m) => perTurn ? m.PerRevolution : m.Feed;
         foreach (var move in job.Toolpath.Moves)
         {
             if (move.Kind == MoveKind.CutterComp)
@@ -897,6 +911,11 @@ public sealed partial class GCodePoster
                 continue;
             }
             if (!compensated) Emit(move);
+        }
+        if (perTurn)
+        {
+            Line(_post.FeedPerMinute);
+            _last.Remove('F');
         }
         if (css != null)
             Line(MoveLine(_post.ConstantSpindleSpeed, MoveKind.Comment, new() { ['S'] = css.SpindleSpeed.Value }, forceEmit: true));
@@ -945,7 +964,7 @@ public sealed partial class GCodePoster
             }
             else if (m.Kind == MoveKind.Feed || pos == null)
             {
-                Line(MoveLine(_post.FeedMove, MoveKind.Feed, new() { ['X'] = x, ['Z'] = z, ['F'] = m.Feed }));
+                Line(MoveLine(_post.FeedMove, MoveKind.Feed, new() { ['X'] = x, ['Z'] = z, ['F'] = Feed(m) }));
             }
             else
             {
@@ -953,7 +972,7 @@ public sealed partial class GCodePoster
                 var center = OutXY(m.Center);
                 // Below the axis the drawing is mirrored relative to the Z-X view.
                 var cw = (m.Kind == MoveKind.ArcCW) ^ (side < 0) ^ (job.Copy.DeterminantXY < 0) ^ _post.InvertArcs ^ mirrored;
-                var regs = new Dictionary<char, double> { ['X'] = x, ['Z'] = z, ['F'] = m.Feed };
+                var regs = new Dictionary<char, double> { ['X'] = x, ['Z'] = z, ['F'] = Feed(m) };
                 var cx = center.Y * side;
                 var fx = from.Y * side;
                 if (_doc.Machining.ArcCenterMode == ArcCenterMode.Absolute)

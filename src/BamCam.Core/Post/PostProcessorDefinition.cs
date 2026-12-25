@@ -159,6 +159,10 @@ public sealed class PostProcessorDefinition
     [Category("Lathe"), DisplayName("Spindle Speed Limit")] public string SpindleSpeedLimit { get; set; } = "G50 {$s}";
     /// <summary>Back to constant spindle speed after the operation. Register: S spindle speed of the operation.</summary>
     [Category("Lathe"), DisplayName("Constant Spindle Speed")] public string ConstantSpindleSpeed { get; set; } = "G97 {$s}";
+    [Category("Lathe"), DisplayName("Feed per Revolution"), Description("Switches to feeds per turn of the spindle for turning operations with a Feed per Revolution: G95, on some lathe controls (Fanuc G-code system A) G99. Empty = the control cannot do it; the feeds are then converted to feeds per minute.")]
+    public string FeedPerRevolution { get; set; } = "G95";
+    [Category("Lathe"), DisplayName("Feed per Minute"), Description("Back to feeds per minute after such an operation: G94, on some lathe controls (Fanuc G-code system A) G98.")]
+    public string FeedPerMinute { get; set; } = "G94";
     // ---- Plasma (used by plasma operations only) ----
     [Category("Plasma"), DisplayName("Torch On"), Description("Switches the torch on at the pierce point.")]
     public string TorchOn { get; set; } = "M3";
@@ -266,6 +270,7 @@ public sealed class PostProcessorDefinition
         yield return new PostProcessorDefinition
         {
             Name = "GRBL",
+            FeedPerRevolution = "",
             ToolChange = "",
             CannedCycleStart = "",
             CannedCycleEnd = "",

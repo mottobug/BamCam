@@ -108,6 +108,31 @@ internal static class TurningGenerators
         return sources.Count > 0 ? sources : null;
     }
 
+    /// <summary>
+    /// The generators put the feeds per revolution into the moves as they are: here they go to <see cref="Move.PerRevolution"/>,
+    /// and the feed becomes the one per minute at the spindle speed there (times, simulation, posts without G95).
+    /// </summary>
+    public static void PerRevolution(GenContext ctx, TurningOp op, Toolpath tp)
+    {
+        var axis = (ctx.Part?.MachiningOrigin.Point?.XY ?? ctx.Doc.Machining.MachiningOrigin.Point?.XY ?? Point2.Zero).Y;
+        void Convert(IList<Move> moves)
+        {
+            double? last = null;
+            for (var i = 0; i < moves.Count; i++)
+            {
+                var m = moves[i];
+                if (m.Programmed is List<Move> programmed) Convert(programmed);
+                if (!m.IsMotion) continue;
+                var radius = Math.Abs(m.To.Y - axis);
+                // With a constant cutting speed the speed goes with 1 / radius: the mean radius gives the exact time.
+                if (m.Feed > 0)
+                    moves[i] = m with { PerRevolution = m.Feed, Feed = m.Feed * op.SpindleSpeedAt((radius + (last ?? radius)) / 2, ctx.Doc.Units) };
+                last = radius;
+            }
+        }
+        Convert(tp.Moves);
+    }
+
     /// <summary>Facing passes from the stock end to the end face of the part, radially towards the axis.</summary>
     public static void Facing(GenContext ctx, LatheFacingOp op, Toolpath tp)
     {

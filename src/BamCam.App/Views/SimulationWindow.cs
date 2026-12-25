@@ -761,7 +761,8 @@ public sealed class SimulationWindow : Window
     {
         var p = move.To;
         var xyz = string.Format(CultureInfo.InvariantCulture, "X{0:0.###} Y{1:0.###} Z{2:0.###}", p.X, p.Y, p.Z);
-        var feed = move.Feed > 0 ? string.Format(CultureInfo.InvariantCulture, " F{0:0.#}", move.Feed) : "";
+        var feed = move.PerRevolution > 0 ? string.Format(CultureInfo.InvariantCulture, " G95 F{0:0.####}", move.PerRevolution)
+            : move.Feed > 0 ? string.Format(CultureInfo.InvariantCulture, " F{0:0.#}", move.Feed) : "";
         return move.Kind switch
         {
             MoveKind.Rapid => $"G0 {xyz}",
