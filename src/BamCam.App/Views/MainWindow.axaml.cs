@@ -560,6 +560,9 @@ public partial class MainWindow : Window
                         new ImageImportDialog(T("Trace Outlines"), _traceOptions, Services.ImageImport.LoadGray(image), Path.GetFileName(image)),
                     "script" => new ScriptEditorWindow(Core.Model.ScriptEntity.DefaultScript.Replace("Add(Circle(0, 0, 40));", "Add(Circle(0, 0, ));"),
                         t => (null, Core.Model.ScriptEntity.Runner!(t).Error)),
+                    // A new CAM style, shown for the kind of operation inspected.
+                    "style" => new StyleEditorWindow(new Core.Cam.CamStyleLibrary { Name = "Standard", Styles = { new Core.Cam.CamStyle { Name = "New" } } }, new Core.Cam.CamStyle { Name = "New" },
+                        readOnly: false, () => { }, _session.Inspected as Core.Cam.MachineOp),
                     "transform" => CreateNumericTransformWindow(),
                     "print" => NewPrintWindow(export: false, new PrintOptions { AutomaticDimensions = true }),
                     "resize" => ResizeDialog.Preview(Core.Cad.CadOps.Bounds(_session.Document.AllEntities())),

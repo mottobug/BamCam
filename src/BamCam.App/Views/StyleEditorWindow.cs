@@ -29,6 +29,13 @@ public sealed class StyleEditorWindow : Window
     private static readonly HashSet<string> NotInStyles =
         [nameof(MachineOp.Name), nameof(MachineOp.Enabled), nameof(MachineOp.PrimitiveIds), nameof(MachineOp.Style), nameof(MachineOp.Tag)];
 
+    /// <summary>
+    /// Turning: an operation sets its work plane itself, and the diameter (nose radius, blade width) comes with the tool;
+    /// one set in the style is shown, as it counts.
+    /// </summary>
+    private bool NotInTurningStyle(string name) =>
+        name == nameof(MachineOp.WorkPlane) || name == nameof(MachineOp.ToolDiameter) && _op.ToolDiameter.State == ParamState.Default;
+
     private readonly CamStyleLibrary _library;
     private readonly CamStyle _style;
     private readonly bool _readOnly;
@@ -43,7 +50,7 @@ public sealed class StyleEditorWindow : Window
     /// <summary>The kind of operation shown last, so that the next style opens with the same one.</summary>
     private static int _lastKind;
 
-    public StyleEditorWindow(CamStyleLibrary library, CamStyle style, bool readOnly, Action changed)
+    public StyleEditorWindow(CamStyleLibrary library, CamStyle style, bool readOnly, Action changed, MachineOp? showFor = null)
     {
         _library = library;
         _style = style;
@@ -56,13 +63,14 @@ public sealed class StyleEditorWindow : Window
         MinHeight = 300;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        _grid.PropertyFilter = p => !NotInStyles.Contains(p.Name);
+        _grid.PropertyFilter = p => !NotInStyles.Contains(p.Name) && !(_op is TurningOp && NotInTurningStyle(p.Name));
         _grid.ValueChanged += (_, _) => Store();
         _grid.IsEnabled = !readOnly;
 
         var kinds = Kinds.Select(k => k()).ToList();
         _kind.ItemsSource = kinds.Select(k => T(k.DisplayType)).ToList();
-        var first = Math.Clamp(_lastKind, 0, kinds.Count - 1);
+        var wanted = kinds.FindIndex(k => k.GetType() == showFor?.GetType());
+        var first = wanted >= 0 ? wanted : Math.Clamp(_lastKind, 0, kinds.Count - 1);
         _kind.SelectedIndex = first;
         _op = kinds[first];
         _kind.SelectionChanged += (_, _) =>

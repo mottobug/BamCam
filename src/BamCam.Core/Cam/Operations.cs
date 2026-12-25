@@ -217,6 +217,12 @@ public sealed class LatheOp : SurfaceSpeedTurningOp
     public override string XmlName => XsiType;
     public override string DisplayType => "Lathe";
 
+    /// <summary>The lead-in length of CamBam files is kept, but has no effect.</summary>
+    private protected override IEnumerable<string> AlsoHidden => [nameof(LatheLeadInLength)];
+
+    /// <summary>A contour drawn as single lines and arcs is one contour: each piece turned on its own is never meant.</summary>
+    private protected override bool JoinsShapes => true;
+
     [Param(41, "Depth")] public CamParam<double> DepthIncrement { get; set; } = new(0.25);
     [Param(70, "Lathe")] public CamParam<LatheCutDirection> LatheCutDirection { get; set; } = new(Cam.LatheCutDirection.RightHand);
     [Param(71, "Lathe")] public CamParam<double> LatheLeadInLength { get; set; } = new(0);

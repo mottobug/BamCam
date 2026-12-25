@@ -678,6 +678,11 @@ Special operations:
   shown in the simulation. Grooving blades can have a *Corner Radius* (0 = square corners); BamCam warns when the
   plunges are further apart than the flat of the blade and would leave ridges. Without an insert shape the tool is
   its nose radius, as before.
+  Turning operations and the values of a CAM style for them show only what has an effect in turning: no work plane (always XZ),
+  rotary index, start point and the like. Such a value set in a file is kept; one that would show in the G-code (another
+  work plane, *Rotary Index*) stays visible. The *Tool Diameter* (twice the nose radius, for grooving the blade width) comes
+  with the tool number; without a tool library it can be typed in the operation. A contour drawn as single lines and arcs
+  is turned as one when their ends meet (within 0.001).
   After a **facing** operation in the same part (switched on, above the Lathe operation, up to the end of the profile)
   roughing leaves out the passes below the radius of the profile at its end: the material in front of the face is gone.
   They stay when facing leaves more material than the *Roughing Clearance* of the Lathe operation, or inside its *Inner

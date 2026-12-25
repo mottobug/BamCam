@@ -14,6 +14,33 @@ public abstract class TurningOp : MachineOp
         ToolProfile = new(Cam.ToolProfile.Lathe);
     }
 
+    /// <summary>
+    /// Values of milling that do nothing in turning, and those that are always the same: the work plane is XZ, the tool
+    /// profile comes with the tool, and pieces of a contour are always joined (<see cref="MachineOp.JoinsShapes"/>).
+    /// </summary>
+    private static readonly string[] NotForTurning =
+    [
+        nameof(OptimisationMode), nameof(MaxCrossoverDistance), nameof(StartPoint), nameof(JoinShapes), nameof(SpindleRange), nameof(ToolProfile),
+    ];
+
+    /// <summary>Further parameters without effect in this kind of turning.</summary>
+    private protected virtual IEnumerable<string> AlsoHidden => [];
+
+    /// <summary>
+    /// A value that would show in the G-code although it is of no use here (another work plane, turning the rotary axis,
+    /// set in the file) stays visible, so that it can be found and taken back.
+    /// </summary>
+    public override IReadOnlySet<string> HiddenParameters
+    {
+        get
+        {
+            HashSet<string> hidden = [.. NotForTurning, .. AlsoHidden];
+            if (WorkPlane.Value == Cam.WorkPlane.XZ) hidden.Add(nameof(WorkPlane));
+            if (!RotaryIndex.Value) hidden.UnionWith([nameof(RotaryIndex), nameof(IndexAngle)]);
+            return hidden;
+        }
+    }
+
     [Param(20, "Feedrates"), DisplayName("Feed per Revolution"),
      Description("Feed in drawing units per turn of the spindle, as the makers of inserts give it (e.g. 0.2 mm); 0 = Cut Feedrate per minute. Output with G95, which needs a spindle encoder; a post processor without it gets the feed per minute. CamBam ignores it and uses the Cut Feedrate.")]
     public CamParam<double> FeedPerRevolution { get; set; } = new(0);
@@ -77,6 +104,7 @@ public sealed class LatheFacingOp : SurfaceSpeedTurningOp
 {
     public override string XmlName => "BamCamLatheFacing";
     public override string DisplayType => "Lathe Facing";
+    private protected override IEnumerable<string> AlsoHidden => [nameof(RoughingFinishing), nameof(PlungeFeedrate), nameof(PlungeFeedPerRevolution)];
 
     [Param(41, "Depth"), Description("Axial (Z) step between facing passes.")]
     public CamParam<double> DepthIncrement { get; set; } = new(0.5);
@@ -94,6 +122,7 @@ public sealed class LatheGrooveOp : SurfaceSpeedTurningOp
 {
     public override string XmlName => "BamCamLatheGroove";
     public override string DisplayType => "Lathe Grooving";
+    private protected override IEnumerable<string> AlsoHidden => [nameof(RoughingFinishing)];
 
     [Param(41, "Depth"), Description("Radial depth per peck; 0 = plunge to the bottom in one go.")]
     public CamParam<double> DepthIncrement { get; set; } = new(1);
@@ -117,8 +146,9 @@ public sealed class LatheThreadOp : TurningOp
 {
     public override string XmlName => "BamCamLatheThread";
     public override string DisplayType => "Lathe Threading";
-    public override IReadOnlySet<string> HiddenParameters => PitchIsTheFeed;
-    private static readonly HashSet<string> PitchIsTheFeed = [nameof(FeedPerRevolution), nameof(PlungeFeedPerRevolution)];
+    /// <summary>The pitch is the feed, and the depth is that of the thread.</summary>
+    private protected override IEnumerable<string> AlsoHidden =>
+        [nameof(FeedPerRevolution), nameof(PlungeFeedPerRevolution), nameof(CutFeedrate), nameof(PlungeFeedrate), nameof(RoughingFinishing), nameof(RoughingClearance)];
 
     [Param(70, "Thread"), Description("Thread pitch (distance per turn).")]
     public CamParam<double> Pitch { get; set; } = new(1.5);
@@ -153,8 +183,9 @@ public sealed class LatheDrillOp : TurningOp
 {
     public override string XmlName => "BamCamLatheDrill";
     public override string DisplayType => "Lathe Drilling";
-    public override IReadOnlySet<string> HiddenParameters => Hidden;
-    private static readonly HashSet<string> Hidden = [.. NoShapesToJoin, nameof(PlungeFeedPerRevolution)];
+    /// <summary>Drilled with the plunge feed (or the feed per revolution).</summary>
+    private protected override IEnumerable<string> AlsoHidden =>
+        [nameof(PlungeFeedPerRevolution), nameof(CutFeedrate), nameof(RoughingFinishing), nameof(RoughingClearance)];
 
     [Param(70, "Drilling"), DisplayName("Peck Distance"), Description("Depth per peck with full retract; 0 = drill in one go.")]
     public CamParam<double> PeckDistance { get; set; } = new(0);

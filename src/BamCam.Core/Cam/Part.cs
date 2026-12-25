@@ -404,6 +404,9 @@ public abstract class MachineOp
         return sketch.ChosenPaths(Contours.Where(c => c.Entity == entity.Id).Select(c => c.Key));
     }
 
+    /// <summary>Whether open shapes whose ends meet are machined as one.</summary>
+    private protected virtual bool JoinsShapes => JoinShapes.Value;
+
     /// <summary>
     /// The shapes this operation machines, in drawing coordinates (without <see cref="MOPTransform"/>), each with the
     /// drawing object it comes from, in the order of <see cref="PrimitiveIds"/>. With <see cref="JoinShapes"/> open
@@ -425,7 +428,7 @@ public abstract class MachineOp
             foreach (var p in PathsOf(e)) all.Add((e, p));
             if (all.Count == before && e is Model.SketchEntity && Contours.Any(c => c.Entity == id)) lostOutlines?.Invoke(id);
         }
-        if (!JoinShapes.Value) return all;
+        if (!JoinsShapes) return all;
 
         var open = Enumerable.Range(0, all.Count).Where(i => !all[i].Path.Closed && all[i].Path.SegmentCount > 0).ToList();
         var joined = new Dictionary<int, Path2>();
