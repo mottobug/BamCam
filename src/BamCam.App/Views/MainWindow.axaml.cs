@@ -36,6 +36,7 @@ public partial class MainWindow : Window
         View.Session = _session;
 
         _session.Message += (_, m) => Log(m);
+        _session.ToolpathsChanged += (_, _) => ShowToolpathsInTree();
         _session.Changed += (_, _) => OnDocumentChanged();
         _session.DocumentReplaced += (_, _) => OnDocumentReplaced();
         _session.SelectionChanged += (_, _) =>

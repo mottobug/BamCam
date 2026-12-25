@@ -119,10 +119,26 @@ internal static class LatheGenerator
                 // Face: across from the outside of the stock (its radius).
                 var zMax = (face ? ctx.StockSurface : stock.IsEmpty ? pts.Max(p => p.X) + d : stock.PMax.X) + r;
                 var ring = blocked ?? ExactOutline(profile, outline, d);
+                // The end face made by a facing operation before: below the radius of the profile there, the passes from the
+                // stock end would only take off what is gone already.
+                var faced = face ? null : FacedEnd.Before(ctx.Doc, op);
+                tp.FacedEnd = faced;
+                var endZ = pts.Max(p => p.X);
+                var endX = pts.Where(p => p.X > endZ - 1e-3).Max(p => p.Y);
+                bool Gone(double tip)
+                {
+                    if (faced is not { } f || f.Z > endZ + clearance + 0.01 || tip > endX + clearance - 1e-9) return false;
+                    // The radii that the pass would take off.
+                    var (inner, outer) = bore ? (k - tip - increment, k - Math.Max(0, tip)) : (Math.Max(0, tip), tip + increment);
+                    return inner > f.InnerRadius - 1e-6 && outer < f.OuterRadius + 1e-6;
+                }
                 for (var tip = stockSurface - increment; tip + r > 1e-9; tip -= increment)
                 {
                     foreach (var (from, to) in FreeIntervals(ring, tip + r, zMin, zMax, dir))
+                    {
+                        if (Math.Max(from, to) > zMax - 1e-9 && Gone(tip)) continue;
                         moves.StraightPass(from, to, tip, approach, leadOut);
+                    }
                 }
             }
             if (op.NoseCompensation.Value == NoseCompensation.Machine)

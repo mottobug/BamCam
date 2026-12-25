@@ -98,6 +98,9 @@ public sealed class Toolpath
 
     public List<string> Warnings { get; } = [];
 
+    /// <summary>Turning: the end face that the passes were left out for; the toolpath is out of date when it changes.</summary>
+    public FacedEnd? FacedEnd { get; set; }
+
     /// <summary>Holding tabs applied by the generator (profiles only), for display and editing.</summary>
     public List<HoldingTab> TabPlacements { get; } = [];
 

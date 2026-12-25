@@ -659,6 +659,11 @@ Special operations:
   shown in the simulation. Grooving blades can have a *Corner Radius* (0 = square corners); BamCam warns when the
   plunges are further apart than the flat of the blade and would leave ridges. Without an insert shape the tool is
   its nose radius, as before.
+  After a **facing** operation in the same part (switched on, above the Lathe operation, up to the end of the profile)
+  roughing leaves out the passes below the radius of the profile at its end: the material in front of the face is gone.
+  They stay when facing leaves more material than the *Roughing Clearance* of the Lathe operation, or inside its *Inner
+  Radius*. When the facing is switched off, moved or changed, the toolpath of the Lathe operation is removed and made anew
+  with the next *Generate Toolpaths* or G-code.
   **Contours in the front face** (an O-ring or V groove, a step, a profile that ends at a bore): set *Turning
   Direction* of the Lathe operation to *Face*. Draw the face profile from its inner end (the bore, or the axis) to the
   outside of the stock. Roughing then cuts passes across the face, stepping into the part along Z by *Depth Increment*

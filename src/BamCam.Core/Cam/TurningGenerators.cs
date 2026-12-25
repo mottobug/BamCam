@@ -1,5 +1,6 @@
 using BamCam.Core.Geometry;
 using BamCam.Core.Localization;
+using BamCam.Core.Model;
 
 namespace BamCam.Core.Cam;
 
@@ -37,6 +38,32 @@ internal sealed class LatheFrame
 
     /// <summary>Stock end in lathe Z (the stock of turned parts is given around the machining origin), or null.</summary>
     public static double? StockEnd(GenContext ctx) => ctx.Stock.IsEmpty ? null : ctx.Stock.PMax.X;
+}
+
+/// <summary>The end face of a turned part as a facing operation leaves it: its lathe Z, and the radii it is flat between.</summary>
+public readonly record struct FacedEnd(double Z, double InnerRadius, double OuterRadius)
+{
+    /// <summary>The end face made by the enabled facing operations before an operation in its part, or null.</summary>
+    public static FacedEnd? Before(CadDocument doc, MachineOp op)
+    {
+        FacedEnd? result = null;
+        var part = doc.Parts.FirstOrDefault(p => p.Operations.Contains(op));
+        foreach (var facing in (part?.Operations ?? []).TakeWhile(o => o != op).OfType<LatheFacingOp>().Where(o => o.Enabled))
+        {
+            var ctx = new GenContext(doc, facing);
+            var sources = ctx.SourcePaths().Select(s => s.Path).Where(p => p.Count >= 1).ToList();
+            if (sources.Count == 0) continue;
+            var z = LatheFrame.For(ctx, sources).Extent(sources).ZMax + Math.Max(0, facing.RoughingClearance.Value);
+            if (result is { } r && r.Z <= z) continue;
+            result = new FacedEnd(z, Math.Max(0, facing.InnerRadius.Value), ctx.StockSurface + 1);
+        }
+        return result;
+    }
+
+    /// <summary>Whether a turning toolpath was made for another end face than the facing operations leave now.</summary>
+    public static bool IsOutdated(CadDocument doc, MachineOp op, Toolpath toolpath) =>
+        op is LatheOp { RoughingFinishing.Value: RoughingFinishing.Roughing, TurningDirection.Value: TurningDirection.Longitudinal }
+        && toolpath.Moves.Count > 0 && toolpath.FacedEnd != Before(doc, op);
 }
 
 /// <summary>Move output in lathe coordinates (Z, X radius) converted to drawing coordinates.</summary>

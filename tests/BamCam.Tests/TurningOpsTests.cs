@@ -49,6 +49,86 @@ public class TurningOpsTests
         Assert.True(Lathe(tp).Where(m => m.Kind == MoveKind.Feed).All(m => m.Z >= -1e-9), "never cuts into the part");
     }
 
+    private static (CadDocument Doc, LatheFacingOp Facing, LatheOp Turning) FacedAndTurned()
+    {
+        // Radius 5 at the end, a shoulder to 8 at Z -20; bar of radius 10, standing out 2.
+        var (doc, shape) = Drawing(new(-30, 8), new(-20, 8), new(-20, 5), new(0, 5));
+        doc.Machining.Stock = new Stock { PMin = new Point3(-40, -10, -10), PMax = new Point3(2, 10, 10) };
+        var facing = Add(doc, shape, new LatheFacingOp());
+        var turning = Add(doc, shape, new LatheOp());
+        turning.DepthIncrement.Set(1);
+        return (doc, facing, turning);
+    }
+
+    /// <summary>Radii of the roughing passes (long cuts along Z from the end of the stock).</summary>
+    private static List<double> Passes(CadDocument doc, LatheOp op)
+    {
+        var moves = Lathe(ToolpathGenerator.Generate(doc, op));
+        return moves.Zip(moves.Skip(1)).Where(p => p.Second.Kind == MoveKind.Feed && Math.Abs(p.First.Z - 2) < 1e-9 && p.Second.Z < 1.9)
+            .Select(p => Math.Round(p.Second.X, 6)).ToList();
+    }
+
+    [Fact]
+    public void Turning_after_facing_leaves_out_the_passes_in_front_of_the_face()
+    {
+        var (doc, facing, turning) = FacedAndTurned();
+        double[] needed = [9, 8, 7, 6, 5];
+        double[] all = [9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
+        Assert.Equal(needed, Passes(doc, turning));
+
+        // The contour pass is the same as without facing.
+        var with = Lathe(ToolpathGenerator.Generate(doc, turning));
+        facing.Enabled = false;
+        var without = Lathe(ToolpathGenerator.Generate(doc, turning));
+        Assert.Equal(all, Passes(doc, turning));
+        Assert.Equal(without.TakeLast(5), with.TakeLast(5));
+        facing.Enabled = true;
+
+        // More left by the facing than turning may leave; then as much.
+        facing.RoughingClearance.Set(0.3);
+        Assert.Equal(all, Passes(doc, turning));
+        turning.RoughingClearance.Set(0.3);
+        Assert.Equal([9, 8, 7, 6], Passes(doc, turning));
+        facing.RoughingClearance.Set(0);
+        turning.RoughingClearance.Set(0);
+
+        // A core left inside the inner radius is still turned off.
+        facing.InnerRadius.Set(2);
+        Assert.Equal([9, 8, 7, 6, 5, 1, 0], Passes(doc, turning));
+        facing.InnerRadius.Set(0);
+
+        // Facing after turning is no facing before it.
+        doc.ActivePart.Operations.Move(0, 1);
+        Assert.Equal(all, Passes(doc, turning));
+    }
+
+    [Fact]
+    public void A_turning_toolpath_goes_when_the_facing_before_it_changes()
+    {
+        var (doc, facing, turning) = FacedAndTurned();
+        var session = new BamCam.App.Services.DocumentSession(doc);
+        void Generate()
+        {
+            foreach (var op in doc.ActivePart.Operations) session.SetToolpath(op, ToolpathGenerator.Generate(doc, op));
+        }
+        Generate();
+        session.Execute("other", () => facing.Name = "face");
+        Assert.True(session.Toolpaths.ContainsKey(turning));
+        session.Execute("off", () => facing.Enabled = false);
+        Assert.False(session.Toolpaths.ContainsKey(turning));
+        facing.Enabled = true;
+        Generate();
+        Assert.True(session.Toolpaths.ContainsKey(turning));
+        facing.RoughingClearance.Set(0.5);
+        session.NotifyChanged();
+        Assert.False(session.Toolpaths.ContainsKey(turning));
+        // A finishing pass does not depend on the facing.
+        turning.RoughingFinishing.Set(RoughingFinishing.Finishing);
+        Generate();
+        session.Execute("off", () => facing.Enabled = false);
+        Assert.True(session.Toolpaths.ContainsKey(turning));
+    }
+
     [Fact]
     public void Grooving_plunges_side_by_side_with_pecks_and_cleans_the_bottom()
     {

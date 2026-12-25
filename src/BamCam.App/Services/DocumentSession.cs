@@ -138,6 +138,7 @@ public sealed class DocumentSession
         }
         Document.NotifyChanged();
         PruneSelection();
+        DropOutdatedToolpaths();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -159,6 +160,7 @@ public sealed class DocumentSession
         action();
         Document.NotifyChanged();
         PruneSelection();
+        DropOutdatedToolpaths();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -166,6 +168,7 @@ public sealed class DocumentSession
     public void NotifyChanged()
     {
         Document.NotifyChanged();
+        DropOutdatedToolpaths();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -265,7 +268,19 @@ public sealed class DocumentSession
     {
         if (path == null) Toolpaths.Remove(op);
         else Toolpaths[op] = path;
+        DropOutdatedToolpaths(silent: true);
         ToolpathsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Turning leaves out the passes that a facing operation before it makes needless: without that facing (switched off,
+    /// moved, changed) its toolpath would cut into the full material, so it goes and is made anew.
+    /// </summary>
+    private void DropOutdatedToolpaths(bool silent = false)
+    {
+        var outdated = Toolpaths.Where(t => FacedEnd.IsOutdated(Document, t.Key, t.Value)).Select(t => t.Key).ToList();
+        foreach (var op in outdated) Toolpaths.Remove(op);
+        if (outdated.Count > 0 && !silent) ToolpathsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void ClearToolpaths()

@@ -98,6 +98,15 @@ public partial class MainWindow
         SyncTreeSelection();
     }
 
+    /// <summary>Operations with a toolpath are bold: brought up to date when toolpaths come or go, without building the tree again.</summary>
+    private void ShowToolpathsInTree()
+    {
+        foreach (var (tag, item) in _treeItems)
+            if (tag is MachineOp op && item.Header is StackPanel header)
+                foreach (var text in header.Children.OfType<TextBlock>())
+                    text.FontWeight = _session.Toolpaths.ContainsKey(op) ? FontWeight.SemiBold : FontWeight.Normal;
+    }
+
     /// <summary>An operation just created: selected in the tree until the selection in the drawing changes (issue 26).</summary>
     private object? _treeFocus;
 
