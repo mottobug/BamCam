@@ -541,6 +541,16 @@ public partial class MainWindow : Window
                 {
                     "plugins" => new PluginManagerWindow(_plugins, _settings.Plugins),
                     "speeds" => (Window?)NewTurningSpeedsWindow()?.Window ?? NewSpeedsFeedsWindow().Window,
+                    // The properties in full height, with --find "words" searched for.
+                    "properties" => new Window
+                    {
+                        Title = "Properties", Width = 330, Height = 900,
+                        Content = new Controls.PropertyGrid
+                        {
+                            ViewSettings = () => _settings.PropertyView, SelectedObject = Properties.SelectedObject,
+                            SearchText = options.GetValueOrDefault("--find", ""),
+                        },
+                    },
                     "simulation" => SimulationForDiagnostics(),
                     "color" => ColorDialog.Preview(Core.Model.RgbColor.DefaultLayer),
                     "language" => new LanguageEditorWindow(Path.Combine(Services.SystemLibrary.SystemFolder, "lang"), Core.Localization.Tr.Language, Core.Localization.Tr.Language),

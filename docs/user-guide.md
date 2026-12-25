@@ -509,6 +509,10 @@ Everything can be undone with `Ctrl+Z`.
    part's, else the machining options'. Without any tool library (Default-mm or Default-in, as on a computer without
    CamBam) BamCam offers to create one. The small button beside a parameter (D = Default, V = typed value,
    A = calculated) sets it back to Default.
+   **Fewer values at a time:** a click on the heading of a group in the properties (*Lead Moves*, *G-Code*, ...) folds
+   it up, another click opens it. A group closed for one operation is closed for all, and BamCam remembers it. The *?*
+   shows or hides a search field together with the description of the values at the bottom: the search finds a value by
+   words of its name or group, also in a closed group; `Esc` clears it.
    **Same settings for another operation:** right-click the operation ▸ *Copy*, then right-click the other one ▸
    *Paste Format* (or select it and press `Ctrl+Shift+V`). It takes all values with their state (default or typed),
    but keeps its name, its objects and, for plasma, its start points of the shapes. Both must be of the same type;

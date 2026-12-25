@@ -174,6 +174,9 @@ public sealed class AppSettings
     /// <summary>Align dialog: the objects moved as one block (their places to each other kept).</summary>
     [Browsable(false)] public bool AlignTogether { get; set; }
 
+    /// <summary>How the properties are shown (closed groups, search field and description).</summary>
+    [Browsable(false)] public PropertyViewSettings PropertyView { get; set; } = new();
+
     /// <summary>Last inputs of File ▸ Print and the PDF export.</summary>
     [Browsable(false)] public PrintOptions Print { get; set; } = new();
 
@@ -280,6 +283,8 @@ public sealed class AppSettings
         RecentFiles ??= [];
         Plugins ??= [];
         SpeedsFeeds ??= new();
+        PropertyView ??= new();
+        PropertyView.ClosedGroups ??= [];
         ApprovedPostBuildCommands ??= [];
         ApprovedScripts ??= [];
         Language = (Language ?? "").Trim().ToLowerInvariant();
@@ -355,6 +360,16 @@ public sealed class AppSettings
         ObjectSnap = v.ObjectSnapKinds;
         RotationMode = v.RotationMode;
     }
+}
+
+/// <summary>How the properties are shown.</summary>
+public sealed class PropertyViewSettings
+{
+    /// <summary>The search field and the description of the values are shown (the question mark).</summary>
+    [Browsable(false)] public bool SearchAndHelp { get; set; }
+
+    /// <summary>Groups folded up: the category for operations, "type/category" for other objects.</summary>
+    [Browsable(false)] public HashSet<string> ClosedGroups { get; set; } = [];
 }
 
 /// <summary>Machine limits and the last material of the speeds and feeds calculator.</summary>

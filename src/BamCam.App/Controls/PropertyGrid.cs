@@ -27,7 +27,7 @@ public sealed partial class PropertyGrid : DockPanel
     /// <summary>Width of the expanded vertical scroll bar, kept free at the right of the rows when it is shown.</summary>
     private const double ScrollBarWidth = 14;
     private readonly TextBlock _help = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4), FontSize = 11 };
-    private readonly TextBlock _title = new() { FontWeight = FontWeight.SemiBold, Margin = new Thickness(4, 2) };
+    private readonly TextBlock _title = new() { TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = FontWeight.SemiBold, Margin = new Thickness(4, 2) };
     private readonly ToggleButton _sortToggle = new() { Content = "A-Z", Padding = new Thickness(4, 0), MinHeight = 20, FontSize = 11 };
     private readonly ToggleButton _helpToggle = new() { Content = "?", Padding = new Thickness(6, 0), MinHeight = 20, IsChecked = true, FontSize = 11 };
     private readonly Border _helpPanel;
@@ -82,6 +82,10 @@ public sealed partial class PropertyGrid : DockPanel
         bar.Children.Add(_title);
         SetDock(bar, Dock.Top);
         Children.Add(bar);
+        BuildFilterBar();
+        var filterBack = new Border { Child = _filterBar, Background = BarBrush };
+        SetDock(filterBack, Dock.Top);
+        Children.Add(filterBack);
 
         _helpPanel = new Border
         {
@@ -480,7 +484,9 @@ public sealed partial class PropertyGrid : DockPanel
     private void Rebuild()
     {
         _rows.Children.Clear();
+        _shownKeys.Clear();
         _help.Text = "";
+        UpdateFilterBar();
         if (_target == null)
         {
             _title.Text = "";
@@ -504,6 +510,7 @@ public sealed partial class PropertyGrid : DockPanel
         };
 
         var nodes = NodesFor(_target, 0, "", null).ToList();
+        if (Searching) nodes = nodes.Where(Found).ToList();
         if (_sortToggle.IsChecked == true)
         {
             foreach (var n in nodes.OrderBy(n => n.Display)) AddNode(n);
@@ -518,15 +525,13 @@ public sealed partial class PropertyGrid : DockPanel
                 .Select(g => g.OrderBy(x => x.Node.Order ?? -1).ThenBy(x => x.Index).Select(x => x.Node).ToList());
             foreach (var group in groups)
             {
-                _rows.Children.Add(new Border
-                {
-                    Background = new SolidColorBrush(Color.FromRgb(0xE4, 0xE4, 0xE4)),
-                    Padding = new Thickness(4, 2),
-                    Child = new TextBlock { Text = group[0].Category, FontWeight = FontWeight.SemiBold },
-                });
+                AddHeading(group[0].Category, group[0].CategoryKey);
+                if (IsClosed(group[0].CategoryKey)) continue;
                 foreach (var n in group) AddNode(n);
             }
         }
+        if (Searching && _shownKeys.Count == 0)
+            _rows.Children.Add(new TextBlock { Text = Tr.T("No value with these words."), Margin = new Thickness(6), Foreground = Brushes.Gray, TextWrapping = TextWrapping.Wrap });
     }
 
     /// <summary>
@@ -553,6 +558,7 @@ public sealed partial class PropertyGrid : DockPanel
     private void AddNode(Node node, string? inactive = null)
     {
         inactive = node.Inactive ?? inactive;
+        _shownKeys.Add(node.Key);
         var row = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions($"{NameColumnWidth},*"),
@@ -563,7 +569,7 @@ public sealed partial class PropertyGrid : DockPanel
 
         if (node.IsComposite)
         {
-            var expanded = _expanded.Contains(node.Key);
+            var expanded = IsOpen(node);
             var toggle = new Button
             {
                 Content = expanded ? "−" : "+", Padding = new Thickness(0), Width = 14, Height = 14, MinHeight = 14, MinWidth = 14,
@@ -623,7 +629,7 @@ public sealed partial class PropertyGrid : DockPanel
             BorderThickness = new Thickness(0, 0, 0, 1),
         });
 
-        if (node.IsComposite && _expanded.Contains(node.Key) && node.Get() is { } value)
+        if (node.IsComposite && IsOpen(node) && node.Get() is { } value)
         {
             Action<object>? replace = node.Set == null ? null : v => Apply(node, v);
             foreach (var child in NodesFor(value, node.Depth + 1, node.Key + ".", replace)) AddNode(child, inactive);

@@ -2824,5 +2824,8 @@
   "Turning Feed": "Avance en tournage",
   "Turning Material": "Matière en tournage",
   "Turning Max Rpm": "Vitesse de rotation maximale en tournage",
-  "Turning Speed": "Vitesse de coupe en tournage"
+  "Turning Speed": "Vitesse de coupe en tournage",
+  "Show or hide the search field and the description of the values.": "Afficher ou masquer le champ de recherche et la description des valeurs.",
+  "Show only the values with these words in their name or group, also those of closed groups. Esc clears the search.": "N'affiche que les valeurs dont le nom ou le groupe contient ces mots, même dans les groupes repliés. Échap efface la recherche.",
+  "No value with these words.": "Aucune valeur avec ces mots."
 }

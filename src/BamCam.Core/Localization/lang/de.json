@@ -2846,5 +2846,8 @@
   "Turning Feed": "Vorschub beim Drehen",
   "Turning Material": "Material beim Drehen",
   "Turning Max Rpm": "Maximale Drehzahl beim Drehen",
-  "Turning Speed": "Schnittgeschwindigkeit beim Drehen"
+  "Turning Speed": "Schnittgeschwindigkeit beim Drehen",
+  "Show or hide the search field and the description of the values.": "Suchfeld und Beschreibung der Werte ein- oder ausblenden.",
+  "Show only the values with these words in their name or group, also those of closed groups. Esc clears the search.": "Zeigt nur die Werte mit diesen Wörtern im Namen oder in der Gruppe, auch aus zugeklappten Gruppen. Esc leert die Suche.",
+  "No value with these words.": "Kein Wert mit diesen Wörtern."
 }

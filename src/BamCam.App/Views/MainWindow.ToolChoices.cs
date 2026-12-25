@@ -32,6 +32,8 @@ public partial class MainWindow
             var turned = parts.SelectMany(p => p.Operations).OfType<TurningOp>().Any();
             return Stock.Shows(property, turned);
         };
+        Properties.ViewSettings = () => _settings.PropertyView;
+        Properties.ViewSettingsChanged += (_, _) => SaveSettings();
         Properties.AutoValue = (target, property) => target is MachineOp op ? op.AutoValue(_session.Document, property) : null;
         Properties.DynamicChoices = (target, property) =>
         {
