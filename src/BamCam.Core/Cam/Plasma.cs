@@ -251,6 +251,30 @@ internal static class PlasmaGenerator
         return false;
     }
 
+    /// <summary>
+    /// Open lines that are hardly meant so: very short ones, left over from an import (each is pierced on its own), and any
+    /// with Kerf Side Inside or Outside, which only closed shapes have. They are cut all the same, on the line.
+    /// </summary>
+    private static void CheckOpenLines(PlasmaOp op, List<(Entity Entity, Path2 Path)> sources, Toolpath tp)
+    {
+        var open = sources.Where(s => !s.Path.Closed).Select(s => (s.Entity.Id, s.Path, Short: s.Path.Length < 2 * op.KerfWidth.Value)).ToList();
+        static string List(IEnumerable<string> items)
+        {
+            var all = items.Distinct().ToList();
+            return string.Join(", ", all.Take(10)) + (all.Count > 10 ? " ..." : "");
+        }
+        var shorts = open.Where(o => o.Short).ToList();
+        if (shorts.Count > 0)
+            tp.Warnings.Add(Localization.Tr.F("{0}: {1} very short open line(s), shorter than twice the kerf width, probably left over from drawing or import: {2}. The torch pierces for each of them; delete them or take them out of the operation.",
+                op.Name, shorts.Count, List(shorts.Select(o => $"{o.Id}"))));
+        if (op.KerfSide.Value is not (PlasmaKerfSide.Inside or PlasmaKerfSide.Outside)) return;
+        var lines = open.Where(o => !o.Short).ToList();
+        if (lines.Count > 0)
+            tp.Warnings.Add(Localization.Tr.F("{0}: open line(s) cut on the line, without kerf offset and lead moves, as Kerf Side {1} needs closed shapes. Object (distance from start to end): {2}.",
+                op.Name, Localization.Tr.T(op.KerfSide.Value.ToString()),
+                List(lines.Select(o => $"{o.Id} ({Fmt(Point2.Distance(o.Path.StartPoint.XY, o.Path.EndPoint.XY))})"))));
+    }
+
     private static string Fmt(double v) =>v.ToString("0.####", Localization.Tr.Culture);
 
     public static void Generate(GenContext ctx, PlasmaOp op, Toolpath tp)
@@ -265,6 +289,7 @@ internal static class PlasmaGenerator
         var sourcesWithEntity = ctx.SourcePaths().Where(s => s.Path.SegmentCount > 0).ToList();
         var sources = sourcesWithEntity.Select(s => s.Path).ToList();
         var closed = sources.Where(p => p.Closed).ToList();
+        CheckOpenLines(op, sourcesWithEntity, tp);
 
         var starts = op.ReadShapeStarts();
         var cuts = new List<Cut>();

@@ -263,6 +263,7 @@ public partial class MainWindow
             Item("_Break at Points", BreakAtPoints),
             Item("_Arc Fit...", () => _ = ArcFitPolylines()),
             Item("Remove _Overlaps", RemoveOverlaps),
+            Item("Re_pair...", () => _ = RepairPolylines()),
             Item("_Fillet / Chamfer", FilletChamfer)),
         Sub("Sur_face",
             Item("Turn Face _Up", TurnFaceUp),

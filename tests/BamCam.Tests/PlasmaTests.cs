@@ -308,4 +308,29 @@ public class PlasmaTests
         Assert.Equal(2, plasma.KerfWidth.Value, 9);
         Assert.Equal(SpindleDirection.Off, plasma.SpindleDirection.Value);
     }
+
+    /// <summary>An outline left open was cut on the line without a word, however Kerf Side was set; so were import leftovers.</summary>
+    [Fact]
+    public void Open_lines_with_a_kerf_side_and_very_short_ones_are_reported()
+    {
+        var (doc, op) = Plate(o => o.KerfSide.Set(PlasmaKerfSide.Inside));
+        Assert.Empty(ToolpathGenerator.Generate(doc, op).Warnings);
+        // Kerf 2: a nearly closed outline, and a line of 3.9 (shorter than twice the kerf).
+        var open = doc.AddEntity(new PolylineEntity(Path2.FromPoints([new(100, 0), new(140, 0), new(140, 40), new(100, 0.5)], closed: false)));
+        var rest = doc.AddEntity(new PolylineEntity(Path2.FromPoints([new(200, 0), new(203.9, 0)], closed: false)));
+        op.PrimitiveIds.AddRange([open.Id, rest.Id]);
+        var tp = ToolpathGenerator.Generate(doc, op);
+        Assert.Equal(2, tp.Warnings.Count);
+        Assert.Contains($": {rest.Id}.", tp.Warnings[0]);
+        Assert.Matches($@"{open.Id} \(0[.,]5\)", tp.Warnings[1]);
+        Assert.DoesNotContain($"{rest.Id} (", tp.Warnings[1]);
+        // Still cut.
+        Assert.Equal(4, Cuts(tp).Count);
+        // Automatic and On Line: open lines are meant to be cut on the line; the leftover is reported all the same.
+        foreach (var side in new[] { PlasmaKerfSide.Automatic, PlasmaKerfSide.OnLine })
+        {
+            op.KerfSide.Set(side);
+            Assert.Contains($": {rest.Id}.", Assert.Single(ToolpathGenerator.Generate(doc, op).Warnings));
+        }
+    }
 }

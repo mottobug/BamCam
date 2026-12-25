@@ -2859,5 +2859,21 @@
   "[type a number = that many copies]": "[Zahl tippen = so viele Kopien]",
   "Each copy is moved, turned and scaled once more than the one before: a row or an arc of copies.": "Jede Kopie wird einmal mehr verschoben, gedreht und skaliert als die vorige: eine Reihe oder ein Bogen aus Kopien.",
   "Show clamps": "Spannmittel anzeigen",
-  "Shows the closed outlines on layers marked as clamps, up to their clamp height. They are not cut.": "Zeigt die geschlossenen Umrisse auf Layern, die als Spannmittel markiert sind, bis zur eingestellten Höhe der Spannmittel. Sie werden nicht gefräst."
+  "Shows the closed outlines on layers marked as clamps, up to their clamp height. They are not cut.": "Zeigt die geschlossenen Umrisse auf Layern, die als Spannmittel markiert sind, bis zur eingestellten Höhe der Spannmittel. Sie werden nicht gefräst.",
+  "{0}: {1} very short open line(s), shorter than twice the kerf width, probably left over from drawing or import: {2}. The torch pierces for each of them; delete them or take them out of the operation.": "{0}: {1} sehr kurze offene Linie(n), kürzer als die doppelte Schnittfugenbreite, vermutlich Reste vom Zeichnen oder Importieren: {2}. Der Brenner zündet für jede davon; löschen Sie sie oder nehmen Sie sie aus der Bearbeitung.",
+  "{0}: open line(s) cut on the line, without kerf offset and lead moves, as Kerf Side {1} needs closed shapes. Object (distance from start to end): {2}.": "{0}: Offene Linie(n) werden auf der Linie geschnitten, ohne Ausgleich der Schnittfugenbreite und ohne An- und Abfahren, denn Schnittfugenseite {1} braucht geschlossene Formen. Objekt (Abstand von Anfang zu Ende): {2}.",
+  "Re_pair...": "Re_parieren...",
+  "Repair": "Reparieren",
+  "Largest gap or deviation to repair:": "Größte Lücke oder Abweichung, die repariert wird:",
+  "Repair: select the objects first.": "Reparieren: Wählen Sie zuerst die Objekte aus.",
+  "Repair: nothing to repair within {0}.": "Reparieren: Innerhalb von {0} gibt es nichts zu reparieren.",
+  "{0} repeated point(s) removed": "{0} doppelte(r) Punkt(e) entfernt",
+  "{0} piece(s) drawn twice removed": "{0} doppelt gezeichnete(s) Stück(e) entfernt",
+  "closed": "geschlossen",
+  "Repair: object {0}: {1}.": "Reparieren: Objekt {0}: {1}.",
+  "Repair: {0} leftover(s) deleted (tiny, or lying on another object): {1}.": "Reparieren: {0} Reststück(e) gelöscht (winzig oder auf einem anderen Objekt liegend): {1}.",
+  "Repair: these objects look like leftovers but stay, as an operation has no others: {0}.": "Reparieren: Diese Objekte sehen wie Reststücke aus, bleiben aber, weil eine Bearbeitung keine anderen hat: {0}.",
+  "Repair: still open, object (distance from start to end): {0}.": "Reparieren: Noch offen, Objekt (Abstand von Anfang zu Ende): {0}.",
+  "Repair: these objects cross themselves and need repair by hand, object (places): {0}.": "Reparieren: Diese Objekte kreuzen sich selbst und müssen von Hand repariert werden, Objekt (Stellen): {0}.",
+  "Repair: polylines that change their height are not repaired: {0}.": "Reparieren: Polylinien mit wechselnder Höhe werden nicht repariert: {0}."
 }

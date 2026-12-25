@@ -149,6 +149,55 @@ public partial class MainWindow
     }
 
     /// <summary>
+    /// Edit ▸ Polyline ▸ Repair: takes repeated points and pieces drawn twice out of the selected polylines, closes small
+    /// gaps, deletes leftovers, and says what was done and what is still wrong (see <see cref="PolylineRepair"/>).
+    /// </summary>
+    private async Task RepairPolylines()
+    {
+        var selected = Selected;
+        if (selected.Count == 0)
+        {
+            Log(T("Repair: select the objects first."));
+            return;
+        }
+        var suggested = _session.Document.Units == DrawingUnits.Inches ? 0.004 : 0.1;
+        if (await Dialogs.PromptNumber(this, T("Repair"), T("Largest gap or deviation to repair:"), suggested) is not { } tolerance || tolerance <= 0) return;
+        var doc = _session.Document;
+        var report = PolylineRepair.Find(doc, selected, tolerance);
+        if (report.Changes)
+        {
+            _session.Execute(T("Repair"), () => report.Apply(doc));
+            _session.Select(selected.Where(e => e.Layer != null).ToList());
+        }
+        else Log(F("Repair: nothing to repair within {0}.", Num(tolerance)));
+        foreach (var (polyline, r) in report.Mended)
+        {
+            var done = new List<string>();
+            if (r.Repeats > 0) done.Add(F("{0} repeated point(s) removed", r.Repeats));
+            if (r.Doubled > 0) done.Add(F("{0} piece(s) drawn twice removed", r.Doubled));
+            if (r.ClosedGap) done.Add(T("closed"));
+            Log(F("Repair: object {0}: {1}.", polyline.Id, string.Join(", ", done)));
+        }
+        if (report.Leftovers.Count > 0)
+            Log(F("Repair: {0} leftover(s) deleted (tiny, or lying on another object): {1}.", report.Leftovers.Count, List(report.Leftovers.Select(e => $"{e.Id}"))));
+        if (report.Kept.Count > 0)
+            Log(F("Repair: these objects look like leftovers but stay, as an operation has no others: {0}.", List(report.Kept.Select(e => $"{e.Id}"))));
+        if (report.Open.Count > 0)
+            Log(F("Repair: still open, object (distance from start to end): {0}.", List(report.Open.Select(o => $"{o.Entity.Id} ({Num(o.Gap)})"))));
+        if (report.Crossing.Count > 0)
+            Log(F("Repair: these objects cross themselves and need repair by hand, object (places): {0}.", List(report.Crossing.Select(c => $"{c.Entity.Id} ({c.Places})"))));
+        if (report.Skipped.Count > 0)
+            Log(F("Repair: polylines that change their height are not repaired: {0}.", List(report.Skipped.Select(e => $"{e.Id}"))));
+
+        static string Num(double v) => v.ToString("0.####", BamCam.Core.Localization.Tr.Culture);
+        static string List(IEnumerable<string> items)
+        {
+            var all = items.ToList();
+            return string.Join(", ", all.Take(10)) + (all.Count > 10 ? " ..." : "");
+        }
+    }
+
+    /// <summary>
     /// Edit ▸ Polyline ▸ Fillet / Chamfer: corners of the one selected polyline. A rectangle or line is turned into a
     /// polyline first (one undoable step, same id so that machining operations keep referring to it).
     /// </summary>

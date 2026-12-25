@@ -146,7 +146,13 @@ quadrants (diamond) and intersections (cross).
     smoother toolpaths with G2 / G3 instead of many short G1 moves.
   - *Remove Overlaps*: removes the places where a polyline runs back over itself (a spike or a "Z" step along a
     line), which some exports produce. The cleaned polylines are copies on the active layer; the originals stay
-    unchanged for comparison;
+    unchanged for comparison.
+  - *Repair*: mends the selected objects themselves (one undo step), for broken outlines of an import. It asks for the
+    largest gap or deviation (0.1 mm). Repeated points and pieces drawn twice are taken out, also along curves and at the
+    ends of a polyline, and a polyline whose ends are then within the tolerance is closed. Open leftovers, shorter than
+    five times the tolerance or lying wholly on another selected object of the layer, are deleted and leave the
+    operations; one that is all an operation has stays. The messages say what was done, and which polylines are still
+    open or cross themselves: those need a hand (*Join*, *Edit Points*). Too large a tolerance rounds off fine details;
 - **trim / extend** (`Ctrl` + `+`): click the boundaries (or just press Enter for all objects), then click a line
   near its end to extend it, Shift+click a piece to trim it;
 - **hide** single objects (right-click > Hide): they are no longer drawn, picked, snapped to or selected, but
@@ -497,7 +503,8 @@ Everything can be undone with `Ctrl+Z`.
    or stock outline drawn round the part does not matter. A side set in the CAM style wins. A new **plasma** operation
    does the same with its *Kerf Side*: holes alone get *Inside* (direction and lead-in inside the hole), holes and
    outlines together give two operations (holes *Inside* first, then the outlines *Outside*), outlines alone keep
-   *Automatic*.
+   *Automatic*. Only closed shapes have an inside and an outside: an open line is cut on the line, and the messages
+   name open lines with *Inside* or *Outside* (often an outline with a gap) and very short leftovers of an import.
 3. **Set it up** in the properties: tool diameter (or a tool number from the library), depths, feeds, spindle
    speed. Tools ▸ Speeds and Feeds suggests spindle speed and feeds and applies them to the selected operation. The cutting
    speed is in m/min, in inch drawings in ft/min (SFM).
