@@ -60,10 +60,11 @@ public partial class MainWindow
         });
 
     /// <summary>
-    /// Applies a matrix to the selection, or to a copy of it, as one undo step. Circles and arcs turned out of the XY plane
+    /// Applies a matrix to the selection, or to copies of it (each transformed once more than the one before; the last one
+    /// is selected then, so that Apply goes on from it), as one undo step. Circles and arcs turned out of the XY plane
     /// keep their values and get the matrix beside them (<see cref="Entity.Transform"/>).
     /// </summary>
-    private void ApplyNumericTransform(Matrix4 m, bool copy)
+    private void ApplyNumericTransform(Matrix4 m, int copies)
     {
         if (_generating) return;
         var targets = Selected.ToList();
@@ -72,23 +73,22 @@ public partial class MainWindow
         var created = new List<Entity>();
         _session.Execute(T("Transform"), () =>
         {
-            if (copy)
+            var step = m;
+            for (var i = 0; i < copies; i++, step *= m)
             {
+                created.Clear();
                 foreach (var e in targets)
                 {
                     var clone = e.CloneEntity();
                     clone.Id = 0;
                     _session.Document.AddEntity(clone, e.Layer);
-                    clone.ApplyTransform(m);
+                    clone.ApplyTransform(step);
                     created.Add(clone);
                 }
             }
-            else
-            {
-                CadOps.Transform(targets, m);
-            }
+            if (copies == 0) CadOps.Transform(targets, m);
         });
-        if (copy) _session.Select(created);
+        if (copies > 0) _session.Select(created);
         Log(F("Transform applied to {0} object(s).", targets.Count));
         View.Invalidate();
     }

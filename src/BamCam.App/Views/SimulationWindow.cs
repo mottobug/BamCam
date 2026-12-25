@@ -114,6 +114,7 @@ public sealed class SimulationWindow : Window
     /// <summary>The workpiece is on a rotary axis (issue 54).</summary>
     private bool _rotary;
 
+    private readonly CheckBox _showClamps = new() { Content = T("Show clamps"), IsChecked = true, IsVisible = false };
     private readonly CheckBox _withPrevious = new()
     {
         Content = T("Previous operations as cut"), IsChecked = true,
@@ -142,6 +143,9 @@ public sealed class SimulationWindow : Window
         ToolTip.SetTip(_withPrevious, T("Starts with the material as the operations before the checked ones (in the same part) left it, so that a later operation is seen on the part as it is then."));
         _withPrevious.IsCheckedChanged += (_, _) => { if (!_building) Restart(); };
         left.Children.Add(_withPrevious);
+        ToolTip.SetTip(_showClamps, T("Shows the closed outlines on layers marked as clamps, up to their clamp height. They are not cut."));
+        _showClamps.IsCheckedChanged += (_, _) => ShowClamps();
+        left.Children.Add(_showClamps);
         BuildOperations(doc.Parts.SelectMany(p => p.Operations).Where(o => o.Enabled).ToList());
 
         _resolution.ItemsSource = Resolutions.Select(r => T(r.Text)).ToList();
@@ -463,8 +467,20 @@ public sealed class SimulationWindow : Window
         // About 40 copies, at most ~200 MB in all.
         var maxCopies = (int)Math.Clamp(200_000_000L / (4L * field.Size), 0, 40);
         _checkpointEvery = maxCopies == 0 ? int.MaxValue : Math.Max(20, _moves.Count / maxCopies);
+        _clamps = rotary ? [] : MillingSimulation.ClampBlocks(_doc, field, jobs.Select(j => j.Op).ToList())
+            .Select(b => (b, Color.FromRgb(b.Layer.Color.R, b.Layer.Color.G, b.Layer.Color.B))).ToList();
+        ShowClamps();
         _view.Field = field;
         StartAtEnd();
+    }
+
+    private List<(MillingSimulation.ClampBlock Block, Color Colour)> _clamps = [];
+
+    private void ShowClamps()
+    {
+        _showClamps.IsVisible = _clamps.Count > 0;
+        _view.Clamps = _showClamps.IsChecked == true ? _clamps : [];
+        _view.InvalidateVisual();
     }
 
     /// <summary>
@@ -493,6 +509,8 @@ public sealed class SimulationWindow : Window
     private void RestartTurning(List<(MachineOp Op, Toolpath Toolpath)> jobs)
     {
         _field = null;
+        _clamps = [];
+        ShowClamps();
         _moves = [];
         _frame = TurningSimulation.FrameOf(_doc, jobs.Select(j => ((TurningOp)j.Op, j.Toolpath)).ToList());
         if (_frame is not { } frame)

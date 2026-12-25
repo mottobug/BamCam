@@ -75,11 +75,17 @@ public sealed class ProfileOp : AreaOp
      Description("The tool centre runs on the drawn line, as in an engraving: a slot as wide as the tool. Inside/Outside, Cut Width, Roughing Clearance, the side profile and rest machining then do not apply; the milling direction keeps the point order of open shapes. Only in BamCam; CamBam ignores it and cuts beside the line.")]
     public CamParam<bool> OnTheLine { get; set; } = new(false);
 
+    // Reported in the cnc-aus-holz.at forum: a frame held by clamps, cut outside and inside.
+    [Param(69, "Cutting"), DisplayName("Go Around Clamps"),
+     Description("Closed outlines are cut round the clamps (closed outlines on a layer marked as clamps): outside the path goes out round a clamp, inside it leaves the clamp out. The material under a clamp stays and is cut after moving it. The clamps need not be chosen in the operation. Not for open shapes, On The Line and rest machining. Only in BamCam; CamBam ignores it and cuts through the clamps.")]
+    public CamParam<bool> GoAroundClamps { get; set; } = new(false);
+
     private static readonly HashSet<string> NotOnTheLine =
-        [nameof(InsideOutside), nameof(CutWidth), nameof(RoughingClearance), nameof(SideProfile), nameof(CornerOvercut), nameof(PreviousToolDiameter), nameof(RestOverlap)];
+        [nameof(InsideOutside), nameof(CutWidth), nameof(RoughingClearance), nameof(SideProfile), nameof(CornerOvercut), nameof(PreviousToolDiameter), nameof(RestOverlap), nameof(GoAroundClamps)];
 
     public override string? InactiveReason(string parameter) =>
-        OnTheLine.Value && NotOnTheLine.Contains(parameter) ? "No effect: On The Line is switched on." : null;
+        OnTheLine.Value && NotOnTheLine.Contains(parameter) ? "No effect: On The Line is switched on."
+        : PreviousToolDiameter.Value > 0 && parameter == nameof(GoAroundClamps) ? "No effect: rest machining is switched on." : null;
 
     // Reported in the cnc-aus-holz.at forum: going down beside the material, e.g. for slots in the end of a tube.
     [Param(66, "Lead Moves"), DisplayName("Extend Start"),

@@ -278,8 +278,15 @@ public sealed partial class DrawingView
 
     // ----------------------------------------------------------------- toolpath view filter
 
+    /// <summary>
+    /// Operations and parts selected in the tree together with the inspected one: "selected only" shows the toolpaths of
+    /// all of them (reported in the cnc-aus-holz.at forum: only the first one's were shown).
+    /// </summary>
+    public IReadOnlyCollection<object> SelectedInTree { get; set; } = [];
+
     private IEnumerable<(Part Part, MachineOp Op, Toolpath Tp)> VisibleToolpaths()
     {
+        bool Selected(object item) => ReferenceEquals(_session!.Inspected, item) || SelectedInTree.Any(s => ReferenceEquals(s, item));
         var session = _session!;
         foreach (var part in session.Document.Parts)
         {
@@ -287,7 +294,7 @@ public sealed partial class DrawingView
             foreach (var op in part.Operations)
             {
                 if (!op.Enabled || !session.Toolpaths.TryGetValue(op, out var tp)) continue;
-                if (Settings.ToolpathVisibilitySelectedOnly && !ReferenceEquals(session.Inspected, op) && !ReferenceEquals(session.Inspected, part)) continue;
+                if (Settings.ToolpathVisibilitySelectedOnly && !Selected(op) && !Selected(part)) continue;
                 yield return (part, op, tp);
             }
         }

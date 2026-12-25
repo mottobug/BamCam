@@ -108,7 +108,8 @@ quadrants (diamond) and intersections (cross).
 **Changing objects** (Edit menu, right-click menu):
 
 - double-click an object (in the drawing or in the Drawing tab) to drag its points; Edit ▸ Polyline ▸ Edit Points for a table;
-- move (`Ctrl+M`; Shift keeps it horizontal, vertical or in 15° steps), rotate (`Ctrl+R`: click the centre, a
+- move (`Ctrl+M`; Shift keeps it horizontal, vertical or in 15° steps; type a number, e.g. `3`, for that many copies in a
+  row instead, each as far from the one before), rotate (`Ctrl+R`: click the centre, a
   reference point and the new angle, Ctrl in 15° steps; or type the angle and press Enter. `X`, `Y` and `Z` choose the
   axis, e.g. `Ctrl+R`, `Y`, `90`, Enter stands a 3D object up. About X or Y the angle is typed, a click sets the
   centre, else it is the centre of the selection; positive angles turn counter-clockwise looking at the axis from its
@@ -244,7 +245,8 @@ see [scripts.md](scripts.md).
 **Numeric transform** (Edit ▸ Transform ▸ Numeric): scale, rotate about X, Y and Z, and move the selection by numbers, for
 example a large 3D model that has nothing to pick with the mouse. The order is scale, rotate about X, then Y, then Z, then
 move, around the origin, the centre of the selection or a point you give. A box in the drawing previews the result, the
-window stays open for the next step, and it can transform a copy. It can stay open all the time, e.g. on a second screen:
+window stays open for the next step, and it can transform a copy, or several: each is moved and turned once more than the
+one before. It can stay open all the time, e.g. on a second screen:
 it opens where it was last, and again at the next start when it was open at the end. *Matrix* unfolds the same transform
 as a matrix, to read or to type in. Each Apply is one undo step.
 Circles, arcs and polylines with arcs can be turned out of the XY plane or scaled unevenly too. As in CamBam they keep
@@ -577,6 +579,11 @@ drawn when the machine uses the matching zero point (e.g. the centre of the shee
 plus the clearance of the operation first, across, and down again: in the toolpaths of every operation and in the
 G-code, also from one operation to the next. A toolpath that cuts into a clamp is reported in the messages. Generate the
 toolpaths again after moving a clamp.
+**Cutting around the clamps:** *Go Around Clamps* of a profile leads its closed outlines round them, with 1 mm of room:
+outside the path goes out round a clamp, inside it leaves the clamp out, so that a frame stays whole. Choose only the
+outlines of the part in the operation, not the clamps. The material under a clamp stays: run the program, move
+the clamps on the machine and in the drawing, generate the toolpaths again and run it once more. Clamps whose top is below the target depth are
+not in the way.
 
 **3D simulation** (Machining ▸ 3D Simulation, `Ctrl+Shift+T`, toolbar button next to *Generate*): a separate
 window shows the stock after the milling operations as a shaded 3D model, cut with the real tool shape (end mill,
@@ -594,7 +601,8 @@ Material more than half a cell above the target is shown as rest material (yello
 it as cut too deep (magenta); the text under the legend gives the area and how far the rest material is from the target
 surface at most, by the shortest way: a thin rest on a steep wall counts with its thickness, not with the height of the wall. **Add to Drawing** puts the material as it is at the move shown on a
 new layer as a surface (a closed mesh through the centres of the cells, with sides and bottom), for example for a 3D
-profile; **Save STL...** writes the same mesh as a binary STL file. Fields with more than a million triangles are
+profile; **Save STL...** writes the same mesh as a binary STL file. Clamps (closed outlines on layers marked as clamps) are shown see-through in the
+colour of their layer, up to their clamp height; *Show clamps* hides them. They are neither cut nor exported. Fields with more than a million triangles are
 thinned to every second or third cell. While the view moves it is drawn quickly, coarser and with fewer pixels; a moment
 after it rests, it is drawn again with up to 1500 cells along a side, so a smaller cell size shows finer detail. The
 axes in the lower left corner turn with the view. Left drag rotates, right drag moves, the wheel zooms; dragged down past the

@@ -81,4 +81,36 @@ public class SelectMoveTests
 
         Assert.True(Point3.Distance(a.Bounds().Center, new Point3(10, 10, 0)) < 1e-9);
     }
+
+    [Fact]
+    public void A_number_typed_while_moving_makes_that_many_copies()
+    {
+        var (host, _, a, _) = Setup();
+        var move = new MoveTool();
+        move.Attach(host);
+        move.PointerPressed(new Point(0, 0), new Point2(0, 0), Left, KeyModifiers.None);
+        // 0 first does nothing; 13 corrected to 3 (typed 1, Backspace, 3).
+        foreach (var key in new[] { Key.D0, Key.D1, Key.Back, Key.NumPad3 }) Assert.True(move.KeyDown(key, KeyModifiers.None));
+        Assert.Contains("3", move.Prompt);
+        move.PointerPressed(new Point(50, 0), new Point2(0, 10), Left, KeyModifiers.None);
+
+        var circles = host.Session.Document.AllEntities().OfType<CircleEntity>().ToList();
+        Assert.Equal(8, circles.Count);
+        Assert.Equal([10.0, 20, 30, 40], circles.Where(c => Math.Abs(c.Center.X - 10) < 1e-9).Select(c => Math.Round(c.Center.Y, 9)).Order());
+        Assert.Equal(8, circles.Select(c => c.Id).Distinct().Count());
+        // The originals stay.
+        Assert.Equal(10, a.Center.Y);
+    }
+
+    [Fact]
+    public void Without_a_number_the_selection_is_moved()
+    {
+        var (host, _, a, _) = Setup();
+        var move = new MoveTool();
+        move.Attach(host);
+        move.PointerPressed(new Point(0, 0), new Point2(0, 0), Left, KeyModifiers.None);
+        move.PointerPressed(new Point(50, 0), new Point2(5, 0), Left, KeyModifiers.None);
+        Assert.Equal(2, host.Session.Document.AllEntities().Count());
+        Assert.Equal(15, a.Center.X, 9);
+    }
 }

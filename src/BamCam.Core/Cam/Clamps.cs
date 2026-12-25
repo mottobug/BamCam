@@ -35,6 +35,50 @@ public sealed class Clamps
         return regions.Count == 0 ? null : new Clamps(regions);
     }
 
+    /// <summary>
+    /// The outlines of the clamps that stand higher than <paramref name="depth"/>, grown by <paramref name="margin"/>: where
+    /// the centre of a tool going round them must not be.
+    /// </summary>
+    internal static List<Path2> KeepOut(CadDocument doc, double depth, double margin)
+    {
+        var closed = doc.Layers.Where(l => l.IsClamp && l.ClampHeight > depth + 1e-9)
+            .SelectMany(l => l.Entities).SelectMany(e => e.ToPaths()).Where(p => p.Closed && p.Count >= 2).ToList();
+        // One by one: an outline inside another is a clamp as well, not an opening in it.
+        return closed.Count == 0 ? []
+            : Polygons.Union(closed.SelectMany(p => Polygons.Offset([Polygons.EnsureOrientation(p, ccw: true)], margin, JoinStyle.Round, ToolpathGenerator.ChordTolerance)));
+    }
+
+    /// <summary>
+    /// A closed path of the tool centre led round the clamps: an outside one goes out round them, an inside one stays inside
+    /// and leaves them out (which can part it). Clamps it does not run through do not change it. Empty: all of it lies on
+    /// clamps.
+    /// </summary>
+    internal static List<Loop> Around(Loop loop, IReadOnlyList<Path2> keepOut)
+    {
+        if (!loop.Closed || keepOut.Count == 0) return [loop];
+        List<Point2> ring = [.. loop.Points, loop.Points[0]];
+        if (Polygons.ClipOpen([ring], keepOut).Count == 0) return [loop];
+        var own = Path2.FromPoints(loop.Points, true);
+        // The part lies inside an outside path, so the clamps are added to it; an inside one loses them.
+        var paths = loop.IsOutside ? Polygons.Union([Polygons.EnsureOrientation(own, ccw: true)], keepOut) : Polygons.Difference([own], keepOut);
+        var ccw = loop.SignedArea() > 0;
+        var result = new List<Loop>();
+        foreach (var path in paths)
+        {
+            // Clamps that stand apart come out as paths of their own: only what runs along the path as it was is cut.
+            var points = LoopTools.Clean(path.Flatten());
+            if (points.Count < 3 || !points.Where((p, i) => own.DistanceTo((p + points[(i + 1) % points.Count]) / 2) < 1e-3).Any()) continue;
+            // An opening between the part and a clamp is cut from its inside.
+            var hole = path.IsClockwise;
+            result.Add(new Loop
+            {
+                Points = points, SourceId = loop.SourceId, SourceOutline = loop.SourceOutline, Source = loop.Source, IsOutside = loop.IsOutside ^ hole,
+                SnapSources = loop.SnapSources, SnapOffset = loop.SnapOffset,
+            }.Oriented(ccw ^ hole).StartNearest(loop.Start));
+        }
+        return result;
+    }
+
     /// <summary>The highest top of the clamps the straight move from a to b passes over (in XY), or null.</summary>
     public double? Over(Point2 a, Point2 b)
     {
@@ -107,15 +151,12 @@ public sealed class Clamps
     /// <summary>Warnings for cuts of a toolpath into a clamp (below its top), one per clamp layer.</summary>
     public IEnumerable<string> CheckCuts(Toolpath tp, string operation)
     {
-        var pos = tp.StartPosition;
         var layers = new HashSet<string>();
-        foreach (var m in tp.Moves)
-        {
-            if (m.Kind is MoveKind.Feed or MoveKind.ArcCW or MoveKind.ArcCCW && pos is { } p)
-                foreach (var r in Hit(p.XY, m.To.XY, Math.Min(p.Z, m.To.Z)))
+        // Arcs in short steps: the chord of an arc round the corner of a clamp would run through it.
+        foreach (var (from, to, kind) in tp.DisplaySegments(0.05))
+            if (kind != MoveKind.Rapid)
+                foreach (var r in Hit(from.XY, to.XY, Math.Min(from.Z, to.Z)))
                     layers.Add(r.Layer);
-            if (m.IsMotion) pos = m.To;
-        }
         return layers.Select(l => Tr.F("{0}: the toolpath cuts into the clamps on layer {1}.", operation, l));
     }
 }

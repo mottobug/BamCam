@@ -41,6 +41,8 @@ public abstract class SelectionTransformTool : ViewTool
     protected abstract int PickCount { get; }
     protected abstract Matrix4 Build(IReadOnlyList<Point2> picks, Point2 cursor, KeyModifiers mods);
     protected virtual bool Copy => false;
+    /// <summary>How many copies: each further one transformed once more.</summary>
+    protected virtual int CopyCount => 1;
     protected abstract string Description { get; }
 
     private KeyModifiers _mods;
@@ -74,19 +76,29 @@ public abstract class SelectionTransformTool : ViewTool
         {
             if (Copy)
             {
-                var copies = targets.Select(t => t.CloneEntity()).ToList();
-                for (var i = 0; i < copies.Count; i++)
+                foreach (var step in Steps(m))
                 {
-                    copies[i].Id = 0;
-                    session.Document.AddEntity(copies[i], targets[i].Layer);
+                    var copies = targets.Select(t => t.CloneEntity()).ToList();
+                    for (var i = 0; i < copies.Count; i++)
+                    {
+                        copies[i].Id = 0;
+                        session.Document.AddEntity(copies[i], targets[i].Layer);
+                    }
+                    CadOps.Transform(copies, step);
                 }
-                CadOps.Transform(copies, m);
             }
             else
             {
                 CadOps.Transform(targets, m);
             }
         });
+    }
+
+    /// <summary>The transform of each copy: once, twice, three times ...</summary>
+    private IEnumerable<Matrix4> Steps(Matrix4 m)
+    {
+        var step = m;
+        for (var i = 0; i < CopyCount; i++, step *= m) yield return step;
     }
 
     public override bool KeyDown(Key key, KeyModifiers mods)
@@ -99,7 +111,7 @@ public abstract class SelectionTransformTool : ViewTool
     public override void RenderOverlay(DrawingContext dc, ViewTransform view)
     {
         if (Picks.Count == 0) return;
-        DrawPreview(dc, view, Build(Picks, Cursor, _mods), Targets);
+        foreach (var step in Steps(Build(Picks, Cursor, _mods))) DrawPreview(dc, view, step, Targets);
         dc.DrawLine(PreviewPen, view.ToScreen(Picks[0]), view.ToScreen(Cursor));
     }
 
@@ -118,11 +130,52 @@ public abstract class SelectionTransformTool : ViewTool
         [new(b.Min.X, b.Min.Y), new(b.Max.X, b.Min.Y), new(b.Max.X, b.Max.Y), new(b.Min.X, b.Max.Y)], closed: true, b.Max.Z);
 }
 
+/// <summary>
+/// Move, or with a number typed that many copies in a row, each as far from the one before as the second click is from
+/// the first (reported in the cnc-aus-holz.at forum).
+/// </summary>
 public sealed class MoveTool : SelectionTransformTool
 {
-    public override string Prompt => Picks.Count == 0 ? T("Move: select base point") : T("Select destination point (Shift = constrain angle)");
+    private string _typed = "";
+
+    /// <summary>The digits reach the tool before BamCam's single-key shortcuts.</summary>
+    public override bool WantsPlainKeys => true;
+
+    protected override int CopyCount => Copy ? int.Parse(_typed, System.Globalization.CultureInfo.InvariantCulture) : 1;
+    protected override bool Copy => _typed.Length > 0;
+
+    public override string Prompt
+    {
+        get
+        {
+            var step = Picks.Count == 0 ? T("Move: select base point") : T("Select destination point (Shift = constrain angle)");
+            return Copy ? F("{0} copies", _typed) + "   " + T("[Backspace = correct]") + "    " + step : step + "   " + T("[type a number = that many copies]");
+        }
+    }
+
+    public override bool KeyDown(Key key, KeyModifiers mods)
+    {
+        if (mods == KeyModifiers.None)
+        {
+            var digit = key switch
+            {
+                >= Key.D0 and <= Key.D9 => key - Key.D0,
+                >= Key.NumPad0 and <= Key.NumPad9 => key - Key.NumPad0,
+                _ => -1,
+            };
+            // Up to 999, no leading zero.
+            if (digit > 0 && _typed.Length < 3 || digit == 0 && _typed.Length is > 0 and < 3) _typed += digit;
+            else if (key == Key.Back && _typed.Length > 0) _typed = _typed[..^1];
+            else if (digit < 0) return base.KeyDown(key, mods);
+            Host.SetPrompt(Prompt);
+            Host.Invalidate();
+            return true;
+        }
+        return base.KeyDown(key, mods);
+    }
+
     protected override int PickCount => 2;
-    protected override string Description => T("Move");
+    protected override string Description => Copy ? T("Copy") : T("Move");
 
     protected override Matrix4 Build(IReadOnlyList<Point2> picks, Point2 cursor, KeyModifiers mods)
     {

@@ -29,6 +29,19 @@ internal static class ProfileGenerator
         var ccw = outside ^ climb;
 
         var sources = ctx.SourcePaths().ToList();
+        // Clamps to go round; chosen in the operation as well, they are no outlines to cut.
+        var aroundClamps = !onLine && op.GoAroundClamps.Value;
+        if (aroundClamps) sources.RemoveAll(s => s.Entity.Layer is { IsClamp: true });
+        var clampRoom = ctx.Doc.Units == DrawingUnits.Inches ? ToolpathGenerator.ClampRoom / 25.4 : ToolpathGenerator.ClampRoom;
+        var keepOuts = new Dictionary<double, List<Path2>>();
+        var underClamps = false;
+        // With several passes the far ones keep that much more room, so that the way round a clamp gets as wide as the cut.
+        List<Path2> KeepOut(double extra)
+        {
+            extra = Math.Max(0, extra);
+            if (!keepOuts.TryGetValue(extra, out var paths)) keepOuts[extra] = paths = Clamps.KeepOut(ctx.Doc, ctx.TargetDepth, r + clampRoom + extra);
+            return paths;
+        }
 
         // The outlines of a sketch or of another parametric object (a gear with its bore, a plugin's or a script's object)
         // are one part: a closed outline inside an odd number of others of the same object is a hole, cut on the other
@@ -133,10 +146,25 @@ internal static class ProfileGenerator
             if (!onLine && op.CollisionDetection.Value && passLoops.Count(l => l.Closed) > 1)
                 passLoops = MergeOverlapping(passLoops, climb);
 
+            if (aroundClamps && KeepOut(extra) is { Count: > 0 } keepOut)
+            {
+                passLoops = passLoops.SelectMany(l =>
+                {
+                    var around = Clamps.Around(l, keepOut);
+                    if (around.Count == 0) underClamps = true;
+                    return around;
+                }).ToList();
+            }
+
             // Only the wall has corners of the part to reach.
             if (!onLine && op.CornerOvercut.Value && wallExtras.Contains(extra))
-                passLoops = passLoops.Select(l => l.Closed && l.Source != null ? CornerOvercut(l, r) : l).ToList();
+                passLoops = passLoops.Select(l => l.Closed && l.Source != null ? CornerOvercut(l, r, aroundClamps ? KeepOut(0) : []) : l).ToList();
             return passLoops;
+        }
+
+        void WarnUnderClamps()
+        {
+            if (underClamps) ctx.Warnings.Add(Tr.F("{0}: an outline lies completely under the clamps and is left out.", op.Name));
         }
 
         var levels = ctx.Levels(op);
@@ -160,6 +188,7 @@ internal static class ProfileGenerator
             if (op.ExtendStart.Value < -1e-9 || op.ExtendEnd.Value < -1e-9)
                 ctx.Warnings.Add(Tr.F("{0}: negative Extend Start and Extend End do not apply to a side profile; the whole path is cut.", op.Name));
             SideProfileCut(ctx, op, tp, mb, cutter, levels, BuildLoops, PrepareOffsets, passes > 1 ? cutWidth - dia : 0, stepOver, mixed, baseOffset);
+            WarnUnderClamps();
             mb.Retract();
             ctx.Finish(tp);
             return;
@@ -169,6 +198,7 @@ internal static class ProfileGenerator
         if (passes > 1) PrepareOffsets(passExtras);
         var loops = new List<Loop>();
         foreach (var extra in passExtras) loops.AddRange(BuildLoops(extra));
+        WarnUnderClamps();
 
         if (loops.Count == 0)
         {
@@ -511,7 +541,7 @@ internal static class ProfileGenerator
     /// outside loop turns against its direction (a notch in the outline) and where an inside loop turns with it (the
     /// corners of a slot).
     /// </summary>
-    private static Loop CornerOvercut(Loop loop, double r)
+    private static Loop CornerOvercut(Loop loop, double r, IReadOnlyList<Path2> keepOut)
     {
         var pts = loop.Points;
         var n = pts.Count;
@@ -536,6 +566,8 @@ internal static class ProfileGenerator
             var dir = (d1 - d2).Normalized();
             var dist = r / Math.Sin(phi / 2) - r;
             if (dist <= 1e-6) continue;
+            // Not into a clamp the path goes round.
+            if (keepOut.Any(k => k.Contains(p + dir * dist))) continue;
             // The corner at the start of the loop is cut at the end of the lap (as the reference output).
             if (i == 0)
             {

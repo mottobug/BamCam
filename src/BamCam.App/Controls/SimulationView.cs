@@ -40,6 +40,9 @@ public sealed class SimulationView : Control
     /// <summary>Tool tip position and the tool, drawn as its outline with the shape it cuts with (null = none).</summary>
     public (Core.Geometry.Point3 Tip, SimTool Tool)? Tool { get; set; }
 
+    /// <summary>The clamps, drawn see-through over the material, each in its colour.</summary>
+    public IReadOnlyList<(MillingSimulation.ClampBlock Block, Color Colour)> Clamps { get; set; } = [];
+
     /// <summary>The tool cuts from below (a back face operation, the part turned over): drawn pointing up.</summary>
     public bool ToolFromBelow { get; set; }
 
@@ -331,7 +334,9 @@ public sealed class SimulationView : Control
         dc.DrawEllipse(Brushes.Gray, null, c, 3, 3);
     }
 
-    private static int Argb(int r, int g, int b) => unchecked((int)0xFF000000) | (r << 16) | (g << 8) | b;
+    /// <summary>A light face can be brighter than its colour: held at 255 (full red ran over and showed nearly black).</summary>
+    public static int Argb(int r, int g, int b) =>
+        unchecked((int)0xFF000000) | (Math.Clamp(r, 0, 255) << 16) | (Math.Clamp(g, 0, 255) << 8) | Math.Clamp(b, 0, 255);
 
     /// <summary>
     /// Renders the height field into BGRA pixels with a depth buffer (own rasteriser: robust for any view, also
@@ -481,6 +486,8 @@ public sealed class SimulationView : Control
             Side(j * nx + nx - 1, (j + 1) * nx + nx - 1, sizeX, j * cell, sizeX, (j + 1) * cell, 1, 0);
         }
 
+        DrawClamps(pixels, depthBuffer, width, height, light, (x, y, zz) => Project(x - f.X0 - f.Cell / 2, y - f.Y0 - f.Cell / 2, zz));
+
         var lines = new List<(Point, Point)>();
         if (Tool is { } tool)
         {
@@ -496,6 +503,45 @@ public sealed class SimulationView : Control
             lines.RemoveAll(l => !double.IsFinite(l.Item1.X + l.Item1.Y + l.Item2.X + l.Item2.Y));
         }
         return (pixels, lines);
+    }
+
+    /// <summary>The nearest faces of the clamps, mixed half and half with what lies behind them.</summary>
+    private void DrawClamps(int[] pixels, float[] depthBuffer, int width, int height, (double X, double Y, double Z) light,
+        Func<double, double, double, (double X, double Y, double Depth)> project)
+    {
+        if (Clamps.Count == 0) return;
+        var faces = new int[pixels.Length]; // 0: no clamp there
+        var depths = (float[])depthBuffer.Clone();
+        foreach (var (block, colour) in Clamps)
+        {
+            int Shade(double x, double y, double z)
+            {
+                var n = Normalize(x, y, z);
+                var lit = 0.45 + 0.6 * Math.Abs(n.X * light.X + n.Y * light.Y + n.Z * light.Z);
+                return Argb((int)(colour.R * lit), (int)(colour.G * lit), (int)(colour.B * lit));
+            }
+            void Face(Core.Geometry.Point2 a, double za, Core.Geometry.Point2 b, double zb, Core.Geometry.Point2 c, double zc, int shade) =>
+                Raster(faces, depths, width, height, project(a.X, a.Y, za), project(b.X, b.Y, zb), project(c.X, c.Y, zc), shade);
+            var flat = Shade(0, 0, 1);
+            foreach (var (a, b, c) in Core.Cad.SurfaceBuilder.Triangulate(Core.Geometry.Path2.FromPoints(block.Outline, true), []))
+            {
+                Face(a, block.Top, b, block.Top, c, block.Top, flat);
+                Face(a, block.Bottom, b, block.Bottom, c, block.Bottom, flat);
+            }
+            for (var i = 0; i < block.Outline.Count; i++)
+            {
+                var (a, b) = (block.Outline[i], block.Outline[(i + 1) % block.Outline.Count]);
+                var wall = Shade(b.Y - a.Y, a.X - b.X, 0);
+                Face(a, block.Bottom, b, block.Bottom, b, block.Top, wall);
+                Face(a, block.Bottom, b, block.Top, a, block.Top, wall);
+            }
+        }
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            if (faces[i] == 0) continue;
+            int p = pixels[i], q = faces[i];
+            pixels[i] = Argb((((p >> 16) & 0xFF) + ((q >> 16) & 0xFF)) / 2, (((p >> 8) & 0xFF) + ((q >> 8) & 0xFF)) / 2, ((p & 0xFF) + (q & 0xFF)) / 2);
+        }
     }
 
     /// <summary>A picture of 2w x 2h pixels at w x h, each pixel the mean of its 2 x 2 (opaque BGRA).</summary>

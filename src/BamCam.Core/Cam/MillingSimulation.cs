@@ -644,6 +644,10 @@ public static class MillingSimulation
             var paths = op.SourcePaths(doc).Select(s => s.Path)
                 .Select(p => op.MOPTransform.Value.IsIdentity ? p : p.Transformed(op.MOPTransform.Value)).ToList();
             var closed = paths.Where(p => p.Closed && p.Count > 1).ToList();
+            // Clamps chosen in a profile that goes round them are no outlines to cut.
+            if (op is ProfileOp { OnTheLine.Value: false, GoAroundClamps.Value: true })
+                closed = op.SourcePaths(doc).Where(s => s.Entity.Layer is not { IsClamp: true }).Select(s => s.Path)
+                    .Select(p => op.MOPTransform.Value.IsIdentity ? p : p.Transformed(op.MOPTransform.Value)).Where(p => p.Closed && p.Count > 1).ToList();
             var dia = op.EffectiveToolDiameter(doc);
             var depth = op is DepthOp d
                 ? (d.TargetDepth.State == ParamState.Auto && !stock.IsEmpty ? stock.PMin.Z : d.TargetDepth.Value)
@@ -651,7 +655,7 @@ public static class MillingSimulation
             List<Shape>? region = op switch
             {
                 PocketOp or MachineOp { XmlName: "MOPTrochopock" } => Polygons.BuildShapes(closed), // and the pocket of the matmill plugin
-                ProfileOp p when closed.Count > 0 => ProfileBand(closed, p, dia),
+                ProfileOp p when closed.Count > 0 => ProfileBand(closed, p, dia, doc, depth),
                 DrillOp drill => Polygons.BuildShapes(DrillPoints(paths).Select(c =>
                     Circle(c, (drill.HoleDiameter.Value > 0 ? drill.HoleDiameter.Value : dia) / 2))),
                 _ => null,
@@ -676,12 +680,52 @@ public static class MillingSimulation
         }
     }
 
-    private static List<Shape> ProfileBand(List<Path2> closed, ProfileOp op, double dia)
+    /// <summary>A clamp as the simulation shows it: its outline from the stock up to its top, in drawing coordinates.</summary>
+    public sealed record ClampBlock(List<Point2> Outline, double Bottom, double Top, Layer Layer);
+
+    /// <summary>
+    /// The clamps of the drawing round the material: on the stock where they reach over it, else beside it from its underside
+    /// up. With back face operations only, they hold the part turned over and are turned back with it, below the stock.
+    /// </summary>
+    public static List<ClampBlock> ClampBlocks(CadDocument doc, HeightField f, IReadOnlyCollection<MachineOp> ops)
+    {
+        var sides = ops.Select(o => PartSetup.BackFaceOf(doc, o)).ToList();
+        var side = sides.Count > 0 && sides.All(s => s != null) ? sides[0] : null;
+        double x1 = f.X0 + f.Nx * f.Cell, y1 = f.Y0 + f.Ny * f.Cell;
+        var stock = Path2.FromPoints([new(f.X0, f.Y0), new(x1, f.Y0), new(x1, y1), new(f.X0, y1)], true);
+        var result = new List<ClampBlock>();
+        foreach (var region in Clamps.Of(doc, 0)?.Regions ?? [])
+        {
+            var outline = region.Outline.Select(p => PartSetup.TurnOver(side, p.ToPoint3(0)).XY).ToList();
+            var top = PartSetup.TurnOver(side, new Point3(0, 0, region.Top)).Z;
+            // Seen from the tool: the near and the far face of the material.
+            var (near, far) = side == null ? (f.Top, f.Bottom) : (f.Bottom, f.Top);
+            var above = side == null ? top > near + 1e-9 : top < near - 1e-9;
+            var over = Polygons.Intersection([Path2.FromPoints(outline, true)], [stock]).Count > 0;
+            // Sunk into the stock it would hide in the material: shown only where it stands out or beside it.
+            if (over && !above) continue;
+            result.Add(new ClampBlock(outline, over ? near : far, top, doc.Layers.First(l => l.Name == region.Layer)));
+        }
+        return result;
+    }
+
+    private static List<Shape> ProfileBand(List<Path2> closed, ProfileOp op, double dia, CadDocument doc, double depth)
     {
         var width = Math.Max(op.CutWidth.Value, dia);
         var outer = op.InsideOutside.Value == InsideOutside.Outside;
         var moved = Polygons.Offset(closed, outer ? width : -width);
         var band = outer ? Polygons.Difference(moved, closed) : Polygons.Difference(closed, moved);
+        if (op is { OnTheLine.Value: false, GoAroundClamps.Value: true })
+        {
+            // What the tool leaves on its way round the clamps is not to be cut now: their outlines with the room round
+            // them, and the corners between them and the wall it does not get into.
+            var room = doc.Units == DrawingUnits.Inches ? ToolpathGenerator.ClampRoom / 25.4 : ToolpathGenerator.ClampRoom;
+            var clamps = Clamps.KeepOut(doc, depth, room);
+            if (clamps.Count > 0)
+                band = outer
+                    ? Polygons.Difference(band, Polygons.Offset(Polygons.Offset(Polygons.Union(closed, clamps), dia / 2), -dia / 2))
+                    : Polygons.Intersection(band, Polygons.Offset(Polygons.Offset(Polygons.Difference(closed, clamps), -dia / 2), dia / 2));
+        }
         return Polygons.BuildShapes(band);
     }
 

@@ -178,6 +178,8 @@ public partial class MainWindow
     /// </summary>
     private void ShowInspectedInProperties()
     {
+        View.SelectedInTree = _session.Inspected is MachineOp or Part && SelectedTags().Contains(_session.Inspected)
+            ? SelectedTags().Where(t => t is MachineOp or Part).ToList() : [];
         if (_session.Inspected == null && _session.Selection.Count > 1)
         {
             Properties.SetSelectedObjects(_session.Selection.First(), _session.Selection.Skip(1));

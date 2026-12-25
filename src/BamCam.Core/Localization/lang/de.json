@@ -2849,5 +2849,15 @@
   "Turning Speed": "Schnittgeschwindigkeit beim Drehen",
   "Show or hide the search field and the description of the values.": "Suchfeld und Beschreibung der Werte ein- oder ausblenden.",
   "Show only the values with these words in their name or group, also those of closed groups. Esc clears the search.": "Zeigt nur die Werte mit diesen Wörtern im Namen oder in der Gruppe, auch aus zugeklappten Gruppen. Esc leert die Suche.",
-  "No value with these words.": "Kein Wert mit diesen Wörtern."
+  "No value with these words.": "Kein Wert mit diesen Wörtern.",
+  "Go Around Clamps": "Spannmittel umfahren",
+  "Closed outlines are cut round the clamps (closed outlines on a layer marked as clamps): outside the path goes out round a clamp, inside it leaves the clamp out. The material under a clamp stays and is cut after moving it. The clamps need not be chosen in the operation. Not for open shapes, On The Line and rest machining. Only in BamCam; CamBam ignores it and cuts through the clamps.": "Geschlossene Umrisse werden um die Spannmittel herum gefräst (geschlossene Umrisse auf einem Layer, der als Spannmittel markiert ist): Außen geht der Weg außen um eine Pratze herum, innen spart er sie aus. Das Material unter einer Pratze bleibt stehen und wird nach dem Umspannen gefräst. Die Pratzen müssen nicht in der Bearbeitung ausgewählt sein. Gilt nicht für offene Formen, Auf der Linie und Restbearbeitung. Nur in BamCam; CamBam beachtet es nicht und fräst durch die Spannmittel.",
+  "No effect: rest machining is switched on.": "Ohne Wirkung: Restbearbeitung ist eingeschaltet.",
+  "{0}: an outline lies completely under the clamps and is left out.": "{0}: Ein Umriss liegt vollständig unter den Spannmitteln und wird ausgelassen.",
+  "{0} copies": "{0} Kopien",
+  "[Backspace = correct]": "[Rücktaste = korrigieren]",
+  "[type a number = that many copies]": "[Zahl tippen = so viele Kopien]",
+  "Each copy is moved, turned and scaled once more than the one before: a row or an arc of copies.": "Jede Kopie wird einmal mehr verschoben, gedreht und skaliert als die vorige: eine Reihe oder ein Bogen aus Kopien.",
+  "Show clamps": "Spannmittel anzeigen",
+  "Shows the closed outlines on layers marked as clamps, up to their clamp height. They are not cut.": "Zeigt die geschlossenen Umrisse auf Layern, die als Spannmittel markiert sind, bis zur eingestellten Höhe der Spannmittel. Sie werden nicht gefräst."
 }

@@ -601,6 +601,8 @@ public partial class MainWindow : Window
                     _session.Select(_session.Document.AllEntities().ToList());
                     numeric.SelectionChanged();
                     numeric.SetValues(transformValues.Split(',').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray());
+                    // A tenth number: that many copies.
+                    if (transformValues.Split(',') is { Length: > 9 } withCopies) numeric.SetCopies(int.Parse(withCopies[9], CultureInfo.InvariantCulture));
                     await Task.Delay(200);
                     var before = Core.Cad.CadOps.Bounds(Selected);
                     numeric.Apply();

@@ -2827,5 +2827,15 @@
   "Turning Speed": "Vitesse de coupe en tournage",
   "Show or hide the search field and the description of the values.": "Afficher ou masquer le champ de recherche et la description des valeurs.",
   "Show only the values with these words in their name or group, also those of closed groups. Esc clears the search.": "N'affiche que les valeurs dont le nom ou le groupe contient ces mots, même dans les groupes repliés. Échap efface la recherche.",
-  "No value with these words.": "Aucune valeur avec ces mots."
+  "No value with these words.": "Aucune valeur avec ces mots.",
+  "Go Around Clamps": "Contourner les brides",
+  "Closed outlines are cut round the clamps (closed outlines on a layer marked as clamps): outside the path goes out round a clamp, inside it leaves the clamp out. The material under a clamp stays and is cut after moving it. The clamps need not be chosen in the operation. Not for open shapes, On The Line and rest machining. Only in BamCam; CamBam ignores it and cuts through the clamps.": "Les contours fermés sont usinés autour des brides (contours fermés sur un calque marqué comme brides) : à l'extérieur, le parcours contourne la bride ; à l'intérieur, il la laisse de côté. La matière sous une bride reste et s'usine après l'avoir déplacée. Il n'est pas nécessaire de choisir les brides dans l'opération. Sans effet pour les formes ouvertes, Sur la ligne et la reprise d'usinage. Seulement dans BamCam ; CamBam l'ignore et usine à travers les brides.",
+  "No effect: rest machining is switched on.": "Sans effet : la reprise d'usinage est activée.",
+  "{0}: an outline lies completely under the clamps and is left out.": "{0} : un contour se trouve entièrement sous les brides et n'est pas usiné.",
+  "{0} copies": "{0} copies",
+  "[Backspace = correct]": "[Retour arrière = corriger]",
+  "[type a number = that many copies]": "[taper un nombre = autant de copies]",
+  "Each copy is moved, turned and scaled once more than the one before: a row or an arc of copies.": "Chaque copie est déplacée, tournée et mise à l'échelle une fois de plus que la précédente : une rangée ou un arc de copies.",
+  "Show clamps": "Afficher les brides",
+  "Shows the closed outlines on layers marked as clamps, up to their clamp height. They are not cut.": "Affiche les contours fermés des calques marqués comme brides, jusqu'à leur hauteur de bride. Ils ne sont pas usinés."
 }

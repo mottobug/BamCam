@@ -29,6 +29,10 @@ public sealed class NumericTransformWindow : Window
     };
     private readonly Grid _centerPoint = new() { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,Auto"), ColumnSpacing = 6 };
     private readonly CheckBox _copy = new() { Content = T("Transform a copy") };
+    private readonly NumericUpDown _copies = new()
+    {
+        Value = 1, Minimum = 1, Maximum = 999, Increment = 1, FormatString = "0", Width = 110, IsEnabled = false, ParsingNumberStyle = NumberStyles.Integer,
+    };
     private readonly CheckBox _editMatrix = new() { Content = T("Enter the matrix") };
     private readonly TextBox _matrix = new()
     {
@@ -39,7 +43,7 @@ public sealed class NumericTransformWindow : Window
     private readonly Button _apply = new() { Content = T("Apply"), IsDefault = true, MinWidth = 90 };
     private readonly Func<BoundingBox> _selectionBounds;
     private readonly Func<int> _selectionCount;
-    private readonly Action<Matrix4, bool> _applyTransform;
+    private readonly Action<Matrix4, int> _applyTransform;
     private readonly Action<IReadOnlyList<(Point3 From, Point3 To)>?> _preview;
     private readonly List<Control> _numberParts = [];
     private bool _updating;
@@ -47,9 +51,9 @@ public sealed class NumericTransformWindow : Window
     private static TextBox[] Fields(string value) =>
         [.. Enumerable.Range(0, 3).Select(_ => new TextBox { Text = value, Width = 92, HorizontalContentAlignment = HorizontalAlignment.Right })];
 
-    /// <param name="applyTransform">Applies a matrix to the selection; true for a copy.</param>
+    /// <param name="applyTransform">Applies a matrix to the selection, or to that many copies of it (0: the selection itself).</param>
     /// <param name="preview">Shows these lines in the drawing, or nothing.</param>
-    public NumericTransformWindow(Func<BoundingBox> selectionBounds, Func<int> selectionCount, Action<Matrix4, bool> applyTransform,
+    public NumericTransformWindow(Func<BoundingBox> selectionBounds, Func<int> selectionCount, Action<Matrix4, int> applyTransform,
         Action<IReadOnlyList<(Point3 From, Point3 To)>?> preview)
     {
         _selectionBounds = selectionBounds;
@@ -119,10 +123,16 @@ public sealed class NumericTransformWindow : Window
             Content = new StackPanel { Spacing = 8, Children = { _editMatrix, _matrix } },
         };
         matrix.Collapsed += (_, _) => _editMatrix.IsChecked = false;
+        var copyRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 8,
+            Children = { _copy, new TextBlock { Text = T("Number of copies:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }, _copies },
+        };
+        ToolTip.SetTip(_copies, T("Each copy is moved, turned and scaled once more than the one before: a row or an arc of copies."));
         Content = new StackPanel
         {
             Margin = new Thickness(12), Spacing = 8,
-            Children = { grid, _uniform, centerRow, centerGrid, order, _copy, matrix, _status, buttons },
+            Children = { grid, _uniform, centerRow, centerGrid, order, copyRow, matrix, _status, buttons },
         };
 
         foreach (var box in _move.Concat(_rotate).Concat(_scale).Concat(_center)) box.TextChanged += (_, _) => Update();
@@ -132,6 +142,8 @@ public sealed class NumericTransformWindow : Window
             source.TextChanged += (_, _) => CopyScale(source);
         }
         _uniform.IsCheckedChanged += (_, _) => CopyScale(_scale[0]);
+        _copy.IsCheckedChanged += (_, _) => Update();
+        _copies.ValueChanged += (_, _) => Update();
         _centerMode.SelectionChanged += (_, _) => Update();
         _editMatrix.IsCheckedChanged += (_, _) =>
         {
@@ -145,6 +157,25 @@ public sealed class NumericTransformWindow : Window
         Opened += (_, _) => Update();
         Closed += (_, _) => _preview(null);
         Update();
+    }
+
+    /// <summary>How many copies Apply makes; 0 = the selection itself is transformed.</summary>
+    private int Copies => _copy.IsChecked == true ? (int)Math.Clamp(_copies.Value ?? 1, 1, 999) : 0;
+
+    /// <summary>Asks for this many copies from outside (diagnostics).</summary>
+    public void SetCopies(int count)
+    {
+        _copy.IsChecked = count > 0;
+        _copies.Value = Math.Max(1, count);
+    }
+
+    /// <summary>The boxes of the result: of each copy, or of the transformed selection.</summary>
+    private List<(Point3 From, Point3 To)> Boxes(Matrix4 m)
+    {
+        var result = new List<(Point3 From, Point3 To)>();
+        var step = m;
+        for (var i = 0; i < Math.Max(1, Copies); i++, step *= m) result.AddRange(NumericTransform.BoxEdges(_selectionBounds(), step));
+        return result;
     }
 
     /// <summary>The selection changed in the drawing.</summary>
@@ -223,20 +254,21 @@ public sealed class NumericTransformWindow : Window
     {
         if (_updating) return;
         foreach (var part in _numberParts) part.IsEnabled = _editMatrix.IsChecked != true;
+        _copies.IsEnabled = _copy.IsChecked == true;
         _centerPoint.IsVisible = _centerMode.SelectedIndex == (int)CenterMode.Point;
         var count = _selectionCount();
         Show(count == 0 ? T("Select drawing objects first.") : F("{0} object(s) selected.", count), error: false);
         var matrix = CurrentMatrix();
         _apply.IsEnabled = matrix != null && count > 0;
         if (matrix is { } m && _editMatrix.IsChecked != true) _matrix.Text = NumericTransform.FormatMatrix(m);
-        _preview(matrix is { IsIdentity: false } shown && count > 0 ? NumericTransform.BoxEdges(_selectionBounds(), shown) : null);
+        _preview(matrix is { IsIdentity: false } shown && count > 0 ? Boxes(shown) : null);
     }
 
     /// <summary>Applies the current values to the selection. The numbers stay for the next step.</summary>
     public void Apply()
     {
         if (CurrentMatrix() is not { } m || _selectionCount() == 0) return;
-        _applyTransform(m, _copy.IsChecked == true);
+        _applyTransform(m, Copies);
         Update();
     }
 }
