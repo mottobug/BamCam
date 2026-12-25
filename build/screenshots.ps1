@@ -44,12 +44,18 @@ try {
         @("trochoidal-pocket", @("`"$ex\Trochoidal pocket.cb`"", "--generate")),
         @("sketch-dimensions", @("`"$sketch`"", "--tool", "sketch:2")),
         @("sketch-fillets", @("`"$sketch`"", "--tool", "sketch:1")),
-        @("sketch-toolpaths", @("`"$sketch`"", "--generate"))
+        @("sketch-toolpaths", @("`"$sketch`"", "--generate")),
+        # The 3D simulation window; --sim-at: after that share of the moves, in percent.
+        @("simulation-3d", @("`"examples/3D profile (pebble).cb`"", "--generate", "--inspect", "Front", "--window", "simulation", "--sim-at", "75")),
+        @("simulation-rotary", @("`"examples/Rotary axis.cb`"", "--generate", "--window", "simulation", "--sim-at", "100"))
     )
     foreach ($shot in $shots) {
         $png = Join-Path $OutDir "$($shot[0]).png"
         $p = Start-Process -FilePath $Exe -ArgumentList (@("--screenshot", "`"$png`"") + $shot[1]) -PassThru
         if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Warning "timeout: $($shot[0])" }
+        # An extra window has a picture of its own beside that of the main window: it is the one wanted.
+        $window = Join-Path $OutDir "$($shot[0])-simulation.png"
+        if (Test-Path $window) { Move-Item -Force $window $png }
         # The screenshot mode writes a log next to the picture, the sketch mode the sketch as well.
         Remove-Item ([IO.Path]::ChangeExtension($png, ".log")), "$png.sketch.json" -ErrorAction SilentlyContinue
         Write-Host "$($shot[0]).png"

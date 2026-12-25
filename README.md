@@ -15,6 +15,17 @@ BamCam needs a system supported by .NET 10; on Windows that is Windows 10 versio
 
 <table>
   <tr>
+    <td width="50%"><a href="docs/screenshots/simulation-3d.png"><img src="docs/screenshots/simulation-3d.png" alt="3D simulation of a pebble while it is finished, with the rest material in yellow"></a></td>
+    <td width="50%"><a href="docs/screenshots/simulation-rotary.png"><img src="docs/screenshots/simulation-rotary.png" alt="3D simulation of a shaft machined on a rotary axis"></a></td>
+  </tr>
+  <tr>
+    <td>3D simulation: a 3D profile being finished, rest material in yellow (<code>examples/3D profile (pebble).cb</code>)</td>
+    <td>3D simulation of a shaft on a rotary axis: wrapped and indexed operations (<code>examples/Rotary axis.cb</code>)</td>
+  </tr>
+</table>
+
+<table>
+  <tr>
     <td width="33%"><a href="docs/screenshots/battery-bridge-toolpaths.png"><img src="docs/screenshots/battery-bridge-toolpaths.png" alt="Battery bridge with pockets and profiles"></a></td>
     <td width="33%"><a href="docs/screenshots/polyline-points.png"><img src="docs/screenshots/polyline-points.png" alt="Selected polyline with its point list in the properties"></a></td>
     <td width="33%"><a href="docs/screenshots/configuration.png"><img src="docs/screenshots/configuration.png" alt="Configuration with language selection and post processors"></a></td>

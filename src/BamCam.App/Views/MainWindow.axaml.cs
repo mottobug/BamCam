@@ -586,8 +586,17 @@ public partial class MainWindow : Window
                 }
                 if (extra is SimulationWindow simulation)
                 {
-                    await Task.Delay(6000); // simulation runs on a worker thread
-                    await simulation.ExerciseAsync();
+                    // --sim-at 80: for a picture, after 80 % of the moves.
+                    if (options.TryGetValue("--sim-at", out var simAt))
+                    {
+                        await Task.Delay(1000);
+                        await simulation.ShowAtAsync(double.Parse(simAt, CultureInfo.InvariantCulture));
+                    }
+                    else
+                    {
+                        await Task.Delay(6000); // simulation runs on a worker thread
+                        await simulation.ExerciseAsync();
+                    }
                     // --sim-view below: then from below (the underside cut by back face operations).
                     if (options.TryGetValue("--sim-view", out var simView) && simView == "below")
                     {

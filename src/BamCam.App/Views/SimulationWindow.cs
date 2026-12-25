@@ -861,7 +861,16 @@ public sealed class SimulationWindow : Window
         }
     }
 
-    /// <summary>Diagnostic: jumps back and forth and steps single moves, as a user would (--window simulation).</summary>
+    /// <summary>Pictures (--sim-at): the material in fine cells after this share of the moves, in percent.</summary>
+    public async Task ShowAtAsync(double percent)
+    {
+        _resolution.SelectedIndex = 2;
+        var at = (int)Math.Round(_pre + (Count - _pre) * Math.Clamp(percent, 0, 100) / 100);
+        RunTo(at);
+        for (var i = 0; i < 600 && (_done != at || _busy); i++) await Task.Delay(100);
+        await Task.Delay(1500); // drawn finely once the view rests
+    }
+
     /// <summary>Diagnostics (--sim-view below): the stock seen from below.</summary>
     public async Task ViewFromBelowAsync()
     {
@@ -870,6 +879,7 @@ public sealed class SimulationWindow : Window
         for (var i = 0; i < 300 && (_done < Count || _busy); i++) await Task.Delay(100);
     }
 
+    /// <summary>Diagnostic: jumps back and forth and steps single moves, as a user would (--window simulation).</summary>
     public async Task ExerciseAsync()
     {
         var random = new Random(1);
