@@ -56,6 +56,9 @@ public sealed partial class GCodePoster
 
     /// <summary>Operations whose Y moves the post processor leaves out (warned about once).</summary>
     private readonly HashSet<MachineOp> _withoutY = [];
+
+    /// <summary>Operations whose holes the post processor has no drilling cycle for (warned about once).</summary>
+    private readonly HashSet<MachineOp> _drillWarned = [];
     // Clamps (by the radius of the tool) and where the tool is in drawing coordinates, for rapid moves over clamps.
     private readonly Dictionary<double, Clamps?> _clamps = [];
     private Point3? _drawingPos;
@@ -805,6 +808,9 @@ public sealed partial class GCodePoster
                     }
                     else if (m.Cycle.Peck > 0) { tpl = _post.DrillPeck; regs['Q'] = m.Cycle.Peck; }
                     else if (m.Cycle.Dwell > 0) { tpl = _post.DrillDwell; regs['P'] = m.Cycle.Dwell; }
+                    // A machine that cannot drill (a plasma torch): the holes are missing in the G-code.
+                    if (string.IsNullOrWhiteSpace(tpl) && _drillWarned.Add(job.Op))
+                        _warnings.Add(Tr.F("Operation '{0}': post processor '{1}' has no drilling cycle for these holes, they are left out.", job.Op.Name, _post.Name));
                     Line(MoveLine(tpl, MoveKind.DrillCycle, regs, forceEmit: true, keepZ: true));
                     pos = m.To with { Z = _posZ };
                     continue;
@@ -1188,7 +1194,7 @@ public sealed partial class GCodePoster
         var hasZ = regs.TryGetValue('Z', out var z);
         if (_wrap is { } wrap) regs = Wrapped(regs, wrap);
         // The post processor of a lathe leaves out Y: milled, the shape would collapse to a line. On the axis (Y 0) nothing is lost.
-        if (_job is { Op: not TurningOp } job && regs.TryGetValue('Y', out var y) && Math.Abs(y) > 1e-6 && !Writes(template, 'Y') && _withoutY.Add(job.Op))
+        if (_job is { Op: not TurningOp } job && regs.TryGetValue('Y', out var y) && Math.Abs(y) > 1e-6 && !string.IsNullOrWhiteSpace(template) && !Writes(template, 'Y') && _withoutY.Add(job.Op))
             _warnings.Add(Tr.F("Operation '{0}' moves in Y, but post processor '{1}' writes no Y (a post processor for lathes). Do not run this G-code; choose one for milling machines.", job.Op.Name, _post.Name));
         // Registers not set by this move keep their last values (so modal tokens print nothing).
         if (!forceEmit && kind is MoveKind.Rapid or MoveKind.Feed)
