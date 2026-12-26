@@ -549,7 +549,8 @@ Everything can be undone with `Ctrl+Z`.
    (nested copies included), and of all together. Tool changes are not in it, and rapids count with 5000 units/min.
 5. **Choose the post processor** (Machining ▸ Post Processor, or the list *Post Processor* of the machining options
    in the drawing tree; it is saved in the drawing, so each file can have its own machine. Without a choice the default
-   from the options applies) and **produce G-code** (`Ctrl+W`). This posts the whole drawing, as in CamBam; the
+   from the options applies) and **produce G-code** (`Ctrl+W`). A lathe post processor writes no Y: BamCam warns when
+   an operation that moves in Y is posted with one. This posts the whole drawing, as in CamBam; the
    right-click menu of a part or operation posts just that one. With *G-code Follows Selection* (Tools ▸ Options,
    CAM) `Ctrl+W` and the toolbar button post the part or operation selected in the drawing tree instead. The title
    of the save dialog always says what is being posted. The file chosen there is remembered: for the whole drawing in

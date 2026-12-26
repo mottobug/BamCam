@@ -2875,5 +2875,6 @@
   "Repair: these objects look like leftovers but stay, as an operation has no others: {0}.": "Reparieren: Diese Objekte sehen wie Reststücke aus, bleiben aber, weil eine Bearbeitung keine anderen hat: {0}.",
   "Repair: still open, object (distance from start to end): {0}.": "Reparieren: Noch offen, Objekt (Abstand von Anfang zu Ende): {0}.",
   "Repair: these objects cross themselves and need repair by hand, object (places): {0}.": "Reparieren: Diese Objekte kreuzen sich selbst und müssen von Hand repariert werden, Objekt (Stellen): {0}.",
-  "Repair: polylines that change their height are not repaired: {0}.": "Reparieren: Polylinien mit wechselnder Höhe werden nicht repariert: {0}."
+  "Repair: polylines that change their height are not repaired: {0}.": "Reparieren: Polylinien mit wechselnder Höhe werden nicht repariert: {0}.",
+  "Operation '{0}' moves in Y, but post processor '{1}' writes no Y (a post processor for lathes). Do not run this G-code; choose one for milling machines.": "Bearbeitung '{0}' fährt in Y, aber der Postprozessor '{1}' gibt kein Y aus (ein Postprozessor für Drehmaschinen). Diesen G-Code nicht verwenden; einen Postprozessor für Fräsmaschinen wählen."
 }
