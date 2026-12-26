@@ -683,6 +683,10 @@ Special operations:
   work plane, *Rotary Index*) stays visible. The *Tool Diameter* (twice the nose radius, for grooving the blade width) comes
   with the tool number; without a tool library it can be typed in the operation. A contour drawn as single lines and arcs
   is turned as one when their ends meet (within 0.001).
+  Before a **tool change** the tool retracts in X to the clearance; after it the G-code names X and Z again, as the change may
+  have moved the machine: outside the part first X, then Z, into a bore first Z, then X. Before the first tool nothing moves.
+  When the next tool works on the other side of the centre (*Side of the Centre* X+ and X−), the tool first goes in front of the part
+  and the stock along Z (2 mm), is changed there, crosses the centre there, and only then goes to its place.
   After a **facing** operation in the same part (switched on, above the Lathe operation, up to the end of the profile)
   roughing leaves out the passes below the radius of the profile at its end: the material in front of the face is gone.
   They stay when facing leaves more material than the *Roughing Clearance* of the Lathe operation, or inside its *Inner

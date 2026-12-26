@@ -191,8 +191,15 @@ public partial class LatheTests(ITestOutputHelper output)
                 paths[op] = ToolpathGenerator.Generate(doc, op);
             }
             var ours = GCodePoster.Post(doc, paths, CbppFile.Load(postFile)).Text.Split("\r\n").Where(l => l.Length > 0).ToArray();
-            var theirs = File.ReadAllLines(Path.Combine(Dir, name + ".Part1.nc")).Where(l => l.Length > 0).ToArray();
-            Assert.Equal(theirs.Length, ours.Length);
+            var theirs = File.ReadAllLines(Path.Combine(Dir, name + ".Part1.nc")).Where(l => l.Length > 0).ToList();
+            // CamBam goes to the clearance in X before the first tool change, from an unknown place and with an unknown
+            // tool. BamCam does so after it.
+            var early = theirs.FindIndex(l => l.StartsWith("G0 X"));
+            var change = theirs.FindIndex(l => l.Contains(" M6"));
+            Assert.InRange(early, 0, change);
+            theirs.Insert(change + 1, theirs[early]);
+            theirs.RemoveAt(early);
+            Assert.Equal(theirs.Count, ours.Length);
             var mismatches = 0;
             for (var i = 0; i < ours.Length; i++)
             {

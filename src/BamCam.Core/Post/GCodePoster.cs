@@ -569,6 +569,9 @@ public sealed partial class GCodePoster
             // Turning: retract radially, from the operation that ended last (before a tool change, at the end), to the
             // radius its toolpath retracts to, on the side of the centre of its tool.
             if ((_doneJob ?? _job ?? _jobs.FirstOrDefault()) is not { } job) return "";
+            // Nothing was cut yet: no tool to retract before the first tool change. And where the machine stands is not
+            // known: the way into a bore goes along Z first, with the first move of the toolpath.
+            if (_doneJob == null && job.Op is TurningOp && (_toolContext != null || StartsInsideBore(job.Op))) return "";
             _latheXSign = LatheXSign(job);
             return MoveLine(_post.Rapid, MoveKind.Rapid, new Dictionary<char, double> { ['X'] = LatheX(LatheClearanceRadius(job)) });
         }
@@ -607,12 +610,56 @@ public sealed partial class GCodePoster
         _spindleState = null;
         var saved = _job;
         _job ??= job;
-        var text = Expand(_post.ToolChange);
+        var front = ChangesSide(job) && _post.ToolChange.Trim().Length > 0 ? ToFront() : "";
+        var text = Lines(front, Expand(_post.ToolChange));
         _job = saved;
         _toolContext = null;
+        // Turning: the change may move the machine (to the change position, by hand), and the new tool has other offsets, so
+        // the axes are where nobody knows. The moves after it name both again.
+        if (job.Op is TurningOp && text.Trim().Length > 0)
+        {
+            _last.Remove('X');
+            _last.Remove('Z');
+        }
         // Coolant and the other devices off while the tool is changed; the next operation switches them on again.
         return _devices == MachineAuxiliary.None ? text : Lines(SwitchDevices(MachineAuxiliary.None), text);
     }
+
+    /// <summary>Whether a turning operation has its tool on the other side of the centre (X+, X−) than the one before it.</summary>
+    private bool ChangesSide(Job job) =>
+        job.Op is TurningOp && _doneJob is { Op: TurningOp } done && done != job && LatheXSign(done) != LatheXSign(job);
+
+    /// <summary>
+    /// The way to the other side of the centre leads past the front of the part, not through it: out of the material in X,
+    /// then in front of the part along Z.
+    /// </summary>
+    private string ToFront()
+    {
+        _atFront = true;
+        var clearance = Clearance();
+        return Lines(clearance, MoveLine(_post.Rapid, MoveKind.Rapid, new() { ['Z'] = FrontZ() }));
+    }
+
+    /// <summary>The tool was taken in front of the part for the operation that comes now.</summary>
+    private bool _atFront;
+
+    /// <summary>A lathe Z in front of the stock and of every turning toolpath.</summary>
+    private double FrontZ()
+    {
+        var front = double.NegativeInfinity;
+        foreach (var job in _jobs.Where(j => j.Op is TurningOp))
+        {
+            var stock = PartSetup.StockOf(_doc, job.Op);
+            if (!stock.IsEmpty) front = Math.Max(front, stock.PMax.X - job.Origin.X);
+            foreach (var m in job.Toolpath.Moves.Where(m => m.IsMotion))
+                front = Math.Max(front, job.Copy.Transform(m.To).X - job.Origin.X);
+        }
+        return front + 2 / CuttingData.MillimetresPerUnit(_doc.Units);
+    }
+
+    /// <summary>Turning that comes at the material from the axis: beside the part, X must not go to its clearance.</summary>
+    private static bool StartsInsideBore(MachineOp op) =>
+        op is LatheOp { TurningSide.Value: TurningSide.Internal } or LatheThreadOp { ThreadType.Value: ThreadType.Internal };
 
     private string ToolTable()
     {
@@ -863,6 +910,11 @@ public sealed partial class GCodePoster
             if (s.Length > 0) sb.Append(s).Append("\r\n");
         }
 
+        // Without a tool change in the post processor nothing took the tool in front of the part yet.
+        var changesSide = ChangesSide(job);
+        if (changesSide && !_atFront) Line(ToFront());
+        _atFront = false;
+
         // The profile lies on one side of the axis; the tool tip may cross it slightly (negative X).
         var motion = job.Toolpath.Moves.Where(m => m.IsMotion).Select(m => Out(m.To).Y).ToList();
         double side = motion.Count > 0 && motion.Average() < 0 ? -1 : 1;
@@ -870,6 +922,12 @@ public sealed partial class GCodePoster
         // compensation side turn round.
         _latheXSign = LatheXSign(job);
         var mirrored = _latheXSign < 0;
+        if (changesSide && job.Toolpath.Moves.FirstOrDefault(m => m.IsMotion) is { } first)
+        {
+            // Across the centre in front of the part, to the X the toolpath starts at; along Z only then.
+            Line(MoveLine(_post.Rapid, MoveKind.Rapid, new() { ['Z'] = FrontZ() }));
+            Line(MoveLine(_post.Rapid, MoveKind.Rapid, new() { ['X'] = LatheX(Out(first.To).Y * side) }));
+        }
         Point3? pos = null;
         var compensated = false;
         var css = job.Op is SurfaceSpeedTurningOp { SurfaceSpeed.Value: > 0 } cssOp ? cssOp : null;
@@ -942,10 +1000,11 @@ public sealed partial class GCodePoster
                 // Both axes: retract radially first (or travel along Z first when going in), like CamBam.
                 var lastX = _last.TryGetValue('X', out var lx) ? lx : null;
                 var lastZ = _last.TryGetValue('Z', out var lz) ? lz : null;
-                if (lastX != null && lastZ != null && lastX != Num(x) && lastZ != Num(z))
+                if (lastX != Num(x) && lastZ != Num(z))
                 {
-                    // Away from the axis on either side of the centre.
-                    var outward = double.TryParse(lastX, NumberStyles.Float, Inv, out var px) && Math.Abs(x) > Math.Abs(px);
+                    // Away from the axis on either side of the centre. From an unknown place (after a tool change) to the
+                    // clearance outside the part first; into a bore from in front of it.
+                    var outward = lastX == null || lastZ == null ? !StartsInsideBore(job.Op) : double.TryParse(lastX, NumberStyles.Float, Inv, out var px) && Math.Abs(x) > Math.Abs(px);
                     if (outward)
                     {
                         Line(MoveLine(_post.Rapid, MoveKind.Rapid, new() { ['X'] = x }));
