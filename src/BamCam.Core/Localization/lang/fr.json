@@ -2854,5 +2854,6 @@
   "Repair: still open, object (distance from start to end): {0}.": "Réparer : encore ouverts, objet (distance entre le début et la fin) : {0}.",
   "Repair: these objects cross themselves and need repair by hand, object (places): {0}.": "Réparer : ces objets se croisent eux-mêmes et doivent être réparés à la main, objet (endroits) : {0}.",
   "Repair: polylines that change their height are not repaired: {0}.": "Réparer : les polylignes dont la hauteur varie ne sont pas réparées : {0}.",
-  "Operation '{0}' moves in Y, but post processor '{1}' writes no Y (a post processor for lathes). Do not run this G-code; choose one for milling machines.": "L'usinage « {0} » se déplace en Y, mais le post-processeur « {1} » n'écrit pas de Y (post-processeur pour tours). N'utilisez pas ce G-code ; choisissez un post-processeur pour fraiseuses."
+  "Operation '{0}' moves in Y, but post processor '{1}' writes no Y (a post processor for lathes). Do not run this G-code; choose one for milling machines.": "L'usinage « {0} » se déplace en Y, mais le post-processeur « {1} » n'écrit pas de Y (post-processeur pour tours). N'utilisez pas ce G-code ; choisissez un post-processeur pour fraiseuses.",
+  "Operation '{0}': post processor '{1}' has no drilling cycle for these holes, they are left out.": "Usinage « {0} » : le post-processeur « {1} » n'a pas de cycle de perçage pour ces trous, ils sont omis."
 }

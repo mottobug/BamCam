@@ -32,4 +32,23 @@ public class LathePostWarningTests
 
     [Fact]
     public void PostForMilling_DoesNotWarn() => Assert.Empty(Warnings("LinuxCNC", new ProfileOp(), 10));
+
+    /// <summary>A plasma post has no drilling cycle: the warning says that the holes are missing, not that it is one for lathes.</summary>
+    [Theory]
+    [InlineData("GRBL Plasma", "has no drilling cycle")]
+    [InlineData("LinuxCNC Turn", null)] // its drilling cycles write Y
+    [InlineData("LinuxCNC", null)]
+    public void Holes_WarnWithTheRightReason(string post, string? reason)
+    {
+        var doc = CadDocument.CreateNew();
+        var op = new DrillOp { Name = "Holes" };
+        doc.ActivePart.Operations.Add(op);
+        var tp = new Toolpath();
+        tp.Moves.Add(Move.Drill(new Point3(10, 10, -5), 100, new DrillCycle(2, 1, 0)));
+        tp.Moves.Add(Move.Drill(new Point3(20, 10, -5), 100, new DrillCycle(2, 1, 0)));
+        var definition = PostProcessorDefinition.BuiltIn().Single(p => p.Name == post);
+        var warnings = GCodePoster.Post(doc, new Dictionary<MachineOp, Toolpath> { [op] = tp }, definition).Warnings;
+        if (reason == null) Assert.Empty(warnings);
+        else Assert.Contains(reason, Assert.Single(warnings));
+    }
 }
