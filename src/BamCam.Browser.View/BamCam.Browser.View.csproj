@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Prototype: the user interface of BamCam in the browser, a single view without windows. Shares the drawing view with the desktop program. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>BamCam.Browser</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\BamCam.App\Drawing\**\*.cs" LinkBase="Drawing" />
+    <Compile Include="..\BamCam.App\Sketching\**\*.cs" LinkBase="Sketching" />
+    <Compile Include="..\BamCam.App\Services\DocumentSession.cs" LinkBase="Services" />
+    <Compile Include="..\BamCam.App\Services\TextOutlines.cs" LinkBase="Services" />
+    <EmbeddedResource Include="..\..\examples\*.cb" LogicalName="examples/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Skia" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.22" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BamCam.Core\BamCam.Core.csproj" />
+    <ProjectReference Include="..\BamCam.IO\BamCam.IO.csproj" />
+  </ItemGroup>
+</Project>
