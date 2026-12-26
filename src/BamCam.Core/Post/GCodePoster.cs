@@ -53,6 +53,9 @@ public sealed partial class GCodePoster
     private bool _cutting;
 
     private Job? _job;
+
+    /// <summary>Operations whose Y moves the post processor leaves out (warned about once).</summary>
+    private readonly HashSet<MachineOp> _withoutY = [];
     // Clamps (by the radius of the tool) and where the tool is in drawing coordinates, for rapid moves over clamps.
     private readonly Dictionary<double, Clamps?> _clamps = [];
     private Point3? _drawingPos;
@@ -1184,6 +1187,9 @@ public sealed partial class GCodePoster
         // The tool height in the drawing, before wrapping makes it a radius.
         var hasZ = regs.TryGetValue('Z', out var z);
         if (_wrap is { } wrap) regs = Wrapped(regs, wrap);
+        // The post processor of a lathe leaves out Y: milled, the shape would collapse to a line. On the axis (Y 0) nothing is lost.
+        if (_job is { Op: not TurningOp } job && regs.TryGetValue('Y', out var y) && Math.Abs(y) > 1e-6 && !Writes(template, 'Y') && _withoutY.Add(job.Op))
+            _warnings.Add(Tr.F("Operation '{0}' moves in Y, but post processor '{1}' writes no Y (a post processor for lathes). Do not run this G-code; choose one for milling machines.", job.Op.Name, _post.Name));
         // Registers not set by this move keep their last values (so modal tokens print nothing).
         if (!forceEmit && kind is MoveKind.Rapid or MoveKind.Feed)
         {

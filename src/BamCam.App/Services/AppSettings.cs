@@ -148,6 +148,11 @@ public sealed class AppSettings
     /// <summary>Plugin files the user allowed or refused (path, SHA-256, enabled).</summary>
     [Browsable(false)] public List<PluginApproval> Plugins { get; set; } = [];
 
+    // ---- AI assistants ----
+    [Category("AI Assistants"), DisplayName("Allow AI Assistants (MCP)"),
+     Description("AI assistants on this computer that speak MCP (Model Context Protocol) may work with the open drawing: read it, look at it, and after you have agreed draw and set up operations. Each change can be undone. They cannot save drawings or write G-code files. What the assistant reads goes to its provider. The message window shows the command to enter in the assistant.")]
+    public bool AllowAiAssistants { get; set; }
+
     // ---- Updates ----
     [Category("Updates"), DisplayName("Check For Updates"),
      Description("At start, at most once a day, ask GitHub whether a newer BamCam version exists. Only the list of versions is requested; nothing about you or your drawings is sent.")]

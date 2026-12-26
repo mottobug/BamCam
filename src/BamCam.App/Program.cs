@@ -12,7 +12,9 @@ internal static class Program
     internal static string? RenderingSource { get; private set; }
 
     [STAThread]
-    public static void Main(string[] args) => BuildAvaloniaApp(args).StartWithClassicDesktopLifetime(args);
+    public static int Main(string[] args) =>
+        // Started by an AI assistant: no window, only the connection to the running BamCam.
+        args.Contains(Services.Mcp.McpBridge.Option) ? Services.Mcp.McpBridge.RunBridge() : BuildAvaloniaApp(args).StartWithClassicDesktopLifetime(args);
 
     public static AppBuilder BuildAvaloniaApp() => BuildAvaloniaApp([]);
 

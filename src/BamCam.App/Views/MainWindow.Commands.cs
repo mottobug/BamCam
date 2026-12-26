@@ -844,106 +844,18 @@ public partial class MainWindow
     /// A free name from the type of <paramref name="op"/> and a number: "Trochoidal Pocket" gives TrochoidalPocket1. A
     /// note in brackets is no part of it (the name goes into comments of the G-code, where brackets would nest).
     /// </summary>
-    private string UniqueOpName(MachineOp op, IEnumerable<string>? taken = null)
-    {
-        var type = op.DisplayType.Split(" (")[0].Replace(" ", "").Replace("(", "").Replace(")", "");
-        var all = _session.Document.Parts.SelectMany(p => p.Operations).Select(o => o.Name).Concat(taken ?? []).ToHashSet();
-        for (var i = 1; ; i++)
-            if (!all.Contains(type + i)) return type + i;
-    }
-
-    private void ApplyUnitDefaults(MachineOp op)
-    {
-        var doc = _session.Document;
-        op.ToolDiameter.Value = doc.Machining.ToolDiameter > 0 ? doc.Machining.ToolDiameter : op.ToolDiameter.Value;
-        if (doc.Machining.ToolNumber > 0) op.ToolNumber.Value = doc.Machining.ToolNumber;
-        if (doc.Units != DrawingUnits.Inches) return;
-        op.PlungeFeedrate.Value = 10;
-        op.CutFeedrate.Value = 30;
-        op.ClearancePlane.Value = 0.125;
-        if (op is DepthOp d)
-        {
-            d.DepthIncrement.Value = 0.015;
-            d.TargetDepth.Value = -0.04;
-        }
-    }
+    private string UniqueOpName(MachineOp op) => OperationBuilder.UniqueName(_session.Document, op);
 
     private void CreateOp(MachineOp op)
     {
         var sel = Selected;
-        if (op is Profile3DOp && !sel.Any(e => e is SurfaceEntity))
+        if (OperationBuilder.Refusal(op, sel) is { } refusal)
         {
-            Log(T("Select surface (mesh) objects before inserting a 3D Profile operation. Import meshes with File > Open (.stl)."));
+            Log(refusal);
             return;
         }
-        // Face milling without a selection faces the stock.
-        if (op is DrillOp ? !sel.Any() : op is not FaceMillingOp && !sel.Any(e => e is not PointListEntity))
-        {
-            Log(F("Select drawing objects before inserting a {0} operation.", T(op.DisplayType)));
-            return;
-        }
-        var doc = _session.Document;
-        // A profile cuts inside where the objects are holes (inside other outlines of the drawing), else outside. Holes and
-        // outlines selected together give two profiles: the holes first, while the part is still held by its outline.
-        // Plasma likewise (its holes on their own are cut inside, with the lead moves in the hole).
-        var groups = new List<(MachineOp Op, List<Entity> Objects, InsideOutside? Side)>();
-        if (op is ProfileOp or PlasmaOp)
-        {
-            var (holes, rest) = ProfileSides.Split(doc, sel);
-            if (holes.Count > 0 && rest.Count > 0)
-            {
-                groups.Add((op, holes, InsideOutside.Inside));
-                groups.Add((op.CloneOp(), rest, InsideOutside.Outside));
-            }
-            // Outlines alone: a profile cuts outside; a plasma cut keeps Automatic (an island in them is cut as a hole).
-            else groups.Add((op, sel.ToList(), holes.Count > 0 ? InsideOutside.Inside : op is ProfileOp ? InsideOutside.Outside : null));
-        }
-        else groups.Add((op, sel.ToList(), null));
-        var taken = new HashSet<string>();
-        foreach (var (o, objects, _) in groups)
-        {
-            o.Name = UniqueOpName(o, taken);
-            taken.Add(o.Name);
-            o.PrimitiveIds.AddRange(objects.Select(e => e.Id));
-            // Sketches of which single outlines were clicked: only those.
-            foreach (var e in objects)
-                if (_session.SelectedContours(e) is { } keys && e is SketchEntity sketch)
-                    o.Contours.AddRange(ContourRefs(sketch, keys));
-        }
-        var part = doc.ActivePart;
-        _session.Execute(F("Insert {0}", T(op.DisplayType)), () =>
-        {
-            foreach (var (o, objects, side) in groups)
-            {
-                part.Operations.Add(o);
-                if (CamLibraries.FindStyleLibrary(doc, part) == null) ApplyUnitDefaults(o);
-                LibraryFiles.ApplyStyle(doc, o);
-                if (o is IInchDefaults inchOp && doc.Units == DrawingUnits.Inches) inchOp.UseInchDefaults();
-                var stockEmpty = (part.Stock.IsEmpty ? doc.Machining.Stock : part.Stock).IsEmpty;
-                if (o is Profile3DOp p3 && stockEmpty)
-                {
-                    // Without stock: machine from the top of the selected meshes down to their lowest point.
-                    var b = Core.Cad.CadOps.Bounds(objects.OfType<SurfaceEntity>());
-                    p3.StockSurface.Set(Math.Round(b.Max.Z, 3));
-                    p3.TargetDepth.Set(Math.Round(b.Min.Z, 3));
-                }
-                // Turning starts at the radius of the stock (and follows it when the stock changes), unless the style
-                // gives a Stock Surface.
-                if (o is TurningOp turning && !LibraryFiles.StyleSets(doc, o, "StockSurface"))
-                {
-                    var stock = part.Stock.IsEmpty ? doc.Machining.Stock : part.Stock;
-                    if (!stock.IsEmpty) turning.StockSurface.Value = stock.SurfaceZ;
-                    turning.StockSurface.State = ParamState.Auto;
-                }
-                if (o is DepthOp depth && (depth.TargetDepth.Value >= depth.StockSurface.Value && (stockEmpty || depth.TargetDepth.State != ParamState.Auto)))
-                    depth.TargetDepth.Set(doc.Units == DrawingUnits.Inches ? -0.04 : -1);
-                // The side found from the drawing, unless the style sets one.
-                if (o is ProfileOp profile && side is { } s && profile.InsideOutside.Value != s && !LibraryFiles.StyleSets(doc, o, "InsideOutside"))
-                    profile.InsideOutside.Set(s);
-                if (o is PlasmaOp plasma && side is { } k && !LibraryFiles.StyleSets(doc, o, "KerfSide"))
-                    plasma.KerfSide.Set(k == InsideOutside.Inside ? PlasmaKerfSide.Inside : PlasmaKerfSide.Outside);
-            }
-        });
+        var part = _session.Document.ActivePart;
+        var groups = OperationBuilder.Add(_session, op, sel, part, sketch => _session.SelectedContours(sketch) is { } keys ? ContourRefs(sketch, keys) : null);
         var first = groups[0].Op;
         _session.Inspect(first);
         ShowInTree(first);

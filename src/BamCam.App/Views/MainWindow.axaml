@@ -123,6 +123,7 @@
         <TextBlock DockPanel.Dock="Right" x:Name="CoordText" Text="X: 0.0  Y: 0.0" MinWidth="220" TextAlignment="Right" />
         <TextBlock DockPanel.Dock="Right" x:Name="SnapText" Margin="12,0" />
         <TextBlock DockPanel.Dock="Right" x:Name="UnitsText" Margin="12,0" />
+        <TextBlock DockPanel.Dock="Right" x:Name="AiText" Margin="12,0" IsVisible="False" Cursor="Hand" />
         <TextBlock x:Name="StatusText" Text="Ready" />
       </DockPanel>
     </Border>

@@ -170,6 +170,7 @@ public partial class MainWindow : Window
             };
         Closing += OnClosing;
         Closed += (_, _) => SaveSettings();
+        InitAiAssistants();
 
         OnDocumentReplaced();
         Log(T("BamCam ready. Draw or open a drawing (.cb / .dxf / .svg)."));

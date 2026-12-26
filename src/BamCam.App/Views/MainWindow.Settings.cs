@@ -164,6 +164,7 @@ public partial class MainWindow
         UpdateTitle();
         SaveSettings();
         Log(T("Options saved."));
+        ApplyAiAssistants();
     }
 
     /// <summary>Tools ▸ Speeds and Feeds for the selected machining operation (or without one, to look values up).</summary>
@@ -238,6 +239,7 @@ public partial class MainWindow
         BuildSystemTree();
         UpdateTitle();
         SaveSettings();
+        ApplyAiAssistants();
     }
 
     private void AddRecentFile(string path)
