@@ -86,6 +86,7 @@ BamCam needs a system supported by .NET 10; on Windows that is Windows 10 versio
 - [User guide](docs/user-guide.md): from the first start to G-code, all drawing and machining functions, shortcuts.
 - [Video tutorials](https://mottobug.github.io/BamCam/#tutorials) on the website, English and German; made by BamCam itself from the scripts in [docs/tutorials](docs/tutorials/README.md).
 - [Scripts](docs/scripts.md), [script reference](docs/script-reference.md), [writing plugins](docs/plugins.md), [porting CamBam plugins](docs/porting-cambam-plugins.md).
+- [Building BamCam on Debian](docs/building-debian.md): from the needed packages to a `.deb` of your own.
 
 ## Build and run
 
@@ -102,6 +103,8 @@ dotnet run --project src/BamCam.App
 ```bash
 dotnet test
 ```
+
+Step by step on a fresh Debian, with everything to install: [Building BamCam on Debian](docs/building-debian.md).
 
 Self-contained builds (no .NET installation needed) for any platform:
 
