@@ -146,7 +146,7 @@ public static class Camotics
     // ------------------------------------------------------------------ the program
 
     /// <summary>File remembering the CAMotics program chosen by the user.</summary>
-    public static string PathFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BamCam", "camotics-path.txt");
+    public static string PathFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "BamCam", "camotics-path.txt");
 
     /// <summary>Where CAMotics is installed by default.</summary>
     public static IEnumerable<string> DefaultLocations()

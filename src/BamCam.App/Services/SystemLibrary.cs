@@ -14,10 +14,12 @@ public sealed class SystemLibrary
     /// <summary>
     /// BamCam's own libraries, post processors, scripts and plugins: %APPDATA%\BamCam, or the folder named by the
     /// environment variable BAMCAM_SYSTEM (another configuration, or a test that must not touch the real one).
+    /// DoNotVerify: on Linux the folder ~/.config may not exist yet, and .NET would return an empty path for it, so that
+    /// everything went into the current folder; it is made with the first file.
     /// </summary>
     public static string SystemFolder { get; } =
         Environment.GetEnvironmentVariable("BAMCAM_SYSTEM") is { Length: > 0 } own ? Path.GetFullPath(own)
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BamCam");
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "BamCam");
 
     /// <summary>BAMCAM_IGNORE_CAMBAM=1: the data of a CamBam installation is left out (as on a computer without CamBam).</summary>
     private static bool IgnoreCamBam => Environment.GetEnvironmentVariable("BAMCAM_IGNORE_CAMBAM") == "1";
