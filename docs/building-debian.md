@@ -90,14 +90,11 @@ They need no desktop. Tests that compare with an installed CamBam check nothing 
 
 ## 6. Make a package (optional)
 
-The packaging script needs PowerShell 7, which can be installed with the .NET SDK:
+The packaging script needs PowerShell 7. It comes from the package source that step 2 has set up:
 
 ```bash
-dotnet tool install --global PowerShell
-export PATH="$PATH:$HOME/.dotnet/tools"
+sudo apt-get install -y powershell
 ```
-
-The second line is for the open terminal only; after the next login the command `pwsh` should be found without it.
 
 For an `.rpm` as well: `sudo apt-get install -y rpm`.
 
@@ -152,4 +149,4 @@ installed in BamCam with **Tools ▸ Plugins ▸ Install from ZIP...**. To build
 | `NU1301` (unable to load the service index) | nuget.org cannot be reached: check the internet connection or proxy. |
 | `Couldn't find a valid ICU package` | `sudo apt-get install libicu76` on Debian 13, `libicu72` on Debian 12. |
 | `XOpenDisplay failed` | There is no desktop, for example over plain SSH: start BamCam in a desktop session. |
-| `pwsh: command not found` | Run the `export PATH` line of step 6 or log in again. |
+| `pwsh: command not found` | Install PowerShell as in step 6. |
