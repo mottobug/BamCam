@@ -173,7 +173,7 @@ public static class PdfPrint
         // The dimensions have a fixed size on the paper, so with Fit To Page they change the scale they are made for.
         DrawingDimensions? dimensions = null;
         var textHeight = Math.Clamp(o.TextHeight, 1, 20);
-        var dimensionFont = new SKFont(SKTypeface.Default, (float)(textHeight / 0.72)) // the height of the digits
+        var dimensionFont = new SKFont(TextOutlines.PlainFace, (float)(textHeight / 0.72)) // the height of the digits
         {
             // Sizes in millimetres are tiny for a font: without these the widths are rounded to whole ones.
             Subpixel = true, LinearMetrics = true, Hinting = SKFontHinting.None,
@@ -242,7 +242,7 @@ public static class PdfPrint
             if (ruler) DrawRuler(canvas, area, doc.Units == DrawingUnits.Inches);
             if (o.Caption)
             {
-                using var font = new SKFont(SKTypeface.Default, 3);
+                using var font = new SKFont(TextOutlines.PlainFace, 3);
                 using var text = new SKPaint { Color = SKColors.Black, IsAntialias = true };
                 // Numbers and date in the interface language.
                 var scaleText = layout.Scale >= 1 ? string.Format(Culture, "{0:0.###}:1", layout.Scale) : string.Format(Culture, "1:{0:0.###}", 1 / layout.Scale);
@@ -259,7 +259,7 @@ public static class PdfPrint
     {
         using var line = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 0.13f, Color = SKColors.Black, IsAntialias = true };
         using var cut = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 0.13f, Color = new SKColor(120, 120, 120), IsAntialias = true, PathEffect = SKPathEffect.CreateDash([2, 2], 0) };
-        using var font = new SKFont(SKTypeface.Default, 3.5f) { Subpixel = true, LinearMetrics = true, Hinting = SKFontHinting.None };
+        using var font = new SKFont(TextOutlines.PlainFace, 3.5f) { Subpixel = true, LinearMetrics = true, Hinting = SKFontHinting.None };
         using var text = new SKPaint { Color = SKColors.Black, IsAntialias = true };
         var marks = layout.Marks().Where(m => m.First == number || m.Second == number).ToList();
         // Two marks lie on each line.
@@ -287,7 +287,7 @@ public static class PdfPrint
         var (unit, count) = inches ? (25.4f, 4) : (10f, 10);
         while (count > 1 && unit * count > area.Width - 60) count--;
         using var line = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 0.2f, Color = SKColors.Black, IsAntialias = true };
-        using var font = new SKFont(SKTypeface.Default, 3);
+        using var font = new SKFont(TextOutlines.PlainFace, 3);
         using var text = new SKPaint { Color = SKColors.Black, IsAntialias = true };
         var y = area.Bottom + (float)RulerHeight - 1.5f;
         canvas.DrawLine(area.Left, y, area.Left + unit * count, y, line);

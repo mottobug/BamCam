@@ -29,6 +29,10 @@ public sealed class PluginInfo
     public string? DuplicateOf { get; set; }
     /// <summary>Exactly the file that came with this BamCam: it runs without asking, unless switched off.</summary>
     public bool Bundled { get; set; }
+#if BROWSER
+    /// <summary>The plugin is part of the program (the browser version): its class.</summary>
+    public Type? BuiltIn { get; init; }
+#endif
 }
 
 /// <summary>Approval of a plugin file, stored in the settings.</summary>
@@ -128,6 +132,9 @@ public sealed class PluginManager
     {
         bundled ??= BundledHashes;
         Plugins.Clear();
+#if BROWSER
+        Plugins.AddRange(BuiltInPlugins.All());
+#endif
         foreach (var folder in folders.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase))
         foreach (var file in Directory.GetFiles(folder, "*.dll", SearchOption.AllDirectories).Order())
         {
@@ -216,9 +223,12 @@ public sealed class PluginManager
     {
         try
         {
-            var context = new PluginLoadContext(plugin.Path);
-            var assembly = context.LoadFromAssemblyPath(plugin.Path);
-            var entryTypes = assembly.GetExportedTypes()
+#if BROWSER
+            Type[] types = plugin.BuiltIn != null ? [plugin.BuiltIn] : Assembly.Load(File.ReadAllBytes(plugin.Path)).GetExportedTypes();
+#else
+            var types = new PluginLoadContext(plugin.Path).LoadFromAssemblyPath(plugin.Path).GetExportedTypes();
+#endif
+            var entryTypes = types
                 .Where(t => typeof(IBamCamPlugin).IsAssignableFrom(t) && t is { IsAbstract: false, IsInterface: false } && t.GetConstructor(Type.EmptyTypes) != null)
                 .ToList();
             if (entryTypes.Count == 0) throw new InvalidOperationException(Tr.T("The assembly contains no public IBamCamPlugin class."));

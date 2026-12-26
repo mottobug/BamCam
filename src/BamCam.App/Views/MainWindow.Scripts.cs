@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using BamCam.App.Services;
 using BamCam.Core.Model;
 using static BamCam.Core.Localization.Tr;
@@ -39,7 +40,7 @@ public partial class MainWindow
 
     private void OpenInBrowser(string url)
     {
-        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = url, UseShellExecute = true }); }
+        try { Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true }); }
         catch (Exception ex) { Log(F("Could not open {0}: {1}", url, ex.Message)); }
     }
 

@@ -943,6 +943,10 @@ public partial class MainWindow : Window
     private async Task<bool> Save()
     {
         var doc = _session.Document;
+#if BROWSER
+        // An example, or a drawing of an earlier visit: where on this computer it goes is not known.
+        if (!BrowserFiles.Instance.HasTarget(doc.FilePath)) return await SaveAs();
+#endif
         if (doc.FilePath == null || !doc.FilePath.EndsWith(".cb", StringComparison.OrdinalIgnoreCase)) return await SaveAs();
         return SaveTo(doc.FilePath);
     }
@@ -1067,7 +1071,12 @@ public partial class MainWindow : Window
     private async void OnDrop(object? sender, DragEventArgs e)
     {
         var files = e.DataTransfer.TryGetFiles();
+#if BROWSER
+        if (files?.FirstOrDefault() is not IStorageFile dropped) return;
+        var path = (await BrowserFiles.Instance.Import(dropped)).TryGetLocalPath();
+#else
         if (files?.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
+#endif
         // A dropped script only joins the Scripts menu; it does not run.
         if (Path.GetExtension(path).Equals(ScriptLibrary.Extension, StringComparison.OrdinalIgnoreCase)) _ = AddScriptFile(path);
         // A dropped drawing replaces this one (unsaved changes are asked about first); an STL or STEP file is added.

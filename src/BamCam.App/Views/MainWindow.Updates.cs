@@ -24,7 +24,7 @@ public partial class MainWindow
     /// </summary>
     private async Task StartupUpdateCheck()
     {
-        if (_screenshotMode) return;
+        if (_screenshotMode || OperatingSystem.IsBrowser()) return;
         if (!_settings.UpdateCheckAsked)
         {
             var answer = await Dialogs.Choose(this, T("Updates"),

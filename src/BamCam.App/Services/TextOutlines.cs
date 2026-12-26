@@ -10,6 +10,15 @@ public static class TextOutlines
 {
     public static string DefaultFont { get; set; } = "Arial";
 
+    /// <summary>Fonts from elsewhere than the system (the browser version has none of its own): the face for a family, or null.</summary>
+    public static Func<string, SKFontStyle, SKTypeface?>? FontSource { get; set; }
+
+    /// <summary>For texts of BamCam itself (print captions, dimensions).</summary>
+    public static SKTypeface PlainFace => FontSource?.Invoke("", SKFontStyle.Normal) ?? SKTypeface.Default;
+
+    private static SKTypeface Face(string family, SKFontStyle style) =>
+        FontSource?.Invoke(family, style) ?? SKTypeface.FromFamilyName(family, style) ?? SKTypeface.Default;
+
     private static SKFontStyle Style(int weight, int stretch, bool italic) =>
         new(weight, stretch, italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
 
@@ -64,13 +73,16 @@ public static class TextOutlines
         return Tr.T(name);
     }
 
+    /// <summary>After <see cref="FontSource"/> has got another font.</summary>
+    public static void FontsChanged() => Shaper.Clear();
+
     public static IEnumerable<Path2> Build(TextEntity t)
     {
         var result = new List<Path2>();
         if (string.IsNullOrEmpty(t.Text) || t.Height <= 0) return result;
 
         var family = string.IsNullOrWhiteSpace(t.Font) ? DefaultFont : t.Font;
-        using var typeface = SKTypeface.FromFamilyName(family, Style(t.Weight, t.Stretch, t.Italic)) ?? SKTypeface.Default;
+        var typeface = Face(family, Style(t.Weight, t.Stretch, t.Italic));
         // Work at a fixed size for good flattening precision, then scale to the requested height.
         const float workSize = 200f;
         using var font = new SKPaint { Typeface = typeface, TextSize = workSize, IsAntialias = false };
@@ -168,12 +180,17 @@ public static class TextOutlines
                 if (!Cache.TryGetValue(key, out var shaper))
                 {
                     // Its own typeface, kept alive with the shaper.
-                    var typeface = SKTypeface.FromFamilyName(family, Style(weight, stretch, italic)) ?? SKTypeface.Default;
+                    var typeface = Face(family, Style(weight, stretch, italic));
                     shaper = Create(typeface, size);
                     Cache[key] = shaper;
                 }
                 return shaper;
             }
+        }
+
+        public static void Clear()
+        {
+            lock (Cache) Cache.Clear();
         }
 
         private static Shaper? Create(SKTypeface typeface, float size)

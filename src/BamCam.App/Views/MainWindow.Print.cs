@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia.Platform.Storage;
 using BamCam.App.Services;
 using static BamCam.Core.Localization.Tr;
@@ -63,7 +64,7 @@ public partial class MainWindow
                 Log(F("PDF written: {0} ({1} pages)", path, job.Pages));
                 foreach (var note in PrintWindow.Notes(job)) Log(note);
             }
-            if (!export && _demo == null) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = path, UseShellExecute = true });
+            if (!export && _demo == null) Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
         }
         catch (Exception ex)
         {

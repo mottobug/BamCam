@@ -2877,5 +2877,11 @@
   "Repair: these objects cross themselves and need repair by hand, object (places): {0}.": "Reparieren: Diese Objekte kreuzen sich selbst und müssen von Hand repariert werden, Objekt (Stellen): {0}.",
   "Repair: polylines that change their height are not repaired: {0}.": "Reparieren: Polylinien mit wechselnder Höhe werden nicht repariert: {0}.",
   "Operation '{0}' moves in Y, but post processor '{1}' writes no Y (a post processor for lathes). Do not run this G-code; choose one for milling machines.": "Bearbeitung '{0}' fährt in Y, aber der Postprozessor '{1}' gibt kein Y aus (ein Postprozessor für Drehmaschinen). Diesen G-Code nicht verwenden; einen Postprozessor für Fräsmaschinen wählen.",
-  "Operation '{0}': post processor '{1}' has no drilling cycle for these holes, they are left out.": "Bearbeitung '{0}': Der Postprozessor '{1}' hat für diese Bohrungen keinen Bohrzyklus, sie fehlen im G-Code."
+  "Operation '{0}': post processor '{1}' has no drilling cycle for these holes, they are left out.": "Bearbeitung '{0}': Der Postprozessor '{1}' hat für diese Bohrungen keinen Bohrzyklus, sie fehlen im G-Code.",
+  "Use _Fonts of This Computer": "_Schriften dieses Computers verwenden",
+  "The browser cannot start other programs.": "Der Browser kann keine anderen Programme starten.",
+  "From This Computer...": "Von diesem Computer...",
+  "Warning: the font '{0}' is not available in the browser, texts are shown and machined with another one. Tools > Use Fonts of This Computer reads the installed fonts (Chrome and Edge).": "Warnung: Die Schrift '{0}' ist im Browser nicht verfügbar, Texte werden mit einer anderen gezeigt und bearbeitet. Extras > Schriften dieses Computers verwenden liest die installierten Schriften ein (Chrome und Edge).",
+  "The fonts of this computer are available for texts. Generate the toolpaths of texts again.": "Die Schriften dieses Computers stehen für Texte zur Verfügung. Die Werkzeugwege von Texten neu generieren.",
+  "This browser does not give access to the installed fonts, or it was not allowed.": "Dieser Browser gibt die installierten Schriften nicht frei, oder es wurde nicht erlaubt."
 }
