@@ -130,6 +130,10 @@ powershell -ExecutionPolicy Bypass -File build/package.ps1 -Rid win-x64 -Version
 | `linux-x64`, `linux-arm64` | `.tar.gz` with `install.sh` (per user, or `sudo ./install.sh --system`), `.desktop` entry and icon; and an `.AppImage` (`x86_64`, `aarch64`) that runs without installing (built when `-AppImageTool` and `-AppImageRuntime` are given, as the CI does); a `.deb` and an `.rpm` for the package manager (built when `dpkg-deb` / `rpmbuild` are installed) |
 | `osx-x64`, `osx-arm64` | `.zip` with `BamCam.app`. Icon, executable permissions and the ad-hoc signature are only added when built on macOS |
 
+BamCam also runs in the browser (test version): `build/package-web.ps1` makes `BamCam-<version>-web.zip`, the files for
+any web server; its [README](build/web/README.txt) says how to use it and what differs from the desktop program. It needs
+the workload `wasm-tools` (`dotnet workload install wasm-tools`).
+
 Build the Linux and macOS packages on their own systems (the CI does this) so that executable permissions
 are kept and the macOS bundle gets signed.
 

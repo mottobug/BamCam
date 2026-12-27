@@ -46,6 +46,26 @@ jobs:
           cp docs/screenshots/*.png _site/screenshots/
           cp src/BamCam.App/Assets/bamcam.png _site/
 
+      # BamCam for the browser under app/: from the newest full release that has it, else from the newest beta. The page
+      # shows its link only when it is there.
+      - name: Web version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 30 --json tagName,isPrerelease \
+            -q 'sort_by(.isPrerelease) | .[].tagName')
+          for tag in $tags; do
+            if gh release download "$tag" --repo "$GITHUB_REPOSITORY" -p "BamCam-*-web.zip" -D "$RUNNER_TEMP/web" 2>/dev/null; then
+              echo "Web version of $tag"
+              unzip -q "$RUNNER_TEMP"/web/*.zip -d "$RUNNER_TEMP/web"
+              mv "$RUNNER_TEMP/web/BamCam-web" _site/app
+              # GitHub Pages compresses by itself.
+              find _site/app \( -name "*.br" -o -name "*.gz" \) -delete
+              break
+            fi
+          done
+          if [ ! -d _site/app ]; then echo "No release with a web version yet"; fi
+
       # ---- video tutorials -------------------------------------------------------------------------------------
       # Record (full release, run by hand with "record", or no videos to take) or take the videos of the newest
       # full release. "keep" is the release the recorded videos are attached to.

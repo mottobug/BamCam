@@ -132,6 +132,11 @@ footer p { margin: 6px 0; }
     <a class="btn" href="https://github.com/mottobug/BamCam">Source code</a>
   </div>
   <p class="platforms" id="mac-download" hidden></p>
+  <p class="platforms" id="web-version" hidden>Or try the <a href="app/">test version in your browser</a> (Chrome or Edge on a computer, no installation).</p>
+<script>
+// Shown when the website was published with the web version (pages.yml).
+fetch("app/index.html", { method: "HEAD" }).then(r => { document.getElementById("web-version").hidden = !r.ok; }).catch(() => { });
+</script>
   <p class="platforms">Windows 10/11 (installer or zip) · Linux x64 and ARM64 · macOS Intel and Apple Silicon · MIT License</p>
 <script>
 // On a Mac the download button gets the package for it (Apple Silicon or Intel), with the other one and the Terminal
