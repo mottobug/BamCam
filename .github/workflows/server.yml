@@ -1,0 +1,130 @@
+name: server
+
+# BamCam for the browser (web.yml) and with it BamCam-Server: one package per platform and the Docker image
+# (build/package-server.ps1). Called by build.yml for a release, which also publishes the image; pushes to the branch
+# "server" build and check everything without publishing.
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [server]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  web:
+    uses: ./.github/workflows/web.yml
+
+  package:
+    name: package
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+      - uses: actions/download-artifact@v8
+        with:
+          name: BamCam-web
+          path: web
+      - name: Package
+        id: package
+        shell: pwsh
+        run: |
+          $v = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".TrimStart("v") } else { "0.0.0-ci.${{ github.run_number }}" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          ./build/package-server.ps1 -Version $v -WebZip (Get-Item web/BamCam-*-web.zip).FullName
+      - name: Check the Linux package
+        run: |
+          mkdir "$RUNNER_TEMP/check" && tar -xzf artifacts/BamCam-Server-*-linux-x64.tar.gz -C "$RUNNER_TEMP/check" --strip-components=1
+          cd "$RUNNER_TEMP/check"
+          echo "check-only-1" | ./BamCam-Server password --config ./login.json
+          ./BamCam-Server --port 8091 --config ./login.json &
+          sh "$GITHUB_WORKSPACE/build/server/check.sh" http://127.0.0.1:8091 check-only-1
+          kill %1
+      - name: Check the Docker image
+        run: |
+          docker build -t bamcam-server artifacts/publish/server-docker
+          # Without a password it must stop with a message instead of running unreachable.
+          if docker run --rm bamcam-server; then echo "started without a password"; exit 1; fi
+          # As in compose.yaml: folders of the user.
+          mkdir -p "$RUNNER_TEMP/drawings" "$RUNNER_TEMP/config"
+          run="docker run --user $(id -u):$(id -g) -v $RUNNER_TEMP/drawings:/data -v $RUNNER_TEMP/config:/config"
+          echo "check-only-1" | $run --rm -i bamcam-server password
+          $run -d --name folders -p 8092:8080 bamcam-server
+          sh build/server/check.sh http://127.0.0.1:8092 check-only-1
+          test -f "$RUNNER_TEMP/drawings/Check/check.cb"
+          # Volumes made by Docker, with the user of the image; the password from a file.
+          echo "check-only-2" > "$RUNNER_TEMP/secret" && chmod 644 "$RUNNER_TEMP/secret"
+          docker run -d --name volumes -p 8093:8080 -v "$RUNNER_TEMP/secret:/run/secrets/bamcam:ro" \
+            -e BAMCAM_SERVER_PASSWORD_FILE=/run/secrets/bamcam bamcam-server
+          sh build/server/check.sh http://127.0.0.1:8093 check-only-2
+          docker stop -t 10 folders volumes
+          docker logs folders
+      - uses: actions/upload-artifact@v7
+        with:
+          name: BamCam-server
+          path: |
+            artifacts/BamCam-Server-*.zip
+            artifacts/BamCam-Server-*.tar.gz
+          if-no-files-found: error
+      # Only for a release. The tag "beta" also follows a full release, so that it is never older than "latest".
+      - name: Publish the Docker image
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bamcam-server
+          tags="-t $image:$VERSION -t $image:beta"
+          if [[ "$VERSION" != *-* ]]; then tags="$tags -t $image:latest"; fi
+          echo "$TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker buildx create --use
+          docker buildx build --platform linux/amd64,linux/arm64 --push $tags \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.licenses=MIT" artifacts/publish/server-docker
+
+  # Not for a release: it would wait for one of the scarce macOS runners.
+  check:
+    name: check (${{ matrix.rid }})
+    needs: package
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, os: windows-latest }
+          - { rid: osx-arm64, os: macos-latest }
+          - { rid: linux-arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: BamCam-server
+          path: dist
+      - name: Run and check
+        run: |
+          # The bash of the Windows runner has no unzip; the tar of Windows also reads .zip.
+          mkdir check
+          if [ "${{ matrix.rid }}" = win-x64 ]; then /c/Windows/System32/tar.exe -xf dist/*-win-x64.zip -C check; else tar -xzf dist/*-${{ matrix.rid }}.tar.gz -C check; fi
+          cd check/BamCam-Server-*
+          echo "check-only-1" | ./BamCam-Server password --config ./login.json
+          ./BamCam-Server --port 8091 --config ./login.json &
+          sh "$GITHUB_WORKSPACE/build/server/check.sh" http://127.0.0.1:8091 check-only-1
+          kill %1

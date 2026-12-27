@@ -1,0 +1,16 @@
+# BamCam-Server with Docker: see docs/server.md
+#   mkdir drawings config
+#   docker compose run --rm bamcam password
+#   docker compose up -d
+services:
+  bamcam:
+    # "latest" is the newest release, "beta" the newest beta.
+    image: ghcr.io/mottobug/bamcam-server:latest
+    restart: unless-stopped
+    # Who owns the two folders below: the output of "id -u" and "id -g".
+    user: "1000:1000"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./drawings:/data
+      - ./config:/config

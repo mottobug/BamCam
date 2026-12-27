@@ -21,13 +21,19 @@ export function openFile(name, data) {
   if (!types[name.split('.').pop().toLowerCase()] || !window.open(blobUrl(name, data), '_blank')) download(name, data);
 }
 
+// BamCam-Server marks the page it delivers; an ordinary web server does not keep files.
+export const serverAddress = () => document.querySelector('meta[name="bamcam-server"]') ? new URL('.', location.href).href : '';
+
 // The title of a changed drawing ends with *: leaving the page is asked about.
 let changed = false;
 export function setTitle(title) {
   document.title = title;
   changed = title.endsWith('*');
 }
-window.addEventListener('beforeunload', e => { if (changed) e.preventDefault(); });
+window.addEventListener('beforeunload', e => { if (changed || sending) e.preventDefault(); });
+
+let sending = false;
+export function setSending(value) { sending = value; }
 export function closed() {
   changed = false;
   written().then(() => location.reload());

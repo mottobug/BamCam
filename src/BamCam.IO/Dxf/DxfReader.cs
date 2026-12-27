@@ -13,7 +13,7 @@ public sealed class DxfReader
 {
     private readonly List<(int Code, string Value)> _pairs = [];
     private int _pos;
-    private readonly Dictionary<string, List<RawEntity>> _blocks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (Point3 Base, List<RawEntity> Entities)> _blocks = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, RgbColor> _layerColors = new(StringComparer.OrdinalIgnoreCase);
 
     public List<string> Warnings { get; } = [];
@@ -172,14 +172,15 @@ public sealed class DxfReader
             if (code == 0 && value == "BLOCK")
             {
                 _pos++;
-                string? name = null;
+                // The base point (10, 20, 30) is the point of the block that an INSERT puts at its place.
+                var head = new RawEntity { Type = value };
                 while (_pos < _pairs.Count && _pairs[_pos].Code != 0)
                 {
-                    if (_pairs[_pos].Code == 2) name = _pairs[_pos].Value.Trim();
+                    head.Data.Add(_pairs[_pos]);
                     _pos++;
                 }
                 var list = ReadEntityList("ENDBLK");
-                if (name != null) _blocks[name] = list;
+                if (head.Get(2)?.Trim() is { } name) _blocks[name] = (new Point3(head.D(10), head.D(20), head.D(30)), list);
                 continue;
             }
             _pos++;
@@ -321,9 +322,10 @@ public sealed class DxfReader
                 }
                 var sx = e.D(41, 1);
                 var sy = e.D(42, 1);
-                var t = Matrix4.Scale(sx, sy, e.D(43, 1)) * Matrix4.RotationZ(Angles.ToRadians(e.D(50))) *
+                var t = Matrix4.Translation(-block.Base.X, -block.Base.Y, -block.Base.Z) *
+                        Matrix4.Scale(sx, sy, e.D(43, 1)) * Matrix4.RotationZ(Angles.ToRadians(e.D(50))) *
                         Matrix4.Translation(e.D(10), e.D(20), e.D(30));
-                foreach (var child in block) AddEntity(doc, child, t * m, depth + 1);
+                foreach (var child in block.Entities) AddEntity(doc, child, t * m, depth + 1);
                 return;
             }
             case "TEXT" or "MTEXT" or "DIMENSION" or "HATCH" or "SOLID" or "3DFACE" or "VIEWPORT" or "ATTDEF" or "ATTRIB":

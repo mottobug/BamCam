@@ -543,7 +543,11 @@ internal static class ProfileGenerator
     /// </summary>
     private static Loop CornerOvercut(Loop loop, double r, IReadOnlyList<Path2> keepOut)
     {
-        var pts = loop.Points;
+        // Without micro segments: a start next to a corner (off by the rounding of the offset) would hide the corner.
+        var pts = new List<Point2>(loop.Points.Count);
+        foreach (var p in loop.Points)
+            if (pts.Count == 0 || Point2.Distance(p, pts[^1]) >= 1e-3) pts.Add(p);
+        while (pts.Count > 1 && Point2.Distance(pts[^1], pts[0]) < 1e-3) pts.RemoveAt(pts.Count - 1);
         var n = pts.Count;
         var area = loop.SignedArea();
         var result = new List<Point2>(n * 2);
@@ -554,8 +558,6 @@ internal static class ProfileGenerator
             result.Add(p);
             var prevPt = pts[(i - 1 + n) % n];
             var nextPt = pts[(i + 1) % n];
-            // Micro segments have meaningless directions; they are not corners.
-            if (Point2.Distance(p, prevPt) < 1e-3 || Point2.Distance(p, nextPt) < 1e-3) continue;
             var d1 = (p - prevPt).Normalized();
             var d2 = (nextPt - p).Normalized();
             var cross = Point2.Cross(d1, d2);

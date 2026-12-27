@@ -5,6 +5,9 @@ public class BrowserHost
 {
     public static BrowserHost Current { get; set; } = new();
 
+    /// <summary>The address of the BamCam server the page came from; empty when it was an ordinary web server.</summary>
+    public virtual string ServerAddress => "";
+
     /// <summary>BamCam was closed.</summary>
     public virtual void Closed() { }
 
@@ -18,6 +21,9 @@ public class BrowserHost
     public virtual void OpenFile(string name, byte[] data) => Download(name, data);
 
     public virtual void SetTitle(string title) { }
+
+    /// <summary>Files are on their way to the server: the page asks before it is left.</summary>
+    public virtual void SetSending(bool sending) { }
 
     /// <summary>The browser opens a file dialog only within some seconds after a click or key.</summary>
     public virtual bool MayOpenDialog => true;
