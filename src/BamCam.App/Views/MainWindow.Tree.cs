@@ -28,6 +28,9 @@ public partial class MainWindow
         _ => o.GetType().Name,
     };
 
+    /// <summary>Hidden layers and disabled parts and operations: light grey and in italics, so that they also stand out without the colour.</summary>
+    private static readonly IBrush DimmedText = new SolidColorBrush(Color.FromRgb(150, 150, 150));
+
     private TreeViewItem Node(object tag, string text, IBrush? swatch = null, bool dimmed = false, bool bold = false, bool expandable = false)
     {
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
@@ -35,7 +38,8 @@ public partial class MainWindow
             header.Children.Add(new Rectangle { Width = 10, Height = 10, Fill = swatch, Stroke = Brushes.Gray, StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center });
         header.Children.Add(new TextBlock
         {
-            Text = text, Foreground = dimmed ? Brushes.Gray : Brushes.Black,
+            Text = text, Foreground = dimmed ? DimmedText : Brushes.Black,
+            FontStyle = dimmed ? FontStyle.Italic : FontStyle.Normal,
             FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal, VerticalAlignment = VerticalAlignment.Center,
         });
         var item = new TreeViewItem { Header = header, Tag = tag };

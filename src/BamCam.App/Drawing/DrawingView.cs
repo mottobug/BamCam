@@ -1196,7 +1196,7 @@ public sealed partial class DrawingView : Control, IToolHost
     {
         var session = _session!;
         var doc = session.Document;
-        if (cutWidthsPass && !(doc.ShowCutWidths && _view.IsTopView)) return;
+        if (cutWidthsPass && !doc.ShowCutWidths) return;
 
         var a = (byte)Math.Clamp(Settings.Filter.Alpha * 255, 0, 255);
         var w = Settings.Filter.LineWidth;
@@ -1209,32 +1209,7 @@ public sealed partial class DrawingView : Control, IToolHost
         {
             if (cutWidthsPass)
             {
-                var width = _view.ToScreenLength(op.EffectiveToolDiameter(doc));
-                if (width < 1) continue;
-                var c = Settings.CutWidthColor;
-                var widthPen = new Pen(new SolidColorBrush(c), width, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-                var geo = new StreamGeometry();
-                using (var ctx = geo.Open())
-                {
-                    var open = false;
-                    foreach (var (from, to, kind) in tp.DisplaySegments(FlattenTolerance))
-                    {
-                        if (kind == MoveKind.Rapid)
-                        {
-                            if (open) ctx.EndFigure(false);
-                            open = false;
-                            continue;
-                        }
-                        if (!open)
-                        {
-                            ctx.BeginFigure(_view.ToScreen(from.XY), false);
-                            open = true;
-                        }
-                        ctx.LineTo(_view.ToScreen(to.XY));
-                    }
-                    if (open) ctx.EndFigure(false);
-                }
-                dc.DrawGeometry(null, widthPen, geo);
+                DrawCutWidth(dc, tp, op.EffectiveToolDiameter(doc));
                 continue;
             }
 
@@ -1261,6 +1236,53 @@ public sealed partial class DrawingView : Control, IToolHost
             if (op is DrillOp drill) DrawPeckDepths(dc, drill, tp, arcPen);
             if (Settings.ShowDirectionArrows) DrawStartArrow(dc, tp, cutPen);
         }
+    }
+
+    /// <summary>
+    /// The area the tool sweeps, as a flat band at the depth of the path, in any view. The pen works in the horizontal plane
+    /// (<see cref="ViewTransform.PlaneMatrix"/>), so that its round tip becomes the disc of the tool seen from the side. Of a
+    /// plunge only the disc at the bottom is drawn: in a tilted view it would otherwise be a column reaching above the stock.
+    /// </summary>
+    private void DrawCutWidth(DrawingContext dc, Toolpath tp, double diameter)
+    {
+        if (_view.ToScreenLength(diameter) < 1) return;
+        var plane = _view.PlaneMatrix();
+        if (!plane.TryInvert(out var toPlane)) return;
+        Point P(Point3 p) => _view.ToScreen(p).Transform(toPlane);
+
+        var geo = new StreamGeometry();
+        using (var ctx = geo.Open())
+        {
+            var open = false;
+            void End()
+            {
+                if (open) ctx.EndFigure(false);
+                open = false;
+            }
+            foreach (var (from, to, kind) in tp.DisplaySegments(FlattenTolerance))
+            {
+                if (kind == MoveKind.Rapid)
+                {
+                    End();
+                    continue;
+                }
+                if (from.XY.AlmostEquals(to.XY, 1e-9))
+                {
+                    End();
+                    if (to.Z > from.Z) continue;
+                    ctx.BeginFigure(P(to), false);
+                    ctx.LineTo(P(to));
+                    open = true;
+                    continue;
+                }
+                if (!open) ctx.BeginFigure(P(from), false);
+                open = true;
+                ctx.LineTo(P(to));
+            }
+            End();
+        }
+        var pen = new Pen(new SolidColorBrush(Settings.CutWidthColor), diameter, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        using (dc.PushTransform(plane)) dc.DrawGeometry(null, pen, geo);
     }
 
     private void DrawStartArrow(DrawingContext dc, Toolpath tp, IPen pen)

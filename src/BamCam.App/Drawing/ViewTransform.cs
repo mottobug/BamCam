@@ -85,6 +85,17 @@ public sealed class ViewTransform
             _r02 * cx + _r12 * cy + _r22 * depth);
     }
 
+    /// <summary>
+    /// Maps the horizontal plane through the origin (world X, Y) to the screen. Seen edge-on it would be a line and could not be
+    /// inverted, so it keeps at least two percent of its height.
+    /// </summary>
+    public Matrix PlaneMatrix()
+    {
+        var tilt = Math.Cos(Pitch);
+        if (Math.Abs(tilt) < 0.02) tilt = tilt < 0 ? -0.02 : 0.02;
+        return new Matrix(_r00 * Scale, -tilt * Math.Sin(Yaw) * Scale, _r01 * Scale, -tilt * Math.Cos(Yaw) * Scale, Pan.X, Pan.Y);
+    }
+
     public double ToScreenLength(double worldLength) => worldLength * Scale;
     public double ToWorldLength(double pixels) => pixels / Scale;
 
