@@ -2,6 +2,12 @@
 #   mkdir drawings config
 #   docker compose run --rm bamcam password
 #   docker compose up -d
+#
+# Example with everything in /opt/bamcam:
+#   /opt/bamcam/compose.yaml         this file
+#   /opt/bamcam/drawings/            the drawings
+#   /opt/bamcam/config/login.json    the password as a hash, written by the command "password" above
+#   /opt/bamcam/password.txt         only when the password is to come from a file (see below)
 services:
   bamcam:
     # "latest" is the newest release, "beta" the newest beta.
@@ -14,3 +20,8 @@ services:
     volumes:
       - ./drawings:/data
       - ./config:/config
+      # The password from a file instead of the command "password": write it (one line, at least 8 characters) into
+      # password.txt beside this file, readable for the user above, and remove the # in the next line and in the last two.
+      # - ./password.txt:/run/secrets/bamcam:ro
+    # environment:
+    #   BAMCAM_SERVER_PASSWORD_FILE: /run/secrets/bamcam

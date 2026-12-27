@@ -97,7 +97,22 @@ docker compose pull
 docker compose up -d
 ```
 
-The password can come from a file (a Docker secret) as well: `BAMCAM_SERVER_PASSWORD_FILE` names it.
+The password can come from a file as well, instead of the command `password`. With `compose.yaml` in `/opt/bamcam`, write
+it into `/opt/bamcam/password.txt` (one line, at least 8 characters), before the first start: Docker would make a folder
+of that name otherwise. The file must be readable for the user in the line `user:`; `chmod 600 password.txt` keeps it from
+others. Then remove the `#` in these lines of `compose.yaml`:
+
+```yaml
+    volumes:
+      - ./drawings:/data
+      - ./config:/config
+      - ./password.txt:/run/secrets/bamcam:ro
+    environment:
+      BAMCAM_SERVER_PASSWORD_FILE: /run/secrets/bamcam
+```
+
+`/run/secrets/bamcam` is the place of the file inside the container and stays as it is. After changing the password in the
+file: `docker compose up -d --force-recreate`.
 
 ## HTTPS
 
