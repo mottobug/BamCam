@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- The server for the browser version: delivers the page and keeps the drawings in a folder. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>BamCam-Server</AssemblyName>
+    <RootNamespace>BamCam.Server</RootNamespace>
+    <!-- The page is a folder beside the program, not part of this project. -->
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+</Project>

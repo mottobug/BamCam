@@ -247,6 +247,12 @@ public partial class MainWindow
         SaveSettings();
     }
 
+#if !BROWSER
+    // In the browser version a file may be on the server.
+    private static bool CanOpen(string file) => File.Exists(file);
+    private static Task<bool> Fetched(string file) => Task.FromResult(true);
+#endif
+
     private void FillRecentMenu()
     {
         if (_recentMenu == null) return;
@@ -259,10 +265,10 @@ public partial class MainWindow
         var i = 1;
         foreach (var file in _settings.RecentFiles.ToList())
         {
-            var item = new MenuItem { Header = $"_{i++} {file.Replace("_", "__")}", IsEnabled = File.Exists(file) };
+            var item = new MenuItem { Header = $"_{i++} {file.Replace("_", "__")}", IsEnabled = CanOpen(file) };
             item.Click += async (_, _) =>
             {
-                if (await ConfirmDiscard()) OpenPath(file);
+                if (await ConfirmDiscard() && await Fetched(file)) OpenPath(file);
             };
             _recentMenu.Items.Add(item);
         }

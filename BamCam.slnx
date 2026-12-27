@@ -4,6 +4,7 @@
     <Project Path="src/BamCam.Core/BamCam.Core.csproj" />
     <Project Path="src/BamCam.IO/BamCam.IO.csproj" />
     <Project Path="src/BamCam.PluginApi/BamCam.PluginApi.csproj" />
+    <Project Path="src/BamCam.Server/BamCam.Server.csproj" />
   </Folder>
   <Folder Name="/plugins/">
     <Project Path="plugins/BamCam.CentreLinesPlugin/BamCam.CentreLinesPlugin.csproj" />

@@ -950,7 +950,7 @@ public partial class MainWindow : Window
         if (!BrowserFiles.Instance.HasTarget(doc.FilePath)) return await SaveAs();
 #endif
         if (doc.FilePath == null || !doc.FilePath.EndsWith(".cb", StringComparison.OrdinalIgnoreCase)) return await SaveAs();
-        return SaveTo(doc.FilePath);
+        return SaveTo(doc.FilePath) && await Stored(doc.FilePath);
     }
 
     private async Task<bool> SaveAs()
@@ -965,8 +965,13 @@ public partial class MainWindow : Window
         });
         if (file?.TryGetLocalPath() is not { } path) return false;
         _session.Document.Name = Path.GetFileNameWithoutExtension(path);
-        return SaveTo(path);
+        return SaveTo(path) && await Stored(path);
     }
+
+#if !BROWSER
+    /// <summary>In the browser version: whether the server has the file.</summary>
+    private static Task<bool> Stored(string path) => Task.FromResult(true);
+#endif
 
     private bool SaveTo(string path)
     {
@@ -975,6 +980,10 @@ public partial class MainWindow : Window
             using (View.Tool is Sketching.SketchTool sketch ? sketch.ShownForSaving() : null)
                 CbWriter.Save(_session.Document, path, backups: _settings.FileBackups);
             AddRecentFile(path);
+#if BROWSER
+            // On the server only when it says so (Stored).
+            if (!BrowserFiles.OnServer(path))
+#endif
             Log(F("Saved {0}", path));
             var onlyHere = _session.Document.Parts.SelectMany(p => p.Operations).Where(o => o.OnlyInBamCam).Select(o => T(o.DisplayType)).Distinct().ToList();
             if (onlyHere.Count > 0)

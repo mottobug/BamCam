@@ -30,11 +30,13 @@ internal static partial class Program
 /// <summary>The page (page.js) for BamCam.</summary>
 internal sealed partial class Page : BrowserHost
 {
+    public override string ServerAddress => JsServerAddress();
     public override void Closed() => JsClosed();
     public override void Download(string name, byte[] data) => JsDownload(name, data);
     public override void OpenUrl(string url) => JsOpenUrl(url);
     public override void OpenFile(string name, byte[] data) => JsOpenFile(name, data);
     public override void SetTitle(string title) => JsSetTitle(title);
+    public override void SetSending(bool sending) => JsSetSending(sending);
     public override bool MayOpenDialog => JsMayOpenDialog();
     public override void Keep(string path, byte[] data) => JsKeep(path, data);
     public override void Forget(string path) => JsForget(path);
@@ -53,11 +55,13 @@ internal sealed partial class Page : BrowserHost
         return length > 0 ? JsTakeFont(font.PostScriptName) : null;
     }
 
+    [JSImport("serverAddress", "page")] private static partial string JsServerAddress();
     [JSImport("closed", "page")] private static partial void JsClosed();
     [JSImport("download", "page")] private static partial void JsDownload(string name, byte[] data);
     [JSImport("openUrl", "page")] private static partial void JsOpenUrl(string url);
     [JSImport("openFile", "page")] private static partial void JsOpenFile(string name, byte[] data);
     [JSImport("setTitle", "page")] private static partial void JsSetTitle(string title);
+    [JSImport("setSending", "page")] private static partial void JsSetSending(bool sending);
     [JSImport("mayOpenDialog", "page")] private static partial bool JsMayOpenDialog();
     [JSImport("keep", "page")] private static partial void JsKeep(string path, byte[] data);
     [JSImport("forget", "page")] private static partial void JsForget(string path);

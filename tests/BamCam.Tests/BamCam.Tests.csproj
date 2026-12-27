@@ -14,6 +14,11 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
 
+  <!-- The client of the browser version, which itself cannot be referenced beside BamCam.App (same assembly name). -->
+  <ItemGroup>
+    <Compile Include="..\..\src\BamCam.Browser.View\ServerStorage.cs" Link="ServerStorage.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
@@ -22,6 +27,7 @@
     <ProjectReference Include="..\..\src\BamCam.Core\BamCam.Core.csproj" />
     <ProjectReference Include="..\..\src\BamCam.IO\BamCam.IO.csproj" />
     <ProjectReference Include="..\..\src\BamCam.App\BamCam.App.csproj" />
+    <ProjectReference Include="..\..\src\BamCam.Server\BamCam.Server.csproj" />
     <!-- Built before the tests, loaded at run time like a third-party plugin (not referenced). -->
     <ProjectReference Include="..\..\plugins\community\BamCam.Example\BamCam.Example.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\plugins\BamCam.GCodeViewerPlugin\BamCam.GCodeViewerPlugin.csproj" />

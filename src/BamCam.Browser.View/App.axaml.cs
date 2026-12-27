@@ -40,6 +40,8 @@ public partial class App : Application
     {
         var root = Option("root") ?? "/";
         BrowserFiles.Folder = Path.Combine(root, "files");
+        BrowserFiles.ServerRoot = Path.Combine(root, "server");
+        BrowserFiles.Instance.Connect(BrowserHost.Current.ServerAddress);
         var system = Path.Combine(root, "bamcam");
         Environment.SetEnvironmentVariable("BAMCAM_SYSTEM", system);
         Environment.SetEnvironmentVariable("BAMCAM_IGNORE_CAMBAM", "1");

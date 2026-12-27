@@ -19,7 +19,7 @@ public sealed class BrowserFile(string path)
 /// there goes to the file chosen in the browser, or, when the browser has none for it, to the downloads.
 /// The folder and the settings are kept for the next visit.
 /// </summary>
-public sealed class BrowserFiles
+public sealed partial class BrowserFiles
 {
     public static BrowserFiles Instance { get; } = new();
 
@@ -40,6 +40,8 @@ public sealed class BrowserFiles
     public void Watch()
     {
         Directory.CreateDirectory(Folder);
+        Directory.CreateDirectory(ServerRoot);
+        WatchServer();
         foreach (var file in Watched()) _known[file.FullName] = (file.LastWriteTimeUtc, file.Length);
         DispatcherTimer.Run(() =>
         {
@@ -56,7 +58,7 @@ public sealed class BrowserFiles
     }
 
     private static IEnumerable<FileInfo> Watched() =>
-        new[] { Folder, Services.SystemLibrary.SystemFolder, Examples }.Where(Directory.Exists)
+        new[] { Folder, ServerRoot, Services.SystemLibrary.SystemFolder, Examples }.Where(Directory.Exists)
             .SelectMany(f => new DirectoryInfo(f).EnumerateFiles("*", SearchOption.AllDirectories));
 
     public void Check()
@@ -70,9 +72,14 @@ public sealed class BrowserFiles
             if (_known.TryGetValue(path, out var known) && known == state) continue;
             _known[path] = state;
             var data = File.ReadAllBytes(path);
+            if (OnServer(path))
+            {
+                if (!IsWorkFile(path)) SendNext(path, data);
+                continue;
+            }
             if (!Inside(path, Examples)) BrowserHost.Current.Keep(path, data);
             // Backups (.b1, .b2) and files on their way (.tmp) stay inside.
-            if ((Inside(path, Folder) || Inside(path, Examples)) && !System.Text.RegularExpressions.Regex.IsMatch(path, @"\.(b\d+|tmp)$")) _ = Deliver(path, data);
+            if ((Inside(path, Folder) || Inside(path, Examples)) && !IsWorkFile(path)) _ = Deliver(path, data);
         }
         foreach (var gone in _known.Keys.Where(k => !present.Contains(k)).ToList())
         {
@@ -81,11 +88,13 @@ public sealed class BrowserFiles
         }
     }
 
+    private static bool IsWorkFile(string path) => System.Text.RegularExpressions.Regex.IsMatch(path, @"\.(b\d+|tmp)$");
+
     private static bool Inside(string path, string folder) =>
         path.StartsWith(Path.GetFullPath(folder) + Path.DirectorySeparatorChar, StringComparison.Ordinal);
 
     /// <summary>True when the file was opened from or saved to this computer in this visit.</summary>
-    public bool HasTarget(string? path) => path != null && _chosen.ContainsKey(path);
+    public bool HasTarget(string? path) => path != null && (Server != null && OnServer(path) || _chosen.ContainsKey(path));
 
     private async Task Deliver(string path, byte[] data)
     {
@@ -134,7 +143,7 @@ public sealed class BrowserFiles
     {
         var folder = _startFolder;
         _startFolder = null;
-        if (folder != null && folder != Folder && Directory.Exists(folder))
+        if (folder != null && folder != Folder && !OnServer(folder) && Directory.Exists(folder))
         {
             var patterns = options.FileTypeFilter?.FirstOrDefault()?.Patterns ?? ["*"];
             var names = patterns.SelectMany(p => Directory.GetFiles(folder, p)).Distinct().Order().ToList();
@@ -143,6 +152,12 @@ public sealed class BrowserFiles
                 var (own, chosen) = await ChooseFromPage(options.Title ?? "", names);
                 if (!own) return chosen == null ? [] : [new BrowserFile(chosen)];
             }
+        }
+        else if (Server != null)
+        {
+            var dialog = await ShowServer(options.Title, folder, options.FileTypeFilter);
+            if (dialog.Chosen is { } chosen) return await Fetch(LocalCopy(chosen)) ? [new BrowserFile(LocalCopy(chosen))] : [];
+            if (!dialog.ThisComputer) return [];
         }
         if (Dialogs is not { } dialogs) return [];
         if (!await Clicked(options.Title, T("Open"))) return [];
@@ -154,10 +169,17 @@ public sealed class BrowserFiles
 
     public async Task<BrowserFile?> SaveFilePickerAsync(FilePickerSaveOptions options)
     {
+        var folder = _startFolder;
         _startFolder = null;
+        var name = string.Concat((options.SuggestedFileName ?? "file").Split('/', '\\', ':', '*', '?', '"', '<', '>', '|'));
+        if (Server != null)
+        {
+            var dialog = await ShowServer(options.Title, folder, options.FileTypeChoices, name, options.DefaultExtension);
+            if (dialog.Chosen != null) return Place(dialog);
+            if (!dialog.ThisComputer) return null;
+        }
         if (Dialogs is not { } dialogs) return null;
         if (!await Clicked(options.Title, T("Save"))) return null;
-        var name = string.Concat((options.SuggestedFileName ?? "file").Split('/', '\\', ':', '*', '?', '"', '<', '>', '|'));
         var file = await dialogs.SaveFilePickerAsync(new FilePickerSaveOptions { Title = options.Title, SuggestedFileName = name, DefaultExtension = options.DefaultExtension, FileTypeChoices = options.FileTypeChoices?.Select(ForBrowser).ToList() });
         if (file == null) return null;
         var path = Folder + "/" + file.Name;
