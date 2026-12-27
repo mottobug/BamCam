@@ -37,8 +37,9 @@ string Option(string name, string otherwise) =>
 
 var data = Option("data", Path.Combine(AppContext.BaseDirectory, "data"));
 var web = Option("web", Path.Combine(AppContext.BaseDirectory, "web"));
+// The folder is only made when the password is stored: a user without a home (docker --user) may not make one.
 var config = Option("config", Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create), "BamCam-Server", "login.json"));
+    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "BamCam-Server", "login.json"));
 
 if (setPassword)
 {
