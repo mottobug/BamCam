@@ -134,6 +134,9 @@ BamCam also runs in the browser (test version): `build/package-web.ps1` makes `B
 any web server; its [README](build/web/README.txt) says how to use it and what differs from the desktop program. It needs
 the workload `wasm-tools` (`dotnet workload install wasm-tools`).
 
+With **BamCam-Server** the browser version keeps its drawings on a computer of yours, for all computers in the network
+(Windows, Linux, macOS, Docker): [BamCam on your own server](docs/server.md). `build/package-server.ps1` packages it.
+
 Build the Linux and macOS packages on their own systems (the CI does this) so that executable permissions
 are kept and the macOS bundle gets signed.
 

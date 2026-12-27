@@ -1,6 +1,6 @@
 name: web
 
-# BamCam for the browser as BamCam-<version>-web.zip (build/package-web.ps1). Called by build.yml for a release; pushes
+# BamCam for the browser as BamCam-<version>-web.zip (build/package-web.ps1). Called by server.yml, for a release too; pushes
 # to the branch "browser" show whether it still builds. The website takes the ZIP from the release (pages.yml).
 on:
   workflow_call:

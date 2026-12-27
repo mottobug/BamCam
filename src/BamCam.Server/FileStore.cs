@@ -41,6 +41,16 @@ public sealed class FileStore
         if (Directory.Exists(TempFolder)) Directory.Delete(TempFolder, recursive: true);
     }
 
+    /// <summary>Throws when nothing can be stored in the folder: better at the start than at the first drawing.</summary>
+    public static void CheckWritable(string root)
+    {
+        var own = Path.Combine(Path.GetFullPath(root), OwnFolder);
+        Directory.CreateDirectory(own);
+        var probe = Path.Combine(own, $"check-{Guid.NewGuid():N}");
+        File.WriteAllBytes(probe, []);
+        File.Delete(probe);
+    }
+
     /// <summary>How many earlier contents of a file are kept.</summary>
     public int Versions { get; }
 

@@ -163,17 +163,20 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     uses: ./.github/workflows/step-import.yml
 
-  # BamCam for the browser: the files for a web server.
-  web:
-    name: web
+  # BamCam for the browser (the files for a web server) and BamCam-Server with its Docker image.
+  server:
+    name: server
     needs: test
     if: startsWith(github.ref, 'refs/tags/v')
-    uses: ./.github/workflows/web.yml
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/server.yml
 
   release:
     name: release
-    needs: [package, step-import, web]
-    # The web version is a test version: without it the release is made all the same.
+    needs: [package, step-import, server]
+    # The web version and the server are test versions: without them the release is made all the same.
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.package.result == 'success' && needs.step-import.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:

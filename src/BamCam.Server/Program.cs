@@ -53,7 +53,12 @@ if (setPassword)
         Console.Error.WriteLine("The two are not the same.");
         return 1;
     }
-    Login.Save(password, config);
+    try { Login.Save(password, config); }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+    {
+        Console.Error.WriteLine($"The password could not be stored: {e.Message}");
+        return 1;
+    }
     Console.WriteLine($"Password set ({config}). Restart the server if it is running.");
     return 0;
 }
@@ -80,6 +85,19 @@ catch (Exception e)
 {
     // Never on without a password because it could not be read.
     Console.Error.WriteLine($"The password could not be read: {e.Message}");
+    return 1;
+}
+
+// In a container "this computer" is the container itself: without a password nobody could reach the server.
+if (!login.Needed && Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true")
+{
+    Console.Error.WriteLine("No password set. In a container the server needs one: docker compose run --rm bamcam password");
+    return 1;
+}
+try { FileStore.CheckWritable(data); }
+catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+{
+    Console.Error.WriteLine($"The folder for the drawings cannot be written: {e.Message}");
     return 1;
 }
 
