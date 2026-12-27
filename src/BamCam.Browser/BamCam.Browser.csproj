@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <!-- BamCam in the browser. Needs the workload "wasm-tools"; for that reason not part of BamCam.slnx.
+       dotnet publish src/BamCam.Browser -c Release   (add -p:RunAOTCompilation=true for faster calculations) -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-browser</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>BamCam.Browser</RootNamespace>
+    <!-- Drawings, parameters and translations are read with reflection: these assemblies stay whole when the build is trimmed. -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+  <!-- With RunAOTCompilation: the compiler of the scripts stays as it is; precompiled it would make the download much larger. -->
+  <ItemGroup>
+    <_AOT_InternalForceInterpretAssemblies Include="Microsoft.CodeAnalysis.dll;Microsoft.CodeAnalysis.CSharp.dll" />
+  </ItemGroup>
+  <ItemGroup>
+    <TrimmerRootAssembly Include="BamCam.Core" />
+    <TrimmerRootAssembly Include="BamCam.IO" />
+    <TrimmerRootAssembly Include="BamCam" />
+    <TrimmerRootAssembly Include="BamCam.PluginApi" />
+    <!-- Scripts of the user may call anything of these. -->
+    <TrimmerRootAssembly Include="System.Private.CoreLib;System.Runtime;System.Collections;System.Collections.Concurrent;System.ComponentModel;System.ComponentModel.Primitives;System.Console;System.Linq;System.Memory;System.ObjectModel;System.Text.RegularExpressions;System.Threading" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Browser" Version="11.3.22" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BamCam.Browser.View\BamCam.Browser.View.csproj" />
+  </ItemGroup>
+</Project>

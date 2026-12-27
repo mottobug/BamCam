@@ -894,9 +894,20 @@ public sealed partial class PropertyGrid : DockPanel
 
     private static List<string>? _fontNames;
 
+    /// <summary>Font families beside those of the system (the browser version).</summary>
+    public static IReadOnlyList<string> MoreFonts
+    {
+        get;
+        set
+        {
+            field = value;
+            _fontNames = null;
+        }
+    } = [];
+
     /// <summary>Installed font families, sorted (read once).</summary>
     private static List<string> FontNames() => _fontNames ??=
-        FontManager.Current.SystemFonts.Select(f => f.Name).Distinct(StringComparer.OrdinalIgnoreCase)
+        FontManager.Current.SystemFonts.Select(f => f.Name).Concat(MoreFonts).Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
 
     /// <summary>The members of a flags value, translated and joined ("Flood coolant, Dust extraction"); "None" for none.</summary>

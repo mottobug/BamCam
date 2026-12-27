@@ -1,0 +1,66 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    BamCam for the browser: the sources of the desktop program, compiled again with other windows. The browser knows only
+    one page: the class Window of this project (namespace BamCam.App, so it takes precedence over that of Avalonia) is a
+    control that lies on it. The assembly has the name of the program, as its resources are addressed by it.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>BamCam</AssemblyName>
+    <RootNamespace>BamCam.App</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <SatelliteResourceLanguages>en;de</SatelliteResourceLanguages>
+    <DefineConstants>$(DefineConstants);BROWSER</DefineConstants>
+    <EnableDefaultAvaloniaItems>false</EnableDefaultAvaloniaItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\BamCam.App\**\*.cs" Exclude="..\BamCam.App\bin\**;..\BamCam.App\obj\**;..\BamCam.App\Program.cs;..\BamCam.App\App.axaml.cs;..\BamCam.App\WindowFit.cs;..\BamCam.App\Services\ScriptRunner.cs" LinkBase="App" />
+    <AvaloniaXaml Include="..\BamCam.App\App.axaml" Link="App.axaml" />
+    <AvaloniaXaml Include="..\BamCam.App\Styles\*.axaml" Link="Styles\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\BamCam.App\Assets\**" Link="Assets\%(RecursiveDir)%(Filename)%(Extension)" />
+    <AvaloniaResource Include="Assets\Symbols.ttf" />
+    <EmbeddedResource Include="..\..\scripts\Squircle.csx" LogicalName="Squircle.csx" />
+    <Compile Include="..\..\plugins\BamCam.*Plugin\*.cs" LinkBase="Plugins" />
+    <EmbeddedResource Include="..\..\plugins\BamCam.*Plugin\*.csproj" LogicalName="plugins/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\plugins\BamCam.BoxesPlugin\lang\*.json" LogicalName="plugins/BamCam.BoxesPlugin/lang/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\examples\*" LogicalName="examples/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Skia" Version="11.3.22" />
+    <PackageReference Include="Avalonia.AvaloniaEdit" Version="11.3.0" />
+    <PackageReference Include="Avalonia.Controls.ColorPicker" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.13" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.22" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="4.12.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BamCam.Core\BamCam.Core.csproj" />
+    <ProjectReference Include="..\BamCam.IO\BamCam.IO.csproj" />
+    <ProjectReference Include="..\BamCam.PluginApi\BamCam.PluginApi.csproj" />
+  </ItemGroup>
+
+  <!-- The main window: the same XAML with the window of this project as its root. -->
+  <Target Name="MainWindowXaml" BeforeTargets="CompileAvaloniaXaml;GenerateAvaloniaResources;AddAvaloniaResources;CoreCompile" Inputs="..\BamCam.App\Views\MainWindow.axaml;$(MSBuildProjectFile)" Outputs="$(IntermediateOutputPath)Views\MainWindow.axaml">
+    <PropertyGroup>
+      <MainXaml>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../BamCam.App/Views/MainWindow.axaml'))</MainXaml>
+      <MainXaml>$(MainXaml.Replace('&lt;Window xmlns=', '&lt;w:Window xmlns:w="clr-namespace:BamCam.App" xmlns=').Replace('Window.Resources', 'w:Window.Resources').Replace('&lt;/Window&gt;', '&lt;/w:Window&gt;'))</MainXaml>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)Views\MainWindow.axaml" Lines="$([MSBuild]::Escape($(MainXaml)))" Overwrite="true" />
+  </Target>
+  <ItemGroup>
+    <AvaloniaXaml Include="$(IntermediateOutputPath)Views\MainWindow.axaml" Link="Views\MainWindow.axaml" />
+  </ItemGroup>
+
+  <!-- What scripts are compiled against: a page has no assembly files to read this from. -->
+  <Target Name="ScriptReferences" BeforeTargets="PrepareResources" DependsOnTargets="FindReferenceAssembliesForReferences">
+    <ItemGroup>
+      <ScriptReference Include="@(ReferencePathWithRefAssemblies)" Condition="$([System.String]::Copy(';System.Runtime;System.Collections;System.Collections.Concurrent;System.ComponentModel;System.ComponentModel.Primitives;System.Console;System.Linq;System.Memory;System.ObjectModel;System.Text.RegularExpressions;System.Threading;BamCam.Core;BamCam.PluginApi;').Contains(';%(Filename);'))" />
+      <EmbeddedResource Include="@(ScriptReference)" LogicalName="ref/%(Filename).dll" WithCulture="false" Type="Non-Resx" />
+    </ItemGroup>
+  </Target>
+</Project>

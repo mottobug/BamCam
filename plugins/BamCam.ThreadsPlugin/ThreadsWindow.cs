@@ -248,9 +248,13 @@ internal static class ThreadsWindow
             _lastStandard = lists[Math.Max(0, tabs.SelectedIndex)].Standard.Key;
             _lastSize = Selected()?.Name;
         };
+#if BROWSER
+        await window.ShowDialog(BamCam.App.Desktop.Current.Main!);
+#else
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner })
             await window.ShowDialog(owner);
         else
             window.Show();
+#endif
     }
 }

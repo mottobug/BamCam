@@ -152,10 +152,14 @@ internal static class SquircleWindow
         Changed();
 
         // BamCam's main window as the owner: the window stays in front of it and in its middle.
+#if BROWSER
+        await window.ShowDialog(BamCam.App.Desktop.Current.Main!);
+#else
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner })
             await window.ShowDialog(owner);
         else
             window.Show();
+#endif
     }
 
     /// <summary>The outline of the squircle, fitted into the control, with the axes through its centre.</summary>

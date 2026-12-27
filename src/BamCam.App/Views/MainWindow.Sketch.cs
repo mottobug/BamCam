@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using BamCam.App.Sketching;
 using BamCam.Core.Model;
 using BamCam.Core.Sketching;
@@ -44,7 +45,7 @@ public partial class MainWindow
                 AllowMultiple = false,
                 FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType(T("Images")) { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif"] }],
             });
-            return files.Count == 0 ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]);
+            return files.Count == 0 ? null : files[0].TryGetLocalPath();
         };
         tool.AskValues = (title, values) => new ValuesDialog(title, values, null).ShowFor(this);
         tool.QuickMenu = () => ShowSketchQuickMenu(tool);

@@ -1041,6 +1041,9 @@ public partial class MainWindow
             var status = F("Generating toolpaths: {0} ({1}/{2})…", op.Name, count + 1, ops.Count);
             SetStatus(status);
             if (_generateProgress != null) _generateProgress.Message = status;
+#if BROWSER
+            await Task.Delay(30, CancellationToken.None); // one thread: the page shows the status before it calculates, and takes a click on Cancel
+#endif
             var doc = _session.Document;
             // Like CamBam, Default values are taken from the CAM style when toolpaths are generated
             // (the values cached in the drawing may come from another style library version).

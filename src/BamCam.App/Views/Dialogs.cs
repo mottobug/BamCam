@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using static BamCam.Core.Localization.Tr;
 
 namespace BamCam.App.Views;
@@ -58,7 +59,7 @@ public static class Dialogs
         {
             Title = title, AllowMultiple = false, FileTypeFilter = types,
         });
-        return files.Count == 0 ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]);
+        return files.Count == 0 ? null : files[0].TryGetLocalPath();
     }
 
     /// <summary>A recorded tutorial: chooses the file of a save dialog (title, suggested name) instead of showing it.</summary>
@@ -83,7 +84,7 @@ public static class Dialogs
             FileTypeChoices = types,
             ShowOverwritePrompt = true,
         });
-        return file == null ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(file);
+        return file == null ? null : file.TryGetLocalPath();
     }
 
     /// <summary>The extension of the first pattern that has one ("*.txt" → "txt"), or null.</summary>

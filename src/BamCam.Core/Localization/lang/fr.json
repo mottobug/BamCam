@@ -2855,5 +2855,12 @@
   "Repair: these objects cross themselves and need repair by hand, object (places): {0}.": "Réparer : ces objets se croisent eux-mêmes et doivent être réparés à la main, objet (endroits) : {0}.",
   "Repair: polylines that change their height are not repaired: {0}.": "Réparer : les polylignes dont la hauteur varie ne sont pas réparées : {0}.",
   "Operation '{0}' moves in Y, but post processor '{1}' writes no Y (a post processor for lathes). Do not run this G-code; choose one for milling machines.": "L'usinage « {0} » se déplace en Y, mais le post-processeur « {1} » n'écrit pas de Y (post-processeur pour tours). N'utilisez pas ce G-code ; choisissez un post-processeur pour fraiseuses.",
-  "Operation '{0}': post processor '{1}' has no drilling cycle for these holes, they are left out.": "Usinage « {0} » : le post-processeur « {1} » n'a pas de cycle de perçage pour ces trous, ils sont omis."
+  "Operation '{0}': post processor '{1}' has no drilling cycle for these holes, they are left out.": "Usinage « {0} » : le post-processeur « {1} » n'a pas de cycle de perçage pour ces trous, ils sont omis.",
+  "Use _Fonts of This Computer": "Utiliser les _polices de cet ordinateur",
+  "The browser cannot start other programs.": "Le navigateur ne peut pas lancer d'autres programmes.",
+  "From This Computer...": "Depuis cet ordinateur...",
+  "The browser opens its file dialog only right after a click.": "Le navigateur n'ouvre sa boîte de dialogue de fichiers que juste après un clic.",
+  "Warning: the font '{0}' is not available in the browser, texts are shown and machined with another one. Tools > Use Fonts of This Computer reads the installed fonts (Chrome and Edge).": "Attention : la police « {0} » n'est pas disponible dans le navigateur, les textes sont affichés et usinés avec une autre. Outils > Utiliser les polices de cet ordinateur lit les polices installées (Chrome et Edge).",
+  "The fonts of this computer are available for texts. Generate the toolpaths of texts again.": "Les polices de cet ordinateur sont disponibles pour les textes. Régénérez les parcours des textes.",
+  "This browser does not give access to the installed fonts, or it was not allowed.": "Ce navigateur ne donne pas accès aux polices installées, ou l'accès a été refusé."
 }

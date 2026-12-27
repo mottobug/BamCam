@@ -180,6 +180,9 @@ public partial class MainWindow
             Item("Mass _Properties...", ShowMassProperties),
             Item("_Speeds and Feeds...", ShowSpeedsFeeds),
             Item("_Options...", ShowOptions),
+#if BROWSER
+            Item("Use _Fonts of This Computer", UseInstalledFonts),
+#endif
             Item("_Plugins...", ShowPluginManager),
             Item("_Clear Messages", () => Messages.Text = ""),
             "-",
