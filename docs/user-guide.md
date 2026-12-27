@@ -555,7 +555,8 @@ Everything can be undone with `Ctrl+Z`.
    CAM) `Ctrl+W` and the toolbar button post the part or operation selected in the drawing tree instead. The title
    of the save dialog always says what is being posted. The file chosen there is remembered: for the whole drawing in
    the *Out File* of the machining options, for a part in its *Out File* (both saved with the drawing), for an
-   operation while BamCam runs. The next time BamCam writes it again; *Out File Prompt* (Tools ▸ Options, CAM) says
+   operation while BamCam runs. If it has the suggested name, that follows when the part or operation is renamed (a file
+   already written stays); a name of your own is kept. The next time BamCam writes it again; *Out File Prompt* (Tools ▸ Options, CAM) says
    whether it asks first: *If Exists* (the default) asks before it overwrites the file, *Never* writes it without a
    question, *Always* shows the save dialog. With comments in round brackets (the default), brackets
    inside a comment, for example from an operation name or a tool comment, are written as square ones: many

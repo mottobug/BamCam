@@ -1176,8 +1176,9 @@ public partial class MainWindow
         if ((ops.Any(o => !_session.Toolpaths.ContainsKey(o.Op)) || doc.Machining.RebuildToolpathBeforePost == RebuildToolpath.Always)
             && !await GenerateToolpathsAsync(scope)) return;
 
+        var partName = scope.Part?.Name ?? ops[0].Part.Name;
         // An operation has no output file of its own: the one chosen for it last, while BamCam runs.
-        var outFile = scope.Operation != null ? _operationOutFiles.TryGetValue(scope.Operation, out var chosenBefore) ? chosenBefore : ""
+        var outFile = scope.Operation != null ? OperationOutFile(scope.Operation, partName)
             : scope.Part?.OutFile ?? doc.Machining.OutFile;
         string? path = string.IsNullOrWhiteSpace(outFile) ? null : ExpandOutFile(outFile);
         var showDialog = path == null || !Path.IsPathRooted(path) || _settings.OutFilePrompt == OutFilePrompt.Always;
@@ -1191,8 +1192,8 @@ public partial class MainWindow
         {
             var ext = _settings.DefaultGCodeExtension;
             var suggested = path != null && Path.IsPathRooted(path) ? Path.GetFileName(path)
-                : scope.Operation != null ? $"{doc.Name}.{scope.Part?.Name ?? ops[0].Part.Name}.{scope.Operation.Name}{ext}"
-                : scope.Part != null ? $"{doc.Name}.{scope.Part.Name}{ext}" : $"{doc.Name}{ext}";
+                : scope.Operation != null ? GCodeFileName.Stem(doc.Name, partName, scope.Operation.Name) + ext
+                : scope.Part != null ? GCodeFileName.Stem(doc.Name, scope.Part.Name) + ext : $"{doc.Name}{ext}";
             var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = T("Produce G-code") + " – " + ScopeLabel(scope),
@@ -1208,7 +1209,7 @@ public partial class MainWindow
             // whole drawing and a part in their Out File (saved with the drawing), an operation while BamCam runs.
             var dir = doc.FilePath != null ? Path.GetDirectoryName(doc.FilePath) : null;
             var rel = dir != null && Path.GetDirectoryName(path) == dir ? Path.GetFileName(path) : path;
-            if (scope.Operation != null) _operationOutFiles.AddOrUpdate(scope.Operation, path);
+            if (scope.Operation != null) _operationOutFiles.AddOrUpdate(scope.Operation, new(path, doc.Name, partName, scope.Operation.Name));
             else if (scope.Part is { } part) _session.Execute(T("Set output file"), () => part.OutFile = rel);
             else _session.Execute(T("Set output file"), () => doc.Machining.OutFile = rel);
         }
@@ -1307,7 +1308,16 @@ public partial class MainWindow
     private string? _lastGCodePath;
 
     /// <summary>The G-code file chosen for an operation posted on its own, while BamCam runs (an operation has no Out File).</summary>
-    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Core.Cam.MachineOp, string> _operationOutFiles = new();
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Core.Cam.MachineOp, ChosenFile> _operationOutFiles = new();
+
+    /// <summary>A chosen file with the names at that time.</summary>
+    private sealed record ChosenFile(string Path, string Drawing, string Part, string Operation);
+
+    /// <summary>The file chosen before for the operation (or ""); a suggested name follows when it or its part was renamed (issue 67).</summary>
+    private string OperationOutFile(Core.Cam.MachineOp op, string part) =>
+        _operationOutFiles.TryGetValue(op, out var file)
+            ? GCodeFileName.Follow(file.Path, GCodeFileName.Stem(file.Drawing, file.Part, file.Operation), GCodeFileName.Stem(file.Drawing, part, op.Name))
+            : "";
 
     private void EditGCode()
     {

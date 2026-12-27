@@ -15,7 +15,11 @@ public sealed class DocumentSession
     /// <summary>The selection in the order it was made (first / last selected object for aligning).</summary>
     private readonly List<Entity> _order = [];
 
-    public DocumentSession(CadDocument document) => Document = document;
+    public DocumentSession(CadDocument document)
+    {
+        Document = document;
+        RememberPartNames();
+    }
 
     public CadDocument Document { get; private set; }
 
@@ -113,6 +117,7 @@ public sealed class DocumentSession
     public void Replace(CadDocument document)
     {
         Document = document;
+        RememberPartNames();
         _undo.Clear();
         _redo.Clear();
         HistoryCleared?.Invoke();
@@ -136,6 +141,7 @@ public sealed class DocumentSession
             _undo.Push(before);
             _redo.Clear();
         }
+        FollowPartNames();
         Document.NotifyChanged();
         PruneSelection();
         DropOutdatedToolpaths();
@@ -158,6 +164,7 @@ public sealed class DocumentSession
         if (group.UndoDepth != _undo.Count) BeginEdit();
         group.UndoDepth = _undo.Count;
         action();
+        FollowPartNames();
         Document.NotifyChanged();
         PruneSelection();
         DropOutdatedToolpaths();
@@ -167,9 +174,28 @@ public sealed class DocumentSession
     /// <summary>Notifies listeners after an in-place edit (e.g. property grid) that has been recorded via <see cref="BeginEdit"/>.</summary>
     public void NotifyChanged()
     {
+        FollowPartNames();
         Document.NotifyChanged();
         DropOutdatedToolpaths();
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>The names of the parts after the last change, to notice a renamed one.</summary>
+    private readonly Dictionary<Part, string> _partNames = [];
+
+    private void RememberPartNames()
+    {
+        _partNames.Clear();
+        foreach (var part in Document.Parts) _partNames[part] = part.Name;
+    }
+
+    /// <summary>A renamed part: its Out File follows if it has the suggested name (issue 67), as part of the same undo step.</summary>
+    private void FollowPartNames()
+    {
+        foreach (var part in Document.Parts)
+            if (_partNames.TryGetValue(part, out var old) && old != part.Name && !string.IsNullOrEmpty(part.OutFile))
+                part.OutFile = GCodeFileName.Follow(part.OutFile, GCodeFileName.Stem(Document.Name, old), GCodeFileName.Stem(Document.Name, part.Name));
+        RememberPartNames();
     }
 
     /// <summary>Records the current state so that a following in-place edit can be undone.</summary>
@@ -205,6 +231,7 @@ public sealed class DocumentSession
         var selectedIds = _order.Select(e => e.Id).ToList();
         var contours = new Dictionary<int, HashSet<int>>(_contours);
         Document = restored;
+        RememberPartNames();
         ClearSelectionSilently();
         foreach (var (id, keys) in contours) _contours[id] = keys;
         var byId = Document.AllEntities().GroupBy(e => e.Id).ToDictionary(g => g.Key, g => g.First());
