@@ -324,7 +324,7 @@ public sealed class DxfReader
                 var sy = e.D(42, 1);
                 var t = Matrix4.Translation(-block.Base.X, -block.Base.Y, -block.Base.Z) *
                         Matrix4.Scale(sx, sy, e.D(43, 1)) * Matrix4.RotationZ(Angles.ToRadians(e.D(50))) *
-                        Matrix4.Translation(e.D(10), e.D(20), e.D(30));
+                        Matrix4.Translation(e.D(10), e.D(20), e.D(30)) * FromObjectAxes(e);
                 foreach (var child in block.Entities) AddEntity(doc, child, t * m, depth + 1);
                 return;
             }
@@ -335,8 +335,33 @@ public sealed class DxfReader
                 break;
         }
         if (result == null) return;
+        // These are given in the axes of the object. The others (and polylines in space, flag 8) are in those of the drawing.
+        if (e.Type is "CIRCLE" or "ARC" or "LWPOLYLINE" || (e.Type == "POLYLINE" && (e.I(70) & 8) == 0)) m = FromObjectAxes(e) * m;
         if (!m.IsIdentity) result.ApplyTransform(m);
         doc.AddEntity(result, layer);
+    }
+
+    /// <summary>
+    /// From the axes of a flat object to those of the drawing: its Z axis is the extrusion direction (210, 220, 230), its
+    /// X axis follows from that by the "arbitrary axis" rule of the format. Seen from below (0, 0, -1), as Rhino writes some
+    /// circles, X counts the other way (reported in the cnc-aus-holz.at forum).
+    /// </summary>
+    private static Matrix4 FromObjectAxes(RawEntity e)
+    {
+        var (x, y, z) = (e.D(210), e.D(220), e.D(230, 1));
+        var length = Math.Sqrt(x * x + y * y + z * z);
+        if (length < 1e-12) return Matrix4.Identity;
+        (x, y, z) = (x / length, y / length, z / length);
+        if (z > 0 && Math.Abs(x) < 1e-12 && Math.Abs(y) < 1e-12) return Matrix4.Identity;
+        // The Y axis of the drawing (near its Z axis) or its Z axis, crossed with the direction.
+        var (ax, ay, az) = Math.Abs(x) < 1.0 / 64 && Math.Abs(y) < 1.0 / 64 ? (z, 0.0, -x) : (-y, x, 0.0);
+        var l = Math.Sqrt(ax * ax + ay * ay + az * az);
+        (ax, ay, az) = (ax / l, ay / l, az / l);
+        return new Matrix4(
+            ax, ay, az, 0,
+            y * az - z * ay, z * ax - x * az, x * ay - y * ax, 0,
+            x, y, z, 0,
+            0, 0, 0, 1);
     }
 
     /// <summary>
@@ -381,7 +406,8 @@ public sealed class DxfReader
         var t0 = e.D(41, 0);
         var t1 = e.D(42, Math.PI * 2);
         if (t1 <= t0) t1 += Math.PI * 2;
-        var minor = major.Perp * ratio;
+        // Seen from below it runs the other way round (its centre and axis are in the axes of the drawing).
+        var minor = major.Perp * (e.D(230, 1) < 0 ? -ratio : ratio);
         var full = Math.Abs(t1 - t0 - Math.PI * 2) < 1e-6;
         var steps = 96;
         var pts = new List<Point2>();
