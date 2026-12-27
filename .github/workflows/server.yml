@@ -120,8 +120,9 @@ jobs:
           path: dist
       - name: Run and check
         run: |
+          # The bash of the Windows runner has no unzip; the tar of Windows also reads .zip.
           mkdir check
-          if [ "${{ matrix.rid }}" = win-x64 ]; then unzip -q dist/*-win-x64.zip -d check; else tar -xzf dist/*-${{ matrix.rid }}.tar.gz -C check; fi
+          if [ "${{ matrix.rid }}" = win-x64 ]; then /c/Windows/System32/tar.exe -xf dist/*-win-x64.zip -C check; else tar -xzf dist/*-${{ matrix.rid }}.tar.gz -C check; fi
           cd check/BamCam-Server-*
           echo "check-only-1" | ./BamCam-Server password --config ./login.json
           ./BamCam-Server --port 8091 --config ./login.json &
