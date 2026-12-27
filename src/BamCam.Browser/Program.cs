@@ -35,6 +35,7 @@ internal sealed partial class Page : BrowserHost
     public override void OpenUrl(string url) => JsOpenUrl(url);
     public override void OpenFile(string name, byte[] data) => JsOpenFile(name, data);
     public override void SetTitle(string title) => JsSetTitle(title);
+    public override bool MayOpenDialog => JsMayOpenDialog();
     public override void Keep(string path, byte[] data) => JsKeep(path, data);
     public override void Forget(string path) => JsForget(path);
     public override IEnumerable<(string Path, byte[] Data)> Kept() => JsKeptPaths().Select(p => (p, JsKeptData(p)));
@@ -57,6 +58,7 @@ internal sealed partial class Page : BrowserHost
     [JSImport("openUrl", "page")] private static partial void JsOpenUrl(string url);
     [JSImport("openFile", "page")] private static partial void JsOpenFile(string name, byte[] data);
     [JSImport("setTitle", "page")] private static partial void JsSetTitle(string title);
+    [JSImport("mayOpenDialog", "page")] private static partial bool JsMayOpenDialog();
     [JSImport("keep", "page")] private static partial void JsKeep(string path, byte[] data);
     [JSImport("forget", "page")] private static partial void JsForget(string path);
     [JSImport("keptPaths", "page")] private static partial string[] JsKeptPaths();

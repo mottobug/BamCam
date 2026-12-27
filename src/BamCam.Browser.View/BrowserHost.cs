@@ -19,6 +19,9 @@ public class BrowserHost
 
     public virtual void SetTitle(string title) { }
 
+    /// <summary>The browser opens a file dialog only within some seconds after a click or key.</summary>
+    public virtual bool MayOpenDialog => true;
+
     /// <summary>Keeps a file for the next visit.</summary>
     public virtual void Keep(string path, byte[] data) { }
 

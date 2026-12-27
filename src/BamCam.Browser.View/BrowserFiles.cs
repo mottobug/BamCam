@@ -145,6 +145,7 @@ public sealed class BrowserFiles
             }
         }
         if (Dialogs is not { } dialogs) return [];
+        if (!await Clicked(options.Title, T("Open"))) return [];
         var files = await dialogs.OpenFilePickerAsync(new FilePickerOpenOptions { Title = options.Title, AllowMultiple = options.AllowMultiple, FileTypeFilter = options.FileTypeFilter?.Select(ForBrowser).ToList() });
         var result = new List<BrowserFile>();
         foreach (var file in files) result.Add(await Import(file));
@@ -155,6 +156,7 @@ public sealed class BrowserFiles
     {
         _startFolder = null;
         if (Dialogs is not { } dialogs) return null;
+        if (!await Clicked(options.Title, T("Save"))) return null;
         var name = string.Concat((options.SuggestedFileName ?? "file").Split('/', '\\', ':', '*', '?', '"', '<', '>', '|'));
         var file = await dialogs.SaveFilePickerAsync(new FilePickerSaveOptions { Title = options.Title, SuggestedFileName = name, DefaultExtension = options.DefaultExtension, FileTypeChoices = options.FileTypeChoices?.Select(ForBrowser).ToList() });
         if (file == null) return null;
@@ -169,6 +171,7 @@ public sealed class BrowserFiles
     {
         _startFolder = null;
         if (Dialogs is not { } dialogs) return [];
+        if (!await Clicked(options.Title, T("Open"))) return [];
         var folders = await dialogs.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = options.Title });
         if (folders.Count == 0) return [];
         var target = Path.Combine(Path.GetTempPath(), "folder", folders[0].Name);
@@ -191,6 +194,39 @@ public sealed class BrowserFiles
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// After a long calculation the browser refuses its file dialog, without a word to the user: a window of our own asks
+    /// for the click it wants. False: cancelled.
+    /// </summary>
+    private static async Task<bool> Clicked(string? title, string action)
+    {
+        if (BrowserHost.Current.MayOpenDialog) return true;
+        var go = new Button { Content = action, IsDefault = true, MinWidth = 80 };
+        var cancel = new Button { Content = T("Cancel"), IsCancel = true, MinWidth = 80 };
+        var window = new Window
+        {
+            Title = title ?? "BamCam", Width = 420, SizeToContent = SizeToContent.Height, CanResize = false,
+            Content = new StackPanel
+            {
+                Margin = new Avalonia.Thickness(12), Spacing = 12,
+                Children =
+                {
+                    new TextBlock { Text = T("The browser opens its file dialog only right after a click."), TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, Children = { go, cancel } },
+                },
+            },
+        };
+        var clicked = false;
+        go.Click += (_, _) =>
+        {
+            clicked = true;
+            window.Close();
+        };
+        cancel.Click += (_, _) => window.Close();
+        await window.ShowDialog(Desktop.Current.Main!);
+        return clicked;
     }
 
     /// <summary>The browser accepts only plain extensions ("*.cb").</summary>

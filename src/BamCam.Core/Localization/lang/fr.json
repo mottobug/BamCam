@@ -2859,6 +2859,7 @@
   "Use _Fonts of This Computer": "Utiliser les _polices de cet ordinateur",
   "The browser cannot start other programs.": "Le navigateur ne peut pas lancer d'autres programmes.",
   "From This Computer...": "Depuis cet ordinateur...",
+  "The browser opens its file dialog only right after a click.": "Le navigateur n'ouvre sa boîte de dialogue de fichiers que juste après un clic.",
   "Warning: the font '{0}' is not available in the browser, texts are shown and machined with another one. Tools > Use Fonts of This Computer reads the installed fonts (Chrome and Edge).": "Attention : la police « {0} » n'est pas disponible dans le navigateur, les textes sont affichés et usinés avec une autre. Outils > Utiliser les polices de cet ordinateur lit les polices installées (Chrome et Edge).",
   "The fonts of this computer are available for texts. Generate the toolpaths of texts again.": "Les polices de cet ordinateur sont disponibles pour les textes. Régénérez les parcours des textes.",
   "This browser does not give access to the installed fonts, or it was not allowed.": "Ce navigateur ne donne pas accès aux polices installées, ou l'accès a été refusé."

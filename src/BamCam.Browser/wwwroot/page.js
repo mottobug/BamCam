@@ -33,6 +33,9 @@ export function closed() {
   written().then(() => location.reload());
 }
 
+// File dialogs are allowed only shortly after a click (browsers without userActivation: tried).
+export const mayOpenDialog = () => navigator.userActivation?.isActive ?? true;
+
 // ---- files between visits: settings, libraries, scripts, and the user's drawings (IndexedDB)
 
 let database = null;
