@@ -291,7 +291,7 @@ internal static class ProfileGenerator
             rev = loop.WithPoints(pts);
         }
         var len = loop.Length;
-        cutter.Cut(rev, z, prev, tabs.Select(t => new TabInterval(len - t.End, len - t.Start)).ToList(), linkFeed);
+        cutter.Cut(rev, z, prev, tabs.Select(t => t.Reversed(len)).ToList(), linkFeed);
     }
 
     /// <summary>Offsets from the far pass in full stepovers to the wall; the last step takes what is left (as the reference output).</summary>
@@ -628,13 +628,13 @@ internal static class ProfileGenerator
             // Split intervals that wrap around the loop start.
             if (a < 0)
             {
-                result.Add(new TabInterval(0, b));
-                result.Add(new TabInterval(len + a, len));
+                result.Add(new TabInterval(0, b, c, half));
+                result.Add(new TabInterval(len + a, len, len + c, half));
             }
             else if (b > len)
             {
-                result.Add(new TabInterval(a, len));
-                result.Add(new TabInterval(0, b - len));
+                result.Add(new TabInterval(a, len, c, half));
+                result.Add(new TabInterval(0, b - len, c - len, half));
             }
             else
             {

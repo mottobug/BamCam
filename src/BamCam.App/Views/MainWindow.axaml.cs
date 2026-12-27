@@ -71,7 +71,9 @@ public partial class MainWindow : Window
         Properties.CollectionEditRequested += (_, e) => EditPoints(e.Target, e.Property);
         Properties.BrowseRequested += (_, e) =>
         {
-            if (e.Target is Core.Cam.PlasmaOp plasma) ShowCutData(plasma);
+            if (e.Target is Core.Cam.MachineOp op && e.Property.Name == nameof(op.StartPoint))
+                PickStartPoint([op, .. Properties.OtherObjects.OfType<Core.Cam.MachineOp>()]);
+            else if (e.Target is Core.Cam.PlasmaOp plasma) ShowCutData(plasma);
         };
 
         SetupToolAndStyleChoices();

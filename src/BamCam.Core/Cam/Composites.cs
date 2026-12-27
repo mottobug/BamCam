@@ -25,7 +25,8 @@ public sealed record HoldingTabSettings(
     int MaximumTabs = 6,
     double TabDistance = 40,
     double SizeThreshold = 4,
-    bool UseLeadIns = false,
+    // Kept for CamBam only: without effect here, so not shown (reported in the cnc-aus-holz.at forum).
+    [property: System.ComponentModel.Browsable(false)] bool UseLeadIns = false,
     TabStyle TabStyle = TabStyle.Triangle)
 {
     public override string ToString() => TabMethod.ToString();

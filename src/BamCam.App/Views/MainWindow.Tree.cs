@@ -460,8 +460,7 @@ public partial class MainWindow
                 Sep();
                 ToggleEnabled(op, () => op.Enabled, "Enable MOP", "Disable MOP", "Enable {0} MOPs", "Disable {0} MOPs", T("Toggle MOP"));
                 Add(T("Select Drawing Objects"), () => PickOperationObjects(op));
-                Add(T("Set Start Point"), () => View.SetTool(new PickPointTool(T("Select start point"),
-                    p => _session.Execute(T("Set start point"), () => op.StartPoint.Set(new OptionalPoint(p.ToPoint3()))))));
+                Add(T("Set Start Point"), () => PickStartPoint([op]));
                 if (op is PlasmaOp plasma)
                 {
                     // Start point per shape (issue 27): the toolpath is generated again after each click, to show the lead-in.
@@ -699,13 +698,29 @@ public partial class MainWindow
         if (tag is PostProcessorDefinition or ToolDefinition or PlasmaCutData or AppSettings) Properties.SelectedObject = tag;
     }
 
+    /// <summary>The next click in the drawing sets the start point of the operations.</summary>
+    private void PickStartPoint(IReadOnlyList<MachineOp> ops) =>
+        View.SetTool(new PickPointTool(T("Select start point"), p => _session.Execute(T("Set start point"), () =>
+        {
+            foreach (var op in ops) op.StartPoint.Set(new OptionalPoint(p.ToPoint3()));
+        })));
+
     private ContextMenu ShowViewContextMenu(Point p)
     {
         // Like CamBam: right-clicking an object selects it (unless it is already part of the selection).
-        var hit = View.HitTest(p).FirstOrDefault();
+        // An object of the profile being edited: the profile stays the chosen operation, for its holding tabs (reported in
+        // the cnc-aus-holz.at forum).
+        var hits = View.HitTest(p);
+        var profile = _session.Inspected as ProfileOp;
+        var own = profile == null ? null : hits.FirstOrDefault(h => profile.PrimitiveIds.Contains(h.Id));
+        var hit = own ?? hits.FirstOrDefault();
         if (hit != null && !_session.Selection.Contains(hit))
         {
             _session.Select([hit]);
+            if (own != null) {
+                _session.Inspect(profile);
+                ShowInTree(profile!);
+            }
             View.Invalidate();
         }
         var target = hit ?? (_session.Selection.Count == 1 ? _session.Selection.First() : null);

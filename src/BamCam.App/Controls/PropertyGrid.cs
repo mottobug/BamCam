@@ -314,7 +314,7 @@ public sealed partial class PropertyGrid : DockPanel
                         }
                     },
                     Param = param, Depth = depth, Choices = dynamicChoices ?? choices?.GetChoices(target.GetType()),
-                    Browse = choices is { Browse: true } ? BrowseAction(target, prop) : null,
+                    Browse = choices is { Browse: true } || prop.Name == nameof(MachineOp.StartPoint) ? BrowseAction(target, prop) : null,
                     Suggestions = suggestions, Inactive = inactive,
                     Mixed = others.Any(o => !SameValue(ShownValue(o.Object, prop.Name, o.Param), shown)),
                     OtherParams = others.Select(o => o.Param).ToList(),
@@ -853,6 +853,17 @@ public sealed partial class PropertyGrid : DockPanel
             _ => s => s,
         };
         var editor = TextEditor(node, text, readOnly, isDefault, parse);
+        if (!readOnly && t == typeof(OptionalPoint) && node.Browse is { } clickPoint)
+        {
+            var panel = new DockPanel();
+            var button = new Button { Content = "...", Padding = new Thickness(6, 0), MinHeight = 18, Margin = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
+            ToolTip.SetTip(button, Tr.T("Click the point in the drawing"));
+            button.Click += (_, _) => clickPoint();
+            DockPanel.SetDock(button, Dock.Right);
+            panel.Children.Add(button);
+            panel.Children.Add(editor);
+            return panel;
+        }
         if (readOnly || node.Suggestions is not { Count: > 0 } suggestions) return editor;
         // A ▾ button with values to pick (the tools of the libraries); typing any value still works.
         var pick = new Button { Content = "▾", Padding = new Thickness(6, 0), MinHeight = 18, Margin = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };

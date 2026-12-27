@@ -536,6 +536,10 @@ Everything can be undone with `Ctrl+Z`.
    show the values all of them have (empty where they differ, the name not); a value typed in, a state chosen with the
    small button, or objects chosen with *Primitive IDs* [...] go to all of them. Of a lead move or the holding tab
    settings only the part that is changed is taken over.
+   **Holding tabs by hand:** with a profile selected in the drawing tree, right-click its outline ▸ *Holding Tabs* ▸
+   *Add Tab* / *Remove Tab*; the profile stays the selected operation. Tabs can also be dragged.
+   **Start Point** by a click: [...] beside the value, or right-click the operation ▸ *Set Start Point*. Closed shapes of
+   a profile each start as near to it as they can.
    **Start Point** (Options) of a pocket with several shapes: the pocket nearest to it is cut first, then always the
    nearest next one; its first ring starts at the point nearest to the start point. Without a start point the
    pockets are cut from left to right.
@@ -849,6 +853,8 @@ Special operations:
   depth, `$h` Z of the drill point, `$r` retract height, `$c` clearance plane, `$s` stock surface, `$f` plunge
   feedrate, `$p` dwell, `$q` peck distance, `$d` hole diameter, `$t` tool diameter, `$n` tool number. After the
   script BamCam moves the tool up to the clearance plane before it goes to the next hole.
+- **Drilling with pecks** (*Peck Distance* above 0): turned out of the view from above, the drawing shows a ring as wide
+  as the drill at each depth it stops at, counted from the *Retract Height* as the control does it.
 - **Trochoidal pocket and profile** (Machining ▸ Trochoidal Pocket / Trochoidal Profile;
   the toolbar button with the loops inserts the pocket) for high speed clearing: a port of the CamBam plugin
   [matmill](https://github.com/jkmnt/matmill) by jkmnt (MIT License), which comes with BamCam.

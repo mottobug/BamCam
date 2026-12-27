@@ -22,6 +22,40 @@ public sealed partial class DrawingView
     /// </summary>
     private static readonly Cursor PointCursor = new(StandardCursorType.None);
 
+    /// <summary>
+    /// Drilling with pecks: a ring as wide as the drill at each depth it stops at, as in CamBam (asked for in the
+    /// cnc-aus-holz.at forum). Rings that would fall on one another, as in the view from above, are drawn once.
+    /// </summary>
+    private void DrawPeckDepths(DrawingContext dc, DrillOp op, Toolpath tp, IPen pen)
+    {
+        var radius = op.EffectiveToolDiameter(_session!.Document) / 2;
+        if (radius <= 0 || _view.ToScreenLength(radius) < 1) return;
+        const int sides = 32;
+        var geo = new StreamGeometry();
+        using (var ctx = geo.Open())
+            foreach (var m in tp.Moves)
+            {
+                if (m.Kind != MoveKind.DrillCycle || m.Text != null) continue;
+                Point? last = null;
+                foreach (var z in m.Cycle.PeckDepths(m.To.Z))
+                {
+                    if (z > op.StockSurface.Value - 1e-9) continue; // still above the material
+                    var centre = _view.ToScreen(m.To with { Z = z });
+                    if (last is { } l && Distance(l, centre) < 2) continue;
+                    last = centre;
+                    for (var i = 0; i < sides; i++)
+                    {
+                        var a = 2 * Math.PI * i / sides;
+                        var p = _view.ToScreen(new Point3(m.To.X + radius * Math.Cos(a), m.To.Y + radius * Math.Sin(a), z));
+                        if (i == 0) ctx.BeginFigure(p, false);
+                        else ctx.LineTo(p);
+                    }
+                    ctx.EndFigure(true);
+                }
+            }
+        dc.DrawGeometry(null, pen, geo);
+    }
+
     // ----------------------------------------------------------------- holding tabs
 
     private ProfileOp? InspectedProfile => _session?.Inspected as ProfileOp;

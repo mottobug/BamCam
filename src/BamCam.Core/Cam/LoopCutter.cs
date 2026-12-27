@@ -2,10 +2,18 @@ using BamCam.Core.Geometry;
 
 namespace BamCam.Core.Cam;
 
-/// <summary>Holding tab placement on a loop: arc-length interval [Start, End].</summary>
-internal readonly record struct TabInterval(double Start, double End)
+/// <summary>
+/// Holding tab placement on a loop: arc-length interval [Start, End]. A tab across the start of the loop comes as two
+/// intervals with the same middle and half length; the middle of one of them then lies outside its interval.
+/// </summary>
+internal readonly record struct TabInterval(double Start, double End, double Mid, double Half)
 {
-    public double Mid => (Start + End) / 2;
+    public TabInterval(double start, double end) : this(start, end, (start + end) / 2, (end - start) / 2) { }
+
+    public TabInterval Scaled(double f) => new(Start * f, End * f, Mid * f, Half * f);
+
+    /// <summary>The interval on the loop of length <paramref name="length"/> run the other way round.</summary>
+    public TabInterval Reversed(double length) => new(length - End, length - Start, length - Mid, Half);
 }
 
 /// <summary>
@@ -42,6 +50,8 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
     public void Cut(Loop loop, double z, double prevZ, IReadOnlyList<TabInterval> tabs, double? linkFeed = null, bool helixContinues = false)
     {
         _loop = loop;
+        // A loop that starts on a tab is entered at the height of the tab there, not down through it.
+        var startZ = z < TabTop - 1e-9 ? HeightAt(0, z, tabs) : z;
         var start = loop.Start.ToPoint3(z);
         var leadInStart = TangentLeadStart(loop, LeadIn);
         // Extend Start: the pass begins this far before its start, straight along its first direction (not with a spiral
@@ -59,9 +69,10 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
         }
         else if (leadInStart is { } ls && LeadIn.LeadMoveType == LeadMoveType.Tangent)
         {
-            mb.MoveToAndPlunge((ls.Start - before).ToPoint3(z), ctx.PlungeFeed, prevZ);
+            var enterZ = extended ? z : startZ;
+            mb.MoveToAndPlunge((ls.Start - before).ToPoint3(enterZ), ctx.PlungeFeed, prevZ);
             var feed = LeadIn.LeadMoveFeedrate > 0 ? LeadIn.LeadMoveFeedrate : ctx.CutFeed;
-            mb.Arc(startAt, ls.Center - before, ls.Clockwise, feed);
+            mb.Arc(startAt with { Z = enterZ }, ls.Center - before, ls.Clockwise, feed);
             if (extended) mb.Line(start, ctx.CutFeed);
         }
         else if (extended)
@@ -86,7 +97,7 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
         }
         else
         {
-            mb.MoveToAndPlunge(start, ctx.PlungeFeed, prevZ);
+            mb.MoveToAndPlunge(start with { Z = startZ }, ctx.PlungeFeed, prevZ);
         }
 
         FollowWithTabs(loop, z, prevZ, z < TabTop - 1e-9 ? tabs : []);
@@ -193,7 +204,7 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
     /// <summary>
     /// The spiral entry of a loop with holding tabs that ramps below their top: along the fitted geometry of the loop
     /// (lines and arcs, as <see cref="Ramp"/>), lifted to the top of each tab where it passes one (straight up before
-    /// it, down again after it), as the flat laps do. Like <see cref="Ramp"/> it ends at the start of the loop, the
+    /// it, down again after it; a triangle tab along its flanks), as the flat laps do. Like <see cref="Ramp"/> it ends at the start of the loop, the
     /// rest of the lap after the ramp at depth.
     /// </summary>
     private void RampOverTabs(Loop loop, double fromZ, double toZ, IReadOnlyList<TabInterval> tabs)
@@ -206,15 +217,26 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
         if (segments.Count == 0 || len < 1e-9) return;
         // The tabs are placed along the polygon; the fitted geometry is a little longer: scale them onto it.
         var scale = len / polygonLen;
-        var scaled = tabs.Select(t => new TabInterval(t.Start * scale, t.End * scale)).ToList();
+        var scaled = tabs.Select(t => t.Scaled(scale)).ToList();
         var angle = LeadIn.SpiralAngle;
         var rampFeed = LeadIn.LeadMoveFeedrate > 0 ? LeadIn.LeadMoveFeedrate : ctx.CutFeed;
         var rampLen = angle > 0.01 ? (fromZ - toZ) / Math.Tan(Angles.ToRadians(angle)) : len;
         double RampZ(double s) => fromZ - (fromZ - toZ) * Math.Min(s, rampLen) / rampLen;
-        bool InTab(double s)
+        TabInterval? TabAt(double s)
         {
             var m = s - Math.Floor(s / len) * len;
-            return scaled.Any(t => m > t.Start + 1e-9 && m < t.End - 1e-9);
+            foreach (var t in scaled)
+                if (m > t.Start + 1e-9 && m < t.End - 1e-9) return t;
+            return null;
+        }
+        // Over a tab: along its top, or up and down the flanks of a triangle, from the ramp to the top and back to it.
+        double TabZ(double s, TabInterval t, double lapStart)
+        {
+            if (TabStyle != TabStyle.Triangle) return Math.Max(RampZ(s), TabTop);
+            var mid = lapStart + t.Mid;
+            var foot = RampZ(Math.Max(0, s < mid ? mid - t.Half : mid + t.Half));
+            var peak = Math.Max(RampZ(Math.Max(0, mid)), TabTop);
+            return peak + (foot - peak) * Math.Clamp(Math.Abs(s - mid) / t.Half, 0, 1);
         }
         // Whole laps until the ramp has reached the depth, so that it ends at the start of the loop.
         var laps = Math.Max(1, (int)Math.Ceiling(rampLen / len - 1e-9));
@@ -229,7 +251,7 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
                 // Pieces between the ends of the tabs and the end of the ramp.
                 var cuts = new List<double> { walked, walked + segLen };
                 foreach (var t in scaled)
-                    foreach (var edge in new[] { t.Start, t.End })
+                    foreach (var edge in TabStyle == TabStyle.Triangle ? new[] { t.Start, t.Mid, t.End } : [t.Start, t.End])
                     {
                         var at = lap * len + edge;
                         if (at > walked + 1e-9 && at < walked + segLen - 1e-9) cuts.Add(at);
@@ -241,9 +263,9 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
                     var s0 = cuts[k - 1];
                     var s1 = cuts[k];
                     if (s1 - s0 < 1e-12) continue;
-                    var tab = InTab((s0 + s1) / 2);
-                    var z0 = tab ? Math.Max(RampZ(s0), TabTop) : RampZ(s0);
-                    var z1 = tab ? Math.Max(RampZ(s1), TabTop) : RampZ(s1);
+                    var tab = TabAt((s0 + s1) / 2);
+                    var z0 = tab is { } t0 ? TabZ(s0, t0, lap * len) : RampZ(s0);
+                    var z1 = tab is { } t1 ? TabZ(s1, t1, lap * len) : RampZ(s1);
                     var piece = Piece(seg, (s0 - walked) / segLen, (s1 - walked) / segLen);
                     var p0 = piece.Start.XY;
                     // Straight up onto a tab, straight down after it.
@@ -309,6 +331,18 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
         return new LeadArc(p, e, c, clockwise);
     }
 
+    /// <summary>The height of a flat lap at depth <paramref name="z"/> at the distance <paramref name="s"/> along the loop: over a tab its top or flank.</summary>
+    private double HeightAt(double s, double z, IReadOnlyList<TabInterval> tabs)
+    {
+        foreach (var t in tabs)
+        {
+            if (s < t.Start - 1e-9 || s > t.End + 1e-9) continue;
+            if (TabStyle != TabStyle.Triangle) return TabTop;
+            return z + (TabTop - z) * Math.Clamp(1 - Math.Abs(s - t.Mid) / t.Half, 0, 1);
+        }
+        return z;
+    }
+
     /// <summary>Follows the loop from its start, lifting over holding tabs.</summary>
     private void FollowWithTabs(Loop loop, double z, double prevZ, IReadOnlyList<TabInterval> tabs)
     {
@@ -324,21 +358,7 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
         // Build a list of (point, z) samples with breaks at tab boundaries.
         var samples = new List<(Point2 P, double Z)>();
         var sorted = tabs.OrderBy(t => t.Start).ToList();
-        double ZAt(double s)
-        {
-            foreach (var t in sorted)
-            {
-                if (s < t.Start - 1e-9 || s > t.End + 1e-9) continue;
-                if (TabStyle == TabStyle.Triangle)
-                {
-                    var half = (t.End - t.Start) / 2;
-                    var f = 1 - Math.Abs(s - t.Mid) / half;
-                    return z + (TabTop - z) * Math.Clamp(f, 0, 1);
-                }
-                return TabTop;
-            }
-            return z;
-        }
+        double ZAt(double s) => HeightAt(s, z, sorted);
 
         double acc = 0;
         samples.Add((pts[0], ZAt(0)));

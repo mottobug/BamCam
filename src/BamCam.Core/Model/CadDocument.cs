@@ -234,10 +234,24 @@ public sealed class CadDocument
 
     public void MoveEntity(Entity entity, Layer target)
     {
-        if (entity.Layer == target) return;
-        entity.Layer?.MutableEntities.Remove(entity);
-        entity.Layer = target;
-        target.MutableEntities.Add(entity);
+        if (entity.Layer != target) MoveEntities([entity], target, target.Entities.Count);
+    }
+
+    /// <summary>
+    /// Moves objects to <paramref name="target"/> at <paramref name="index"/>, counted in the layer as it is before the
+    /// move; they may come from any layers, also from the target itself, and keep their order among each other.
+    /// </summary>
+    public void MoveEntities(IReadOnlyCollection<Entity> entities, Layer target, int index)
+    {
+        var chosen = entities.ToHashSet();
+        var moving = Layers.SelectMany(l => l.Entities).Where(chosen.Contains).ToList();
+        index -= target.Entities.Take(index).Count(chosen.Contains);
+        foreach (var entity in moving)
+        {
+            entity.Layer?.MutableEntities.Remove(entity);
+            entity.Layer = target;
+        }
+        foreach (var entity in moving) target.MutableEntities.Insert(Math.Clamp(index++, 0, target.MutableEntities.Count), entity);
     }
 
     /// <summary>

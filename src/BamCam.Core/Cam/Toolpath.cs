@@ -25,7 +25,16 @@ public readonly record struct ThreadCycle(double Pitch, double PeakOffset, doubl
     double InfeedAngle, int SpringPasses);
 
 /// <summary>Canned drilling cycle parameters (G81/G82/G83; G84 tapping when <paramref name="TapPitch"/> is set).</summary>
-public readonly record struct DrillCycle(double RetractZ, double Peck, double Dwell, double TapPitch = 0);
+public readonly record struct DrillCycle(double RetractZ, double Peck, double Dwell, double TapPitch = 0)
+{
+    /// <summary>The depths a drill with pecks stops at, counted from the retract height as the G83 cycle does, the bottom last; none without pecks.</summary>
+    public IEnumerable<double> PeckDepths(double bottom)
+    {
+        if (Peck <= 1e-9 || RetractZ <= bottom) yield break;
+        for (var i = 1; RetractZ - i * Peck > bottom + 1e-9; i++) yield return RetractZ - i * Peck;
+        yield return bottom;
+    }
+}
 
 /// <summary>
 /// One machine move. For arcs, <see cref="Center"/> is the arc centre (absolute XY) and the

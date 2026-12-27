@@ -1258,6 +1258,7 @@ public sealed partial class DrawingView : Control, IToolHost
                     }
                 }
             }
+            if (op is DrillOp drill) DrawPeckDepths(dc, drill, tp, arcPen);
             if (Settings.ShowDirectionArrows) DrawStartArrow(dc, tp, cutPen);
         }
     }

@@ -144,13 +144,11 @@ public partial class MainWindow
                 ? (null, null, doc.Parts.IndexOf(target) + (InLowerHalf(e, item) ? 1 : 0)) : null;
         if (_treeDragTags[0] is Entity)
         {
-            var layer = item.Tag switch
-            {
-                Layer l => l,
-                Entity target => doc.Layers.FirstOrDefault(l => l.Entities.Contains(target)),
-                _ => null,
-            };
-            return layer == null || layer.Locked ? null : (layer, null, 0);
+            // On a layer: at its end. On an object: before or after it, in its layer.
+            var target = item.Tag as Entity;
+            var layer = item.Tag as Layer ?? (target == null || _treeDragTags.Contains(target) ? null : target.Layer);
+            if (layer == null || layer.Locked) return null;
+            return (layer, null, target == null ? layer.Entities.Count : layer.Entities.IndexOf(target) + (InLowerHalf(e, item) ? 1 : 0));
         }
         switch (item.Tag)
         {
@@ -221,13 +219,11 @@ public partial class MainWindow
         }
         if (layer != null)
         {
-            var entities = _treeDragTags.OfType<Entity>().Where(x => !layer.Entities.Contains(x)).ToList();
-            if (entities.Count == 0) return;
-            _session.Execute(F("Move to layer {0}", layer.Name), () =>
-            {
-                foreach (var entity in entities) doc.MoveEntity(entity, layer);
-            });
-            Log(F("{0} object(s) moved to layer {1}.", entities.Count, layer.Name));
+            var entities = _treeDragTags.OfType<Entity>().ToList();
+            var others = entities.Count(x => x.Layer != layer);
+            _session.Execute(others > 0 ? F("Move to layer {0}", layer.Name) : T("Change the order of the objects"),
+                () => doc.MoveEntities(entities, layer, index));
+            if (others > 0) Log(F("{0} object(s) moved to layer {1}.", others, layer.Name));
             return;
         }
         if (part == null) return;
