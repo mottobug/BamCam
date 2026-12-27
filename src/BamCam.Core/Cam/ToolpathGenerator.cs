@@ -249,6 +249,9 @@ internal sealed class GenContext
     public double ToolDiameter { get; }
     public double ToolRadius => ToolDiameter / 2;
 
+    /// <summary>The shape of the tool: of the operation, or of the library tool when the operation leaves it open.</summary>
+    public ToolProfile ToolProfile => Op.ToolProfile.Value != ToolProfile.Unspecified ? Op.ToolProfile.Value : LibraryTool?.ToolProfile ?? ToolProfile.Unspecified;
+
     /// <summary>The library tool of the operation's tool number (lathe tools for turning operations), or null.</summary>
     public ToolDefinition? LibraryTool => _libraryTool ??= CamLibraries.FindTool(Doc, Part, Op.EffectiveToolNumber(Doc), Op is TurningOp);
     private ToolDefinition? _libraryTool;
@@ -321,6 +324,11 @@ internal sealed class Loop
     public IReadOnlyList<Path2>? SnapSources { get; init; }
     public double SnapOffset { get; init; }
 
+    /// <summary>
+    /// Ways into corners that a V-cutter cuts rising, from the path to the drawn corner, where it reaches the stock surface.
+    /// </summary>
+    public IReadOnlyList<(Point2 From, Point2 Corner)> Rises { get; init; } = [];
+
     public double Length
     {
         get
@@ -346,7 +354,7 @@ internal sealed class Loop
     public Loop WithPoints(List<Point2> pts) => new()
     {
         Points = pts, Closed = Closed, SourceId = SourceId, SourceOutline = SourceOutline, Source = Source, IsOutside = IsOutside,
-        SnapSources = SnapSources, SnapOffset = SnapOffset,
+        SnapSources = SnapSources, SnapOffset = SnapOffset, Rises = Rises,
     };
 
     public Loop Reversed()
@@ -431,7 +439,7 @@ internal static class LoopTools
         {
             Points = part.Vertices.Select(v => v.Point.XY).ToList(), Closed = false, SourceId = loop.SourceId,
             SourceOutline = loop.SourceOutline, Source = loop.Source, IsOutside = loop.IsOutside,
-            SnapSources = loop.SnapSources, SnapOffset = loop.SnapOffset,
+            SnapSources = loop.SnapSources, SnapOffset = loop.SnapOffset, Rises = loop.Rises,
         };
     }
 
@@ -577,8 +585,11 @@ internal static class LoopTools
             for (var k = 1; k <= pts.Count; k++)
             {
                 var p = pts[(i + k) % pts.Count];
-                if (Point2.Distance(p, target) > 1e-3) result.Add(p);
+                // Only next to the start: a corner overcut comes back to its corner, and that point has to stay. (Without it
+                // the tool went slantwise into the wall.)
+                if (result.Count > 1 || Point2.Distance(p, target) > 1e-3) result.Add(p);
             }
+            while (result.Count > 1 && Point2.Distance(result[^1], target) <= 1e-3) result.RemoveAt(result.Count - 1);
             return loop.WithPoints(result);
         }
         return null;

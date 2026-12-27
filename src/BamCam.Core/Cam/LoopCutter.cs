@@ -49,6 +49,31 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
     /// </summary>
     public void Cut(Loop loop, double z, double prevZ, IReadOnlyList<TabInterval> tabs, double? linkFeed = null, bool helixContinues = false)
     {
+        // Everything on the way into a corner, also spiral entries, tabs and plunges there, stays above the rising line.
+        mb.Floor = loop.Rises.Count == 0 ? null : at => RiseAt(loop, at, z);
+        CutLap(loop, z, prevZ, tabs, linkFeed, helixContinues);
+        mb.Floor = null;
+    }
+
+    /// <summary>
+    /// The height of a V-cutter on its way from depth <paramref name="z"/> into a corner of <see cref="Loop.Rises"/>: evenly
+    /// up to the stock surface, so that it narrows as the corner does. Null beside these ways.
+    /// </summary>
+    private double? RiseAt(Loop loop, Point2 at, double z)
+    {
+        foreach (var (from, corner) in loop.Rises)
+        {
+            var way = corner - from;
+            var length = way.Length;
+            var along = Point2.Dot(at - from, way) / length;
+            if (along < 0.005 || Path2.DistanceToSegment(at, from, corner) > 0.005) continue;
+            return z + (ctx.StockSurface - z) * Math.Min(1, along / length);
+        }
+        return null;
+    }
+
+    private void CutLap(Loop loop, double z, double prevZ, IReadOnlyList<TabInterval> tabs, double? linkFeed, bool helixContinues)
+    {
         _loop = loop;
         // A loop that starts on a tab is entered at the height of the tab there, not down through it.
         var startZ = z < TabTop - 1e-9 ? HeightAt(0, z, tabs) : z;

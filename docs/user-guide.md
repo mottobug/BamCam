@@ -799,6 +799,11 @@ Special operations:
   other, e.g. so that the joint hides the overcut. Which side is the longer one is looked up for each corner in the
   drawn shape; of two sides of the same length it is the one nearer to the X direction. The direction is only in BamCam;
   CamBam cuts diagonally.
+- **Sharp inside corners with a V-cutter**: when the *Tool Profile* is V-cutter, *Corner Overcut* goes into the corner
+  itself and rises to the stock surface on the way, so that the corner gets sharp. The *Tool Diameter* must be the width
+  of the cut at the stock surface: twice the depth with a 90° cutter, 1.155 times the depth with 60°. When the angle is
+  in the tool library, BamCam says if the two do not fit. A pocket gets sharp corners with a profile (*Inside*) along its
+  outline after the pocket, or with a profile alone whose *Cut Width* reaches the middle.
 - **Joining shapes for an operation** (*Join Shapes*, Options; only in BamCam; off by default): open drawing objects of
   the operation whose ends meet (within 0.001) are machined as one shape, without *Edit ▸ Join* in the drawing, so
   that they are still there on their own for other operations: a line, an arc and a spline in a row are cut in one go.

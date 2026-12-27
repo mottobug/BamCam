@@ -158,13 +158,23 @@ internal static class ProfileGenerator
 
             // Only the wall has corners of the part to reach.
             if (!onLine && op.CornerOvercut.Value && wallExtras.Contains(extra))
-                passLoops = passLoops.Select(l => l.Closed && l.Source != null ? CornerOvercut(l, r, op.OvercutDirection.Value, aroundClamps ? KeepOut(0) : []) : l).ToList();
+                passLoops = passLoops.Select(l => l.Closed && l.Source != null ? CornerOvercut(l, r, op.OvercutDirection.Value, ctx.ToolProfile == ToolProfile.VCutter, aroundClamps ? KeepOut(0) : []) : l).ToList();
+            tp.SharpCorners.AddRange(passLoops.SelectMany(l => l.Rises).Select(x => x.Corner).Where(c => !tp.SharpCorners.Contains(c)).ToList());
             return passLoops;
         }
 
         void WarnUnderClamps()
         {
             if (underClamps) ctx.Warnings.Add(Tr.F("{0}: an outline lies completely under the clamps and is left out.", op.Name));
+        }
+
+        // The corners meet the outline only when the cutter is as wide as the diameter says where it leaves the material.
+        if (!onLine && op.CornerOvercut.Value && ctx.ToolProfile == ToolProfile.VCutter && ctx.LibraryTool is { VeeAngle: > 0 and < 180 } vee)
+        {
+            var wide = 2 * (ctx.StockSurface - ctx.TargetDepth) * Math.Tan(Angles.ToRadians(vee.VeeAngle / 2));
+            if (Math.Abs(wide - dia) > 0.02 * dia)
+                ctx.Warnings.Add(Tr.F("{0}: a V-cutter of {1}° cuts {2} wide at this depth, but the tool diameter is {3}. For sharp corners on the outline both must be the same.",
+                    op.Name, Math.Round(vee.VeeAngle, 2), Math.Round(wide, 3), Math.Round(dia, 3)));
         }
 
         var levels = ctx.Levels(op);
@@ -540,8 +550,9 @@ internal static class ProfileGenerator
     /// Inserts dog-bone style moves into the inside corners of the part, which the round tool cannot reach: where an
     /// outside loop turns against its direction (a notch in the outline) and where an inside loop turns with it (the
     /// corners of a slot). Diagonally, or straight on along one of the two sides until the tool touches the corner.
+    /// A V-cutter goes diagonally to the corner itself and rises to the stock surface on the way, which makes the corner sharp.
     /// </summary>
-    private static Loop CornerOvercut(Loop loop, double r, OvercutDirection direction, IReadOnlyList<Path2> keepOut)
+    private static Loop CornerOvercut(Loop loop, double r, OvercutDirection direction, bool rising, IReadOnlyList<Path2> keepOut)
     {
         // Without micro segments: a start next to a corner (off by the rounding of the offset) would hide the corner.
         var pts = new List<Point2>(loop.Points.Count);
@@ -552,6 +563,7 @@ internal static class ProfileGenerator
         var area = loop.SignedArea();
         var result = new List<Point2>(n * 2);
         Point2? firstCorner = null;
+        var rises = new List<(Point2, Point2)>();
         for (var i = 0; i < n; i++)
         {
             var p = pts[i];
@@ -568,7 +580,11 @@ internal static class ProfileGenerator
             var dir = (d1 - d2).Normalized();
             var dist = r / Math.Sin(phi / 2) - r;
             if (dist <= 1e-6) continue;
-            if (direction != OvercutDirection.Diagonal)
+            if (rising)
+            {
+                dist = r / Math.Sin(phi / 2);
+            }
+            else if (direction != OvercutDirection.Diagonal)
             {
                 var corner = p + dir * (Math.Abs(loop.SnapOffset) / Math.Sin(phi / 2));
                 dir = AlongIncoming(loop, corner, prevPt, p, nextPt, direction == OvercutDirection.LongerSide) ? d1 : -d2;
@@ -576,6 +592,7 @@ internal static class ProfileGenerator
             }
             // Not into a clamp the path goes round.
             if (keepOut.Any(k => k.Contains(p + dir * dist))) continue;
+            if (rising) rises.Add((p, p + dir * dist));
             // The corner at the start of the loop is cut at the end of the lap (as the reference output).
             if (i == 0)
             {
@@ -590,7 +607,11 @@ internal static class ProfileGenerator
             result.Add(pts[0]);
             result.Add(first);
         }
-        return loop.WithPoints(result);
+        return new Loop
+        {
+            Points = result, Closed = loop.Closed, SourceId = loop.SourceId, SourceOutline = loop.SourceOutline, Source = loop.Source,
+            IsOutside = loop.IsOutside, SnapSources = loop.SnapSources, SnapOffset = loop.SnapOffset, Rises = rises,
+        };
     }
 
     /// <summary>

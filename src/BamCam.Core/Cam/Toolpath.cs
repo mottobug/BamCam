@@ -113,6 +113,9 @@ public sealed class Toolpath
     /// <summary>Holding tabs applied by the generator (profiles only), for display and editing.</summary>
     public List<HoldingTab> TabPlacements { get; } = [];
 
+    /// <summary>Corners that a V-cutter reaches at the stock surface, narrowing on the way there (Corner Overcut), for display.</summary>
+    public List<Point2> SharpCorners { get; } = [];
+
     public void Add(Move m) => Moves.Add(m);
 
     /// <summary>

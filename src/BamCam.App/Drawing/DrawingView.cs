@@ -1242,6 +1242,7 @@ public sealed partial class DrawingView : Control, IToolHost
     /// The area the tool sweeps, as a flat band at the depth of the path, in any view. The pen works in the horizontal plane
     /// (<see cref="ViewTransform.PlaneMatrix"/>), so that its round tip becomes the disc of the tool seen from the side. Of a
     /// plunge only the disc at the bottom is drawn: in a tilted view it would otherwise be a column reaching above the stock.
+    /// Where a V-cutter rises into a corner the band narrows to the corner.
     /// </summary>
     private void DrawCutWidth(DrawingContext dc, Toolpath tp, double diameter)
     {
@@ -1251,6 +1252,9 @@ public sealed partial class DrawingView : Control, IToolHost
         Point P(Point3 p) => _view.ToScreen(p).Transform(toPlane);
 
         var geo = new StreamGeometry();
+        var narrowing = new StreamGeometry();
+        bool AtCorner(Point3 p) => tp.SharpCorners.Count > 0 && tp.SharpCorners.Any(c => c.AlmostEquals(p.XY, 0.005));
+        using (var corners = narrowing.Open())
         using (var ctx = geo.Open())
         {
             var open = false;
@@ -1264,6 +1268,24 @@ public sealed partial class DrawingView : Control, IToolHost
                 if (kind == MoveKind.Rapid)
                 {
                     End();
+                    continue;
+                }
+                if (AtCorner(from) || AtCorner(to))
+                {
+                    End();
+                    var way = to.XY - from.XY;
+                    var r = diameter / 2;
+                    if (AtCorner(from) || way.Length <= r) continue;
+                    // From the disc at the foot along its two tangents to the corner.
+                    var side = Math.Sqrt(way.LengthSquared - r * r);
+                    var u = way.Normalized();
+                    var foot = to.XY - u * (side * side / way.Length);
+                    var across = u.Perp * (side * r / way.Length);
+                    corners.BeginFigure(P((foot + across).ToPoint3(from.Z)), true);
+                    corners.LineTo(P(to.XY.ToPoint3(from.Z)));
+                    corners.LineTo(P((foot - across).ToPoint3(from.Z)));
+                    corners.LineTo(P(from));
+                    corners.EndFigure(true);
                     continue;
                 }
                 if (from.XY.AlmostEquals(to.XY, 1e-9))
@@ -1282,7 +1304,11 @@ public sealed partial class DrawingView : Control, IToolHost
             End();
         }
         var pen = new Pen(new SolidColorBrush(Settings.CutWidthColor), diameter, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-        using (dc.PushTransform(plane)) dc.DrawGeometry(null, pen, geo);
+        using (dc.PushTransform(plane))
+        {
+            dc.DrawGeometry(null, pen, geo);
+            if (tp.SharpCorners.Count > 0) dc.DrawGeometry(pen.Brush, null, narrowing);
+        }
     }
 
     private void DrawStartArrow(DrawingContext dc, Toolpath tp, IPen pen)

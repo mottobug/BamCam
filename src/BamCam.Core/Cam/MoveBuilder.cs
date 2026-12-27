@@ -10,10 +10,16 @@ internal sealed class MoveBuilder(Toolpath tp, double clearanceZ, double fastPlu
     public double ClearanceZ { get; } = clearanceZ;
     public double FastPlungeHeight { get; } = fastPlungeHeight;
 
+    /// <summary>The lowest height allowed at a place, if any: a V-cutter rises into the corners (see <see cref="Loop.Rises"/>).</summary>
+    public Func<Point2, double?>? Floor { get; set; }
+
+    private Point3 AboveFloor(Point3 to) => Floor?.Invoke(to.XY) is { } z && z > to.Z ? to with { Z = z } : to;
+
     public bool AtClearance => Position is { } p && p.Z >= ClearanceZ - 1e-9;
 
     public void Rapid(Point3 to)
     {
+        to = AboveFloor(to);
         if (Position is { } p && p.AlmostEquals3(to)) return;
         Toolpath.Add(Move.Rapid(to));
         Position = to;
@@ -21,6 +27,7 @@ internal sealed class MoveBuilder(Toolpath tp, double clearanceZ, double fastPlu
 
     public void Line(Point3 to, double feed)
     {
+        to = AboveFloor(to);
         if (Position is { } p && p.AlmostEquals3(to)) return;
         Toolpath.Add(Move.Line(to, feed));
         Position = to;
@@ -28,6 +35,7 @@ internal sealed class MoveBuilder(Toolpath tp, double clearanceZ, double fastPlu
 
     public void Arc(Point3 to, Point2 center, bool clockwise, double feed)
     {
+        to = AboveFloor(to);
         Toolpath.Add(Move.Arc(to, center, clockwise, feed));
         Position = to;
     }
