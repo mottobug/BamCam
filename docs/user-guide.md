@@ -793,6 +793,12 @@ Special operations:
   engraving, one pass per depth: a slot as wide as the tool. Inside/Outside, Cut Width, Roughing Clearance, the side
   profile and rest machining do not apply; holding tabs, lead moves and the extensions below do. CamBam ignores the
   switch and cuts beside the line.
+- **Overcut in the inside corners** (*Corner Overcut* and *Overcut Direction*, Cutting): a round tool leaves the inside
+  corners round, so a profile can run into each of them once. *Diagonal* takes the least material. *Along Longer Side*
+  and *Along Shorter Side* go straight on along one of the two sides that meet in the corner and cut only into the
+  other, e.g. so that the joint hides the overcut. Which side is the longer one is looked up for each corner in the
+  drawn shape; of two sides of the same length it is the one nearer to the X direction. The direction is only in BamCam;
+  CamBam cuts diagonally.
 - **Joining shapes for an operation** (*Join Shapes*, Options; only in BamCam; off by default): open drawing objects of
   the operation whose ends meet (within 0.001) are machined as one shape, without *Edit ▸ Join* in the drawing, so
   that they are still there on their own for other operations: a line, an arc and a spline in a row are cut in one go.

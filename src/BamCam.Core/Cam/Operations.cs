@@ -62,6 +62,12 @@ public sealed class ProfileOp : AreaOp
     [Param(51, "Cutting")] public CamParam<double> CutWidth { get; set; } = new(0);
     [Param(54, "Cutting")] public CamParam<InsideOutside> InsideOutside { get; set; } = new(Cam.InsideOutside.Outside);
     [Param(57, "Cutting")] public CamParam<bool> CornerOvercut { get; set; } = new(false);
+
+    // Wished for in the cnc-aus-holz.at forum: overcuts that are out of sight in a joint.
+    [Param(57, "Cutting"), DisplayName("Overcut Direction"),
+     Description("Which way Corner Overcut runs into the inside corners. Diagonal takes the least material. Along the longer or the shorter of the two sides that meet in the corner, the tool goes straight on along that side and cuts only into the other one, e.g. so that a joint hides it. Sides of the same length: longer is the one nearer to the X direction, shorter the other. Only in BamCam; CamBam ignores it and cuts diagonally.")]
+    public CamParam<OvercutDirection> OvercutDirection { get; set; } = new(Cam.OvercutDirection.Diagonal);
+
     [Param(60, "Holding Tabs")] public CamParam<HoldingTabSettings> HoldingTabs { get; set; } = new(new HoldingTabSettings());
     [Param(62, "Cutting")] public CamParam<SideProfile> SideProfile { get; set; } = new(new SideProfile());
 
@@ -81,11 +87,12 @@ public sealed class ProfileOp : AreaOp
     public CamParam<bool> GoAroundClamps { get; set; } = new(false);
 
     private static readonly HashSet<string> NotOnTheLine =
-        [nameof(InsideOutside), nameof(CutWidth), nameof(RoughingClearance), nameof(SideProfile), nameof(CornerOvercut), nameof(PreviousToolDiameter), nameof(RestOverlap), nameof(GoAroundClamps)];
+        [nameof(InsideOutside), nameof(CutWidth), nameof(RoughingClearance), nameof(SideProfile), nameof(CornerOvercut), nameof(OvercutDirection), nameof(PreviousToolDiameter), nameof(RestOverlap), nameof(GoAroundClamps)];
 
     public override string? InactiveReason(string parameter) =>
         OnTheLine.Value && NotOnTheLine.Contains(parameter) ? "No effect: On The Line is switched on."
-        : PreviousToolDiameter.Value > 0 && parameter == nameof(GoAroundClamps) ? "No effect: rest machining is switched on." : null;
+        : PreviousToolDiameter.Value > 0 && parameter == nameof(GoAroundClamps) ? "No effect: rest machining is switched on."
+        : !CornerOvercut.Value && parameter == nameof(OvercutDirection) ? "No effect: Corner Overcut is switched off." : null;
 
     // Reported in the cnc-aus-holz.at forum: going down beside the material, e.g. for slots in the end of a tube.
     [Param(66, "Lead Moves"), DisplayName("Extend Start"),

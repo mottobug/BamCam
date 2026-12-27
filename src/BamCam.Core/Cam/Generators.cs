@@ -158,7 +158,7 @@ internal static class ProfileGenerator
 
             // Only the wall has corners of the part to reach.
             if (!onLine && op.CornerOvercut.Value && wallExtras.Contains(extra))
-                passLoops = passLoops.Select(l => l.Closed && l.Source != null ? CornerOvercut(l, r, aroundClamps ? KeepOut(0) : []) : l).ToList();
+                passLoops = passLoops.Select(l => l.Closed && l.Source != null ? CornerOvercut(l, r, op.OvercutDirection.Value, aroundClamps ? KeepOut(0) : []) : l).ToList();
             return passLoops;
         }
 
@@ -539,9 +539,9 @@ internal static class ProfileGenerator
     /// <summary>
     /// Inserts dog-bone style moves into the inside corners of the part, which the round tool cannot reach: where an
     /// outside loop turns against its direction (a notch in the outline) and where an inside loop turns with it (the
-    /// corners of a slot).
+    /// corners of a slot). Diagonally, or straight on along one of the two sides until the tool touches the corner.
     /// </summary>
-    private static Loop CornerOvercut(Loop loop, double r, IReadOnlyList<Path2> keepOut)
+    private static Loop CornerOvercut(Loop loop, double r, OvercutDirection direction, IReadOnlyList<Path2> keepOut)
     {
         // Without micro segments: a start next to a corner (off by the rounding of the offset) would hide the corner.
         var pts = new List<Point2>(loop.Points.Count);
@@ -568,6 +568,12 @@ internal static class ProfileGenerator
             var dir = (d1 - d2).Normalized();
             var dist = r / Math.Sin(phi / 2) - r;
             if (dist <= 1e-6) continue;
+            if (direction != OvercutDirection.Diagonal)
+            {
+                var corner = p + dir * (Math.Abs(loop.SnapOffset) / Math.Sin(phi / 2));
+                dir = AlongIncoming(loop, corner, prevPt, p, nextPt, direction == OvercutDirection.LongerSide) ? d1 : -d2;
+                dist = r / Math.Tan(phi / 2);
+            }
             // Not into a clamp the path goes round.
             if (keepOut.Any(k => k.Contains(p + dir * dist))) continue;
             // The corner at the start of the loop is cut at the end of the lap (as the reference output).
@@ -579,12 +585,58 @@ internal static class ProfileGenerator
             result.Add(p + dir * dist);
             result.Add(p);
         }
-        if (firstCorner is { } corner)
+        if (firstCorner is { } first)
         {
             result.Add(pts[0]);
-            result.Add(corner);
+            result.Add(first);
         }
         return loop.WithPoints(result);
+    }
+
+    /// <summary>
+    /// Whether the side the path comes along to <paramref name="p"/> is the longer (or shorter) one of the two that meet
+    /// in <paramref name="corner"/>. Measured on the drawn shape: the offset shortens its sides by different amounts.
+    /// </summary>
+    private static bool AlongIncoming(Loop loop, Point2 corner, Point2 prev, Point2 p, Point2 next, bool longer)
+    {
+        var d1 = (p - prev).Normalized();
+        var d2 = (next - p).Normalized();
+        var (incoming, outgoing) = (Point2.Distance(prev, p), Point2.Distance(p, next));
+        foreach (var source in loop.SnapSources ?? [])
+        {
+            var segments = source.Segments().Where(s => s.Length > 1e-6).ToList();
+            var count = segments.Count;
+            var at = segments.FindIndex(s => Point2.Distance(s.Start.XY, corner) < 0.01);
+            if (at < 0 || count < 2 || (at == 0 && !source.Closed)) continue;
+            var before = SideLength(segments, at - 1, -1);
+            var after = SideLength(segments, at, 1);
+            // The path may run against the point order of the shape.
+            var s0 = segments[(at - 1 + count) % count];
+            var alongBefore = Point2.Dot((s0.End.XY - s0.Start.XY).Normalized(), d1);
+            var againstAfter = -Point2.Dot((segments[at].End.XY - segments[at].Start.XY).Normalized(), d1);
+            (incoming, outgoing) = alongBefore >= againstAfter ? (before, after) : (after, before);
+            break;
+        }
+        // The same length: by the direction, so that all corners of a square are cut the same way.
+        var first = Math.Abs(incoming - outgoing) > 1e-3 ? incoming > outgoing : Math.Abs(d1.X) > Math.Abs(d2.X);
+        return first == longer;
+    }
+
+    /// <summary>Length of a side from segment <paramref name="at"/> on, with the segments that go straight on from it.</summary>
+    private static double SideLength(List<Segment> segments, int at, int step)
+    {
+        var n = segments.Count;
+        var segment = segments[(at + n) % n];
+        var length = segment.Length;
+        if (segment.IsArc) return length;
+        var along = (segment.End.XY - segment.Start.XY).Normalized();
+        for (var k = 1; k < n; k++)
+        {
+            var more = segments[(at + k * step + n * 2) % n];
+            if (more.IsArc || Point2.Dot((more.End.XY - more.Start.XY).Normalized(), along) < 1 - 1e-9) break;
+            length += more.Length;
+        }
+        return length;
     }
 
     private static List<TabInterval> ComputeTabs(ProfileOp op, Loop loop, double dia, HoldingTabSettings s, Toolpath tp)

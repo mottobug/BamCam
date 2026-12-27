@@ -9,6 +9,14 @@ public enum ToolProfile { Unspecified, EndMill, BullNose, BallNose, VCutter, Dri
 
 public enum InsideOutside { Inside, Outside }
 
+/// <summary>Which way a profile runs into the inside corners (Corner Overcut).</summary>
+public enum OvercutDirection
+{
+    Diagonal,
+    [System.ComponentModel.Description("Along Longer Side")] LongerSide,
+    [System.ComponentModel.Description("Along Shorter Side")] ShorterSide,
+}
+
 public enum MillingDirection { Conventional, Climb, Mixed }
 
 public enum CutOrdering { DepthFirst, LevelFirst }

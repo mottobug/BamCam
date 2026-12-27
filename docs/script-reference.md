@@ -439,6 +439,7 @@ Base of `ProfileOp`, `PocketOp` and `Profile3DOp`.
 |---|---|
 | `InsideOutside` | `Inside` or `Outside` |
 | `CutWidth`, `CornerOvercut` | width of the cut and overcut in corners |
+| `OvercutDirection` | `Diagonal`, `LongerSide` or `ShorterSide`: which way the overcut goes |
 | `HoldingTabs`, `Tabs`, `SideProfile` | holding tabs and side profile |
 
 ### `PocketOp`
