@@ -516,6 +516,31 @@ internal static class LoopTools
         return l.WithPoints(pts);
     }
 
+    /// <summary>Whether a place lies within closed outlines (inside an odd number of them) or on one, within 0.01.</summary>
+    public static bool Within(IEnumerable<List<Point2>> outlines, Point2 p)
+    {
+        var inside = false;
+        foreach (var pts in outlines)
+            for (int i = 0, k = pts.Count - 1; i < pts.Count; k = i++)
+            {
+                if (Path2.DistanceToSegment(p, pts[k], pts[i]) <= 0.01) return true;
+                if ((pts[i].Y > p.Y) != (pts[k].Y > p.Y) &&
+                    p.X < (pts[k].X - pts[i].X) * (p.Y - pts[i].Y) / (pts[k].Y - pts[i].Y) + pts[i].X)
+                    inside = !inside;
+            }
+        return inside;
+    }
+
+    /// <summary>Whether a place is on the free side of a closed profile path or on it, within 0.01: beside the wall, not in it.</summary>
+    public static bool Beside(Loop loop, Point2 p)
+    {
+        if (!loop.Closed) return true;
+        var pts = loop.Points;
+        for (int i = 0, k = pts.Count - 1; i < pts.Count; k = i++)
+            if (Path2.DistanceToSegment(p, pts[k], pts[i]) <= 0.01) return true;
+        return Within([pts], p) != loop.IsOutside;
+    }
+
     /// <summary>A closed loop starting at its point nearest to <paramref name="target"/>, also between its vertices.</summary>
     public static Loop StartAtNearest(Loop loop, Point2 target)
     {

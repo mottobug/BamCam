@@ -188,6 +188,7 @@ internal static class ProfileGenerator
             LeadIn = op.LeadInMove.Value,
             LeadOut = op.LeadOutMove.Value,
             AwayNormal = AwayNormal,
+            Room = onLine ? null : LoopTools.Beside,
             ExtendStart = Math.Max(0, op.ExtendStart.Value),
             ExtendEnd = Math.Max(0, op.ExtendEnd.Value),
         };
@@ -199,6 +200,7 @@ internal static class ProfileGenerator
                 ctx.Warnings.Add(Tr.F("{0}: negative Extend Start and Extend End do not apply to a side profile; the whole path is cut.", op.Name));
             SideProfileCut(ctx, op, tp, mb, cutter, levels, BuildLoops, PrepareOffsets, passes > 1 ? cutWidth - dia : 0, stepOver, mixed, baseOffset);
             WarnUnderClamps();
+            WarnNoRoom(ctx, cutter);
             mb.Retract();
             ctx.Finish(tp);
             return;
@@ -240,9 +242,11 @@ internal static class ProfileGenerator
         {
             CutPasses(ctx, op, tp, mb, cutter, levels, levels.ToDictionary(z => z, _ => loops), ordered.Select(l => l.SourceId).Distinct().ToList(), mixed);
             mb.Retract();
+            WarnNoRoom(ctx, cutter);
             ctx.Finish(tp);
             return;
         }
+        ordered = ordered.Select(l => cutter.WithRoomForLeads(l, mixed)).ToList();
         var tabMap = ordered.ToDictionary(l => l, l => ComputeTabs(op, l, dia, tabsSettings, tp));
 
         // Spiral entry with angle 0: the helix laps of one loop run on from level to level; only the final depth
@@ -277,7 +281,14 @@ internal static class ProfileGenerator
             }
         }
         mb.Retract();
+        WarnNoRoom(ctx, cutter);
         ctx.Finish(tp);
+    }
+
+    internal static void WarnNoRoom(GenContext ctx, LoopCutter cutter)
+    {
+        if (cutter.ArcLeftOut)
+            ctx.Warnings.Add(Tr.F("{0}: there is no room for the lead arc in some places; the tool goes straight down or up there. A smaller Arc Radius may fit.", ctx.Op.Name));
     }
 
     /// <summary>
@@ -339,7 +350,7 @@ internal static class ProfileGenerator
             Point2? previous = mb.Position?.XY;
             foreach (var pass in passes.OrderBy(l => Math.Abs(l.SignedArea())))
             {
-                started[pass] = previous is { } target ? LoopTools.StartAtNearest(pass, target) : pass;
+                started[pass] = cutter.WithRoomForLeads(previous is { } target ? LoopTools.StartAtNearest(pass, target) : pass, mixed);
                 previous = started[pass].Start;
             }
             return passes.Select(l => started[l]).ToList();
@@ -774,9 +785,12 @@ internal static class PocketGenerator
 
         // Each region → (normal sequence, sequence with the finish stepover before the wall pass).
         var regions = new List<(List<Loop> Normal, List<Loop> Finish)>();
+        // Where the tool centre may be, for the lead arcs.
+        var free = new List<List<Point2>>();
         foreach (var shape in shapes)
         {
             var first = Polygons.InsetShape(shape, r + op.RoughingClearance.Value, ToolpathGenerator.ChordTolerance);
+            free.AddRange(first.SelectMany(s => s.Holes.Prepend(s.Outer)).Select(p => p.Flatten().ToList()));
             if (first.Count == 0)
             {
                 ctx.Warnings.Add(Tr.F("{0}: tool is too large for the pocket.", op.Name));
@@ -805,6 +819,7 @@ internal static class PocketGenerator
             LeadIn = op.LeadInMove.Value,
             LeadOut = op.LeadOutMove.Value,
             AwayNormal = ProfileGenerator.AwayNormal,
+            Room = (_, p) => LoopTools.Within(free, p),
         };
         var maxCross = op.MaxCrossoverDistance.Value * dia;
         var stepFeed = op.StepoverFeedrate.Value == StepoverFeedrate.CutFeedrate ? ctx.CutFeed : ctx.PlungeFeed;
@@ -828,7 +843,7 @@ internal static class PocketGenerator
                 var loop = seq[i];
                 // First pass: start nearest the shape's first point (a circle starts at +X, like the reference);
                 // afterwards nearest the current position to keep stepovers short.
-                if (loop.Closed) loop = LoopTools.StartAt(loop, mb.Position?.XY ?? firstPoint);
+                if (loop.Closed) loop = cutter.WithRoomForLeads(LoopTools.StartAt(loop, mb.Position?.XY ?? firstPoint));
                 double? link = null;
                 if (i > 0 && mb.Position is { } q && Math.Abs(q.Z - z) < 1e-9 && Point2.Distance(q.XY, loop.Start) <= maxCross + 1e-9)
                     link = stepFeed;
@@ -870,6 +885,7 @@ internal static class PocketGenerator
             }
         }
         mb.Retract();
+        ProfileGenerator.WarnNoRoom(ctx, cutter);
         ctx.Finish(tp);
     }
 

@@ -817,6 +817,9 @@ Special operations:
   in the cnc-aus-holz.at forum): each pass starts that much later and ends that much earlier along its path, e.g. to
   cut a relief along only part of a pocket wall without drawing it; a closed path is opened at its start (the start
   point decides where), and holding tabs are not cut on it. The length is measured along the path of the tool centre.
+- **Lead arcs have room**: a lead-in or lead-out of the type *Arc* never cuts into the wall. When the start lies in an
+  inside corner, the path starts at the nearest place where the arcs fit. Where they fit nowhere, e.g. at the ends of the
+  lines of a hatched pocket, the tool goes straight down or up, and the messages say so.
 - **Rest machining for pockets and profiles** (*Previous Tool Diameter*, Rest Machining): after a pocket or profile
   with a larger tool, a copy with a smaller tool and the larger one's diameter here cuts only what the larger tool
   could not reach: the corners it left round, narrow places, the inner corners of an outside profile, also beside open

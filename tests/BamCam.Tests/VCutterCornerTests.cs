@@ -63,8 +63,7 @@ public class VCutterCornerTests
     {
         var data = new TheoryData<string, bool>();
         foreach (var way in new[] { "plain", "levels", "level first", "mixed", "spiral", "steep spiral", "arcs", "square tabs", "triangle tabs", "spiral and tabs", "wide", "whole pocket", "climb" })
-            // Inside, a lead-in arc at a corner starts in the wall beside it, with or without an overcut.
-            foreach (var outside in way == "arcs" ? new[] { true } : [false, true])
+            foreach (var outside in new[] { false, true })
                 data.Add(way, outside);
         return data;
     }

@@ -33,6 +33,73 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
     /// <summary>Normal pointing away from the material at the loop start (for tangent leads).</summary>
     public Func<Loop, Point2, Point2>? AwayNormal { get; init; }
 
+    /// <summary>Whether the tool centre may be at a place on a lead arc of a loop; null: everywhere.</summary>
+    public Func<Loop, Point2, bool>? Room { get; init; }
+
+    /// <summary>Whether a lead arc had to be left out because there was no room for it anywhere.</summary>
+    public bool ArcLeftOut { get; private set; }
+
+    private static double ArcRadius(LeadMove lead) => lead.LeadMoveType == LeadMoveType.Tangent ? Math.Max(0, lead.TangentRadius) : 0;
+
+    private bool Fits(Loop loop, LeadArc arc)
+    {
+        if (Room == null) return true;
+        // A quarter circle, from its start to its end.
+        var (a, b) = (arc.Start - arc.Center, arc.End - arc.Center);
+        for (var i = 0; i <= 8; i++)
+        {
+            var angle = Math.PI / 16 * i;
+            if (!Room(loop, arc.Center + a * Math.Cos(angle) + b * Math.Sin(angle))) return false;
+        }
+        return true;
+    }
+
+    private bool LeadsFit(Loop loop) =>
+        (LeadArcAtStart(loop, LeadIn) is not { } a || Fits(loop, a)) && (LeadArcAtEnd(loop, LeadOut) is not { } b || Fits(loop, b));
+
+    /// <summary>
+    /// The closed loop started where its lead arcs have room (<see cref="Room"/>): in an inside corner they would cut into the
+    /// wall beside it. The nearest such place along the loop; the loop as it is when they fit already or nowhere. With
+    /// <paramref name="bothWays"/> (Mixed milling) they must fit in both directions.
+    /// </summary>
+    public Loop WithRoomForLeads(Loop loop, bool bothWays = false)
+    {
+        var (before, after) = (ArcRadius(LeadIn), ArcRadius(LeadOut));
+        if (Room == null || AwayNormal == null || !loop.Closed || loop.Points.Count < 3 || (before <= 0 && after <= 0)) return loop;
+        if (bothWays) before = after = Math.Max(before, after);
+        bool Good(Loop l) => LeadsFit(l) && (!bothWays || LeadsFit(l.Reversed()));
+        if (Good(loop)) return loop;
+
+        var pts = loop.Points;
+        var n = pts.Count;
+        var length = loop.Length;
+        // In and out of a corner overcut is no place to start.
+        bool TurnsBack(int i) => Point2.Dot((pts[i] - pts[(i + n - 1) % n]).Normalized(), (pts[(i + 1) % n] - pts[i]).Normalized()) < -0.999;
+        var places = new List<(double Way, int Edge, double At)>();
+        double walked = 0;
+        for (var i = 0; i < n; i++)
+        {
+            var edge = Point2.Distance(pts[i], pts[(i + 1) % n]);
+            if (edge > 1e-6 && !TurnsBack(i) && !TurnsBack((i + 1) % n))
+                foreach (var at in edge >= before + after ? new[] { before, edge / 2, edge - after } : [0, edge / 2])
+                    places.Add((Math.Min(walked + at, length - walked - at), i, at));
+            walked += edge;
+        }
+        foreach (var (_, i, at) in places.OrderBy(p => p.Way).Take(400))
+        {
+            var (a, b) = (pts[i], pts[(i + 1) % n]);
+            var start = a + (b - a).Normalized() * at;
+            // At the ends of an edge the vertex itself, without a micro segment beside it.
+            var turned = new List<Point2>(n + 1);
+            if (Point2.Distance(start, b) > 1e-3 && Point2.Distance(start, a) > 1e-3) turned.Add(start);
+            var first = Point2.Distance(start, a) <= 1e-3 ? i : i + 1;
+            for (var k = 0; k < n; k++) turned.Add(pts[(first + k) % n]);
+            var moved = loop.WithPoints(turned);
+            if (Good(moved)) return moved;
+        }
+        return loop;
+    }
+
     /// <summary>
     /// True when the spiral entry of <paramref name="loop"/> at level <paramref name="z"/> can run straight into
     /// the next level: spiral angle 0 (one helix lap per depth increment, as in CamBam) and a closed loop. Holding
@@ -329,7 +396,19 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
 
     private readonly record struct LeadArc(Point2 Start, Point2 End, Point2 Center, bool Clockwise);
 
-    private LeadArc? TangentLeadStart(Loop loop, LeadMove lead)
+    /// <summary>The lead-in arc, or null when there is none or no room for it: then the tool goes straight down.</summary>
+    private LeadArc? TangentLeadStart(Loop loop, LeadMove lead) => WithRoom(loop, LeadArcAtStart(loop, lead));
+
+    private LeadArc? TangentLeadEnd(Loop loop, LeadMove lead) => WithRoom(loop, LeadArcAtEnd(loop, lead));
+
+    private LeadArc? WithRoom(Loop loop, LeadArc? arc)
+    {
+        if (arc is not { } a || Fits(loop, a)) return arc;
+        ArcLeftOut = true;
+        return null;
+    }
+
+    private LeadArc? LeadArcAtStart(Loop loop, LeadMove lead)
     {
         if (lead.LeadMoveType != LeadMoveType.Tangent || lead.TangentRadius <= 0 || loop.Points.Count < 2 || AwayNormal == null) return null;
         var p = loop.Start;
@@ -342,7 +421,7 @@ internal sealed class LoopCutter(GenContext ctx, MoveBuilder mb)
         return new LeadArc(s, p, c, clockwise);
     }
 
-    private LeadArc? TangentLeadEnd(Loop loop, LeadMove lead)
+    private LeadArc? LeadArcAtEnd(Loop loop, LeadMove lead)
     {
         if (lead.LeadMoveType != LeadMoveType.Tangent || lead.TangentRadius <= 0 || loop.Points.Count < 2 || AwayNormal == null) return null;
         var p = loop.End;
