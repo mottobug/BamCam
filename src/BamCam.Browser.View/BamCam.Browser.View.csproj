@@ -47,7 +47,7 @@
   <!-- The main window: the same XAML with the window of this project as its root. -->
   <Target Name="MainWindowXaml" BeforeTargets="CompileAvaloniaXaml;GenerateAvaloniaResources;AddAvaloniaResources;CoreCompile" Inputs="..\BamCam.App\Views\MainWindow.axaml;$(MSBuildProjectFile)" Outputs="$(IntermediateOutputPath)Views\MainWindow.axaml">
     <PropertyGroup>
-      <MainXaml>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\..\BamCam.App\Views\MainWindow.axaml'))</MainXaml>
+      <MainXaml>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../BamCam.App/Views/MainWindow.axaml'))</MainXaml>
       <MainXaml>$(MainXaml.Replace('&lt;Window xmlns=', '&lt;w:Window xmlns:w="clr-namespace:BamCam.App" xmlns=').Replace('Window.Resources', 'w:Window.Resources').Replace('&lt;/Window&gt;', '&lt;/w:Window&gt;'))</MainXaml>
     </PropertyGroup>
     <WriteLinesToFile File="$(IntermediateOutputPath)Views\MainWindow.axaml" Lines="$([MSBuild]::Escape($(MainXaml)))" Overwrite="true" />

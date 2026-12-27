@@ -25,8 +25,12 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: "10.0.x"
+      # The runners bring newer SDKs along, whose workload is another one.
       - name: WebAssembly tools
-        run: dotnet workload install wasm-tools
+        run: |
+          echo '{ "sdk": { "version": "10.0.100", "rollForward": "latestFeature" } }' > global.json
+          dotnet --version
+          dotnet workload install wasm-tools
       - name: Package
         shell: pwsh
         run: |
