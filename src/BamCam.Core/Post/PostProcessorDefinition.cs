@@ -229,6 +229,9 @@ public sealed class PostProcessorDefinition
             Footer = "{$clearance}\r\n{$spindle(off)}\r\n{$cbfile.footer}\r\n{$endrewind}\r\n%",
             ArcCenterAbsolute = "G90.1",
             ArcCenterIncremental = "G91.1",
+            // M6 leaves the length offset of the old tool active: G43 takes that of the new one. It moves nothing, so Z is
+            // named again before the first move in X and Y, which a longer tool would else make too low.
+            ToolChange = "{$clearance}\r\n{$comment} T{$tool.index} : {$tool.diameter} {$endcomment}\r\nT{$tool.index} M6 G43\r\n{$set(z,NaN)}\r\n{$clearance}",
             // LinuxCNC taps with G33.1, not with G84.
             Tap = "",
             NumberFormat = "0.0####",
@@ -246,6 +249,8 @@ public sealed class PostProcessorDefinition
             ArcCenterAbsolute = "G90.1",
             ArcCenterIncremental = "G91.1",
             ClearancePlaneAxis = "X",
+            // The offsets of the new tool, X and Z. Both axes are named again after a change anyway (GCodePoster.ToolChange).
+            ToolChange = "{$clearance}\r\n{$comment} T{$tool.index} : {$tool.diameter} {$endcomment}\r\nT{$tool.index} M6 G43",
             LatheXMode = LatheXMode.Diameter,
             ThreadCycle = "G76 {$_z} {$p} {$i} {$j} {$k} {$r} {$q} {$h}",
             // LinuxCNC limits the spindle speed with the D word of G96.

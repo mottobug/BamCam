@@ -50,7 +50,7 @@ public class LatheToolChangeTests
     /// <summary>The first two moves after the change to a tool.</summary>
     private static List<string> After(List<string> lines, int tool)
     {
-        var at = lines.IndexOf($"T{tool} M6");
+        var at = lines.IndexOf($"T{tool} M6 G43");
         Assert.True(at >= 0, string.Join("\n", lines));
         return lines.Skip(at + 1).Where(l => l.StartsWith("G0 ") || l.StartsWith("G1 ")).Take(2).ToList();
     }
@@ -66,9 +66,9 @@ public class LatheToolChangeTests
             Assert.StartsWith("G0 Z", next[1]);
         }
         // Nothing moves before the first tool is in.
-        Assert.DoesNotContain(lines.TakeWhile(l => l != "T1 M6"), l => l.StartsWith("G0 "));
+        Assert.DoesNotContain(lines.TakeWhile(l => l != "T1 M6 G43"), l => l.StartsWith("G0 "));
         // The turning tool leaves the part before it is changed.
-        Assert.Equal("G0 X18.0", lines.Take(lines.IndexOf("T6 M6")).Last(l => l.StartsWith("G0 ") || l.StartsWith("G1 ")));
+        Assert.Equal("G0 X18.0", lines.Take(lines.IndexOf("T6 M6 G43")).Last(l => l.StartsWith("G0 ") || l.StartsWith("G1 ")));
     }
 
     [Fact]

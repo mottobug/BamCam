@@ -574,6 +574,9 @@ Everything can be undone with `Ctrl+Z`.
 just written (*Post Build Command* and *Post Build Command Args* in the System tab; `{$outfile}` stands for the
 G-code file). BamCam asks once before it runs a command.
 
+- **LinuxCNC and the tool length:** the posts *LinuxCNC* and *LinuxCNC Turn* write `G43` after `M6`, so that the length
+  offset of the new tool counts (for turning its X and Z offsets). It comes from the **tool table of LinuxCNC**: enter the
+  lengths there, or 0 where you touch off every tool in the work coordinates. Old values left in the table shift Z.
 - **LinuxCNC with the AXIS screen**, BamCam on the same computer: *Post Build Command* `axis-remote`, *Post Build
   Command Args* `"{$outfile}"`. Each time G-code is produced, the running AXIS loads it (no second LinuxCNC is
   started). `axis-remote --ping` in a terminal tells whether AXIS is running. With BamCam on another computer, save
