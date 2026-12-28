@@ -209,7 +209,7 @@ public partial class MainWindow
             .. UpdateMenuItems(),
             "-",
             Item("_About BamCam", () => _ = Dialogs.Message(this, T("About BamCam"),
-                F("BamCam {2} – cross-platform 2.5D CAD/CAM\n\nAvalonia {0}, .NET {1}\nReads and writes .cb drawings and .cbpp post processors.",
+                F("BamCam {2} – cross-platform 2.5D/3D CAD/CAM\n\nAvalonia {0}, .NET {1}\nReads and writes .cb drawings and .cbpp post processors.",
                     typeof(Avalonia.Application).Assembly.GetName().Version, Environment.Version, CurrentVersion)))]));
 
         // Single-key draw shortcuts (active when no text field has focus).

@@ -242,7 +242,7 @@
   "_Help": "_Hilfe",
   "_About BamCam": "_Über BamCam",
   "About BamCam": "Über BamCam",
-  "BamCam {2} – cross-platform 2.5D CAD/CAM\n\nAvalonia {0}, .NET {1}\nReads and writes .cb drawings and .cbpp post processors.": "BamCam {2} – plattformübergreifendes 2,5D-CAD/CAM\n\nAvalonia {0}, .NET {1}\nLiest und schreibt .cb-Zeichnungen und .cbpp-Postprozessoren.",
+  "BamCam {2} – cross-platform 2.5D/3D CAD/CAM\n\nAvalonia {0}, .NET {1}\nReads and writes .cb drawings and .cbpp post processors.": "BamCam {2} – plattformübergreifendes 2,5D-/3D-CAD/CAM\n\nAvalonia {0}, .NET {1}\nLiest und schreibt .cb-Zeichnungen und .cbpp-Postprozessoren.",
 
   // ---------------------------------------------------------------- Kontextmenüs
   "Edit _Points...": "_Punkte bearbeiten...",

@@ -1,6 +1,6 @@
 # BamCam
 
-Cross-platform 2.5D CAD/CAM application (Windows, Linux, macOS) whose workflow and feature set follow
+Cross-platform 2.5D/3D CAD/CAM application (Windows, Linux, macOS) whose workflow and feature set follow
 CamBam. Built with **Avalonia 11** on **.NET 10**.
 
 BamCam reads and writes CamBam-compatible drawings (`.cb`) and post processors (`.cbpp`), imports DXF,

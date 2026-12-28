@@ -237,7 +237,7 @@
   "_Help": "A_ide",
   "_About BamCam": "_À propos de BamCam",
   "About BamCam": "À propos de BamCam",
-  "BamCam {2} – cross-platform 2.5D CAD/CAM\n\nAvalonia {0}, .NET {1}\nReads and writes .cb drawings and .cbpp post processors.": "BamCam {2} – CAO/FAO 2.5D multiplateforme\n\nAvalonia {0}, .NET {1}\nLit et écrit les dessins .cb et les post processeurs .cbpp.",
+  "BamCam {2} – cross-platform 2.5D/3D CAD/CAM\n\nAvalonia {0}, .NET {1}\nReads and writes .cb drawings and .cbpp post processors.": "BamCam {2} – CAO/FAO 2.5D/3D multiplateforme\n\nAvalonia {0}, .NET {1}\nLit et écrit les dessins .cb et les post processeurs .cbpp.",
 
   // ---------------------------------------------------------------- Menus contextuels
   "Edit _Points...": "Editer les _points...",
