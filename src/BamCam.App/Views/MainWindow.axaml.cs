@@ -30,7 +30,7 @@ public partial class MainWindow : Window
         _session = new DocumentSession(NewDocument())
         {
             Snapshot = doc => CbWriter.ToSnapshot(doc, meshes),
-            Restore = text => CbReader.FromSnapshot(text, meshes),
+            Restore = text => FollowRenamedStyles(CbReader.FromSnapshot(text, meshes)),
             HistoryCleared = meshes.Clear,
         };
         View.Session = _session;
@@ -98,22 +98,24 @@ public partial class MainWindow : Window
             else if (Properties.SelectedObject is Core.Post.PostProcessorDefinition post) OnPostEdited(post, key);
             else
             {
+                if (key == nameof(Core.Cam.MachineOp.ToolNumber)) TakeValuesOfChosenTool();
                 // Enabled of an operation or part: the same for the others selected with it in the tree (one undo step).
                 if (key == nameof(Core.Cam.MachineOp.Enabled)) ApplyEnabledToTreeSelection(Properties.SelectedObject);
                 var toolEdit = key is nameof(Core.Cam.MachineOp.ToolNumber) or nameof(Core.Cam.MachineOp.ToolDiameter) && Properties.SelectedObject is Core.Cam.MachineOp;
                 OnPropertyEdited(quietTool: toolEdit);
-                // The number of an operation: which tool it is (a diameter typed against it is asked about instead).
-                if (key == nameof(Core.Cam.MachineOp.ToolNumber) && Properties.SelectedObject is Core.Cam.MachineOp withTool
+                // The number of an operation: which tool it is; a diameter typed against its tool: that it counts.
+                if ((key == nameof(Core.Cam.MachineOp.ToolNumber)
+                        || key == nameof(Core.Cam.MachineOp.ToolDiameter) && Properties.SelectedObject is Core.Cam.MachineOp { ToolDiameter.State: Core.Cam.ParamState.Value })
+                    && Properties.SelectedObject is Core.Cam.MachineOp withTool
                     && Core.Cam.CamLibraries.DescribeOperationTool(_session.Document, withTool) is { } toolMessage)
                     Log(toolMessage);
             }
             if (key is nameof(Core.Cam.Part.ToolNumber) or nameof(Core.Cam.Part.ToolLibrary) or nameof(Core.Cam.Part.ToolDiameter) or nameof(Core.Cam.Part.ToolProfile)
                 && Properties.SelectedObject is Core.Cam.Part or Core.Cam.MachiningOptions)
                 Log(Core.Cam.CamLibraries.DescribeTool(_session.Document, Properties.SelectedObject as Core.Cam.Part));
-            // Where the chosen tool or style disagrees with values set elsewhere, ask (the answer is stored in the operations).
-            if ((key is nameof(Core.Cam.MachineOp.ToolNumber) or nameof(Core.Cam.MachineOp.Style)
-                    && Properties.SelectedObject is Core.Cam.MachineOp or Core.Cam.Part or Core.Cam.MachiningOptions)
-                || (key is nameof(Core.Cam.MachineOp.ToolDiameter) or nameof(Core.Cam.MachineOp.ToolProfile) && Properties.SelectedObject is Core.Cam.MachineOp))
+            // A chosen style whose values disagree with typed ones: ask. A chosen tool counts without a question.
+            if (key is nameof(Core.Cam.MachineOp.ToolNumber) or nameof(Core.Cam.MachineOp.Style)
+                && Properties.SelectedObject is Core.Cam.MachineOp or Core.Cam.Part or Core.Cam.MachiningOptions)
                 _ = AskAboutToolAndStyle(key, Properties.SelectedObject);
             if (key == nameof(Core.Cam.MachineOp.PrimitiveIds) && Properties.SelectedObject is Core.Cam.MachineOp op) CheckPrimitiveIds(op);
         };
@@ -123,6 +125,7 @@ public partial class MainWindow : Window
         DrawingTree.KeyDown += OnTreeKeyDown;
         DrawingTree.DoubleTapped += OnTreeDoubleTapped;
         SystemTree.SelectionChanged += OnSystemTreeSelectionChanged;
+        SetupStylePane();
 
         BuildMenu();
         BuildToolbar();
@@ -557,14 +560,14 @@ public partial class MainWindow : Window
                     "color" => ColorDialog.Preview(Core.Model.RgbColor.DefaultLayer),
                     "language" => new LanguageEditorWindow(Path.Combine(Services.SystemLibrary.SystemFolder, "lang"), Core.Localization.Tr.Language, Core.Localization.Tr.Language),
                     "style" when Core.Cam.CamLibraries.StyleLibraries.FirstOrDefault() is { } styleLib && styleLib.Styles.Count > 0 =>
-                        new StyleEditorWindow(styleLib, styleLib.Styles[0], true, () => { }),
+                        new StyleEditorWindow(styleLib, styleLib.Styles[0], true, new StyleEditorHost()),
                     "trace" when options.TryGetValue("--image", out var image) =>
                         new ImageImportDialog(T("Trace Outlines"), _traceOptions, Services.ImageImport.LoadGray(image), Path.GetFileName(image)),
                     "script" => new ScriptEditorWindow(Core.Model.ScriptEntity.DefaultScript.Replace("Add(Circle(0, 0, 40));", "Add(Circle(0, 0, ));"),
                         t => (null, Core.Model.ScriptEntity.Runner!(t).Error)),
                     // A new CAM style, shown for the kind of operation inspected.
                     "style" => new StyleEditorWindow(new Core.Cam.CamStyleLibrary { Name = "Standard", Styles = { new Core.Cam.CamStyle { Name = "New" } } }, new Core.Cam.CamStyle { Name = "New" },
-                        readOnly: false, () => { }, _session.Inspected as Core.Cam.MachineOp),
+                        readOnly: false, new StyleEditorHost(), _session.Inspected as Core.Cam.MachineOp),
                     "transform" => CreateNumericTransformWindow(),
                     "print" => NewPrintWindow(export: false, new PrintOptions { AutomaticDimensions = true }),
                     "resize" => ResizeDialog.Preview(Core.Cad.CadOps.Bounds(_session.Document.AllEntities())),

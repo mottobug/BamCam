@@ -366,7 +366,7 @@ public static class CamLibraries
     {
         var reset = new List<string>();
         var number = op.ToolNumber.Value;
-        if (number <= 0) return reset;
+        if (number <= 0 || op.ToolNumber.State != ParamState.Value) return reset;
         var part = doc.Parts.FirstOrDefault(p => p.Operations.Contains(op));
         if (FindTool(doc, part, number, op is TurningOp) == null) return reset;
         if (op.ToolDiameter.State == ParamState.Value)

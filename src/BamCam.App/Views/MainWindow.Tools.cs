@@ -41,6 +41,9 @@ public partial class MainWindow
 
     private void ReloadLibraries()
     {
+        // The windows show objects of the libraries as they were read before.
+        CloseStyleEditors(_ => true);
+        foreach (var window in _toolWindows.Values.ToList()) window.Close();
         _system.Reload();
         BuildSystemTree();
         foreach (var op in _session.Document.Parts.SelectMany(p => p.Operations)) LibraryFiles.ApplyStyle(_session.Document, op);
@@ -65,62 +68,8 @@ public partial class MainWindow
             return;
         }
         CamLibraries.StyleLibraries.Add(lib);
-        BuildSystemTree();
+        BuildSystemTree(lib);
         Log(F("Style library '{0}' created. Choose it in the properties of Machining (Style Library); a library named Standard-{1} is used by default.", name, UnitsSuffix));
-    }
-
-    /// <summary>A new style in the library, as a copy of <paramref name="template"/> when given (else inheriting the default).</summary>
-    private async void NewStyle(CamStyleLibrary lib, CamStyle? template)
-    {
-        var suggestion = template != null ? template.Name + " " + T("(copy)") : T("New Style");
-        var name = (await Dialogs.Prompt(this, T("New Style"), T("Name of the style:"), suggestion.Trim()))?.Trim();
-        if (string.IsNullOrEmpty(name)) return;
-        if (lib.Find(name) != null)
-        {
-            Log(F("A style '{0}' exists already.", name));
-            return;
-        }
-        var style = new CamStyle { Name = name, ParentStyle = template?.ParentStyle ?? "" };
-        if (template != null)
-            foreach (var (key, value) in template.Values) style.Values[key] = new System.Xml.Linq.XElement(value);
-        lib.Styles.Add(style);
-        SaveStyleLibrary(lib);
-        BuildSystemTree();
-        EditStyle(lib, style);
-    }
-
-    private async void DeleteStyle(CamStyleLibrary lib, CamStyle style)
-    {
-        if (await Dialogs.Ask(this, T("Delete Style"), F("Delete style '{0}' from '{1}'?", style, lib.Name), withCancel: false) != true) return;
-        // Styles inheriting from it inherit from its parent instead.
-        foreach (var child in lib.Styles.Where(s => s.ParentStyle == style.Name)) child.ParentStyle = style.ParentStyle;
-        lib.Styles.Remove(style);
-        SaveStyleLibrary(lib);
-        BuildSystemTree();
-        foreach (var op in _session.Document.Parts.SelectMany(p => p.Operations)) LibraryFiles.ApplyStyle(_session.Document, op);
-        _session.NotifyChanged();
-    }
-
-    /// <summary>The open style windows: one per style, opening it again brings it to the front.</summary>
-    private readonly Dictionary<CamStyle, StyleEditorWindow> _styleWindows = [];
-
-    private void EditStyle(CamStyleLibrary lib, CamStyle style)
-    {
-        if (_styleWindows.TryGetValue(style, out var open))
-        {
-            open.Activate();
-            return;
-        }
-        var own = IsOwnLibrary(lib.SourcePath, "styles");
-        var window = new StyleEditorWindow(lib, style, !own, () =>
-        {
-            // Operations with Default values follow the edited style.
-            foreach (var op in _session.Document.Parts.SelectMany(p => p.Operations)) LibraryFiles.ApplyStyle(_session.Document, op);
-            _session.NotifyChanged();
-        });
-        _styleWindows[style] = window;
-        window.Closed += (_, _) => _styleWindows.Remove(style);
-        window.Show(this);
     }
 
     private void SaveStyleLibrary(CamStyleLibrary lib)

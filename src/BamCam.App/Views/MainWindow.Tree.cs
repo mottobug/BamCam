@@ -1,9 +1,11 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using BamCam.App.Drawing;
 using BamCam.App.Services;
 using BamCam.Core.Cam;
@@ -483,6 +485,7 @@ public partial class MainWindow
                 Add(T("Copy"), () => _ = CopyOperations(SelectedTags().Contains(op) ? SelectedOperations()! : [op]));
                 Add(T("Paste"), () => _ = Paste(op));
                 Add(T("Paste Format"), () => { _session.Inspect(op); PasteFormat(); });
+                Add(T("Save As CAM Style..."), () => SaveAsStyle(op));
                 Add(T("Duplicate"), () =>
                 {
                     var part = doc.Parts.First(p => p.Operations.Contains(op));
@@ -576,9 +579,72 @@ public partial class MainWindow
         Log(F("{0} polyline(s) created from {1}.", created.Count, op.Name));
     }
 
-    private void BuildSystemTree()
+    /// <summary>The nodes of the system tree with a key that stays the same when the tree is built again.</summary>
+    private static IEnumerable<(string Key, TreeViewItem Item)> SystemNodes(IEnumerable<object?> items, string path = "")
     {
-        SystemTree.Items.Clear();
+        var index = 0;
+        foreach (var item in items.OfType<TreeViewItem>())
+        {
+            var key = path + "/" + item.Tag switch
+            {
+                CamStyleLibrary l => l.Name,
+                CamStyle s => s.Name,
+                ToolLibrary l => l.Name,
+                ToolDefinition t => t.Index.ToString(CultureInfo.InvariantCulture),
+                PlasmaCutTable t => t.Name,
+                PlasmaCutData d => d.Name,
+                PostProcessorDefinition p => p.Name,
+                _ => "#" + index.ToString(CultureInfo.InvariantCulture),
+            };
+            index++;
+            yield return (key, item);
+            foreach (var child in SystemNodes(item.Items, key)) yield return child;
+        }
+    }
+
+    /// <summary>The system tree is being built: its selection is put back, not chosen by the user.</summary>
+    private bool _buildingSystemTree;
+
+    /// <summary>
+    /// Builds the system tree again. Branches stay open or closed as they are, and the chosen entry stays chosen
+    /// (reported in the cnc-aus-holz.at forum: Tools and Post Processors opened after every change).
+    /// </summary>
+    /// <param name="select">The entry to show and choose, e.g. a new style.</param>
+    private void BuildSystemTree(object? select = null)
+    {
+        var expanded = new Dictionary<string, bool>();
+        foreach (var (key, item) in SystemNodes(SystemTree.Items)) expanded[key] = item.IsExpanded;
+        var selected = SystemTree.SelectedItem as TreeViewItem;
+        var selectedKey = SystemNodes(SystemTree.Items).FirstOrDefault(n => n.Item == selected).Key;
+        select ??= selected?.Tag;
+
+        _buildingSystemTree = true;
+        try
+        {
+            SystemTree.Items.Clear();
+            FillSystemTree();
+            var nodes = SystemNodes(SystemTree.Items).ToList();
+            foreach (var (key, item) in nodes)
+                if (expanded.TryGetValue(key, out var open)) item.IsExpanded = open;
+            // The same entry, or after the libraries were read again the one of the same name.
+            var chosen = nodes.FirstOrDefault(n => select != null && ReferenceEquals(n.Item.Tag, select));
+            if (chosen.Item == null) chosen = nodes.FirstOrDefault(n => n.Key == selectedKey);
+            if (chosen.Item is not { } node) return;
+            if (!ReferenceEquals(select, selected?.Tag))
+                for (var parent = node.Parent as TreeViewItem; parent != null; parent = parent.Parent as TreeViewItem) parent.IsExpanded = true;
+            SystemTree.SelectedItem = node;
+            Dispatcher.UIThread.Post(() => node.BringIntoView(), DispatcherPriority.Background);
+        }
+        finally
+        {
+            _buildingSystemTree = false;
+        }
+    }
+
+    private static string StyleHeader(CamStyle s) => s.ToString() + (s.ParentStyle.Length > 0 ? $"  ← {s.ParentStyle}" : "");
+
+    private void FillSystemTree()
+    {
         SystemTree.Items.Add(new TreeViewItem { Header = T("Configuration"), Tag = _settings });
         var posts = new TreeViewItem { Header = T("Post Processors"), IsExpanded = true };
         foreach (var p in _system.Posts)
@@ -615,16 +681,17 @@ public partial class MainWindow
             li.ContextMenu = new ContextMenu
             {
                 ItemsSource = own
-                    ? new[] { Item("New Style...", () => NewStyle(lib, null)) }
+                    ? new[] { Item("New Style...", () => NewStyle(lib, null)), Item("Delete Style Library...", () => DeleteStyleLibrary(lib)) }
                     : new[] { Item("Copy to BamCam (editable)", () => CopyLibrary(lib.SourcePath, "styles")) },
             };
             foreach (var s in lib.Styles)
             {
-                var si = new TreeViewItem { Header = s.ToString() + (s.ParentStyle.Length > 0 ? $"  ← {s.ParentStyle}" : ""), Tag = s };
+                var si = new TreeViewItem { Header = StyleHeader(s), Tag = s };
                 si.DoubleTapped += (_, _) => EditStyle(lib, s);
                 var items = new List<object> { Item(own ? "Edit Style..." : "Show Style...", () => EditStyle(lib, s)) };
                 if (own)
                 {
+                    items.Add(Item("Paste Format", () => PasteFormatInto(lib, s)));
                     items.Add(Item("Duplicate Style...", () => NewStyle(lib, s)));
                     if (s.Name.Length > 0) items.Add(Item("Delete Style", () => DeleteStyle(lib, s)));
                 }
@@ -663,8 +730,7 @@ public partial class MainWindow
         }
         SystemTree.Items.Add(tools);
 
-        var plasma = new TreeViewItem { Header = T("Plasma Cut Data"), IsExpanded = _plasmaExpanded };
-        plasma.PropertyChanged += (_, e) => { if (e.Property == TreeViewItem.IsExpandedProperty) _plasmaExpanded = plasma.IsExpanded; };
+        var plasma = new TreeViewItem { Header = T("Plasma Cut Data"), IsExpanded = false };
         plasma.ContextMenu = new ContextMenu { ItemsSource = new[] { Item("New Table...", () => NewCutTable(null)) } };
         foreach (var table in CamLibraries.PlasmaTables.OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase))
         {
@@ -693,13 +759,24 @@ public partial class MainWindow
         SystemTree.Items.Add(plasma);
     }
 
-    /// <summary>Whether Plasma Cut Data is expanded (kept when the tree is rebuilt).</summary>
-    private bool _plasmaExpanded;
-
     private void OnSystemTreeSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        var tag = (SystemTree.SelectedItem as TreeViewItem)?.Tag;
-        if (tag is PostProcessorDefinition or ToolDefinition or PlasmaCutData or AppSettings) Properties.SelectedObject = tag;
+        if (!_buildingSystemTree) ShowSystemEntry();
+    }
+
+    /// <summary>The entry chosen in the system tree in the properties; a style with its own editor in their place.</summary>
+    private void ShowSystemEntry()
+    {
+        var item = SystemTree.SelectedItem as TreeViewItem;
+        var tag = item?.Tag;
+        // An entry clicked at the edge of the tree, half of it hidden, is shown whole. Not one with entries below it: its
+        // branch is as large as all of them, and the tree would jump.
+        if (item is { ItemCount: 0 }) Dispatcher.UIThread.Post(() => item.BringIntoView(), DispatcherPriority.Background);
+        if (tag is CamStyle style && CamLibraries.StyleLibraries.FirstOrDefault(l => l.Styles.Contains(style)) is { } library)
+        {
+            if (_stylePanel?.Style != style) ShowStyle(library, style);
+        }
+        else if (tag is PostProcessorDefinition or ToolDefinition or PlasmaCutData or AppSettings) Properties.SelectedObject = tag;
     }
 
     /// <summary>The next click in the drawing sets the start point of the operations.</summary>

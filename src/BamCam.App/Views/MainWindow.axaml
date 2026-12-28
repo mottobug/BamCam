@@ -140,6 +140,8 @@
         </TabControl>
         <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
         <c:PropertyGrid Grid.Row="2" x:Name="Properties" />
+        <!-- A CAM style chosen in the System tab: its editor in place of the properties -->
+        <DockPanel Grid.Row="2" x:Name="StylePane" IsVisible="False" />
       </Grid>
 
       <GridSplitter Grid.Column="1" ResizeDirection="Columns" />

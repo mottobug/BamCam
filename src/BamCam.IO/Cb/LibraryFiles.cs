@@ -45,7 +45,12 @@ public static class LibraryFiles
     /// in the style keep their state (Value / Auto), all others are Default with the value inherited from the parent
     /// styles.
     /// </summary>
-    public static void LoadStyle(CamStyleLibrary lib, CamStyle style, MachineOp op)
+    public static void LoadStyle(CamStyleLibrary lib, CamStyle style, MachineOp op) => LoadStyle(lib, style, op, ownValues: true);
+
+    /// <summary>Only what the style inherits from its parent styles, all as Default.</summary>
+    internal static void LoadInherited(CamStyleLibrary lib, CamStyle style, MachineOp op) => LoadStyle(lib, style, op, ownValues: false);
+
+    private static void LoadStyle(CamStyleLibrary lib, CamStyle style, MachineOp op, bool ownValues)
     {
         var inherited = new Dictionary<string, XElement>();
         foreach (var s in lib.Chain(style.Name).Where(s => s != style))
@@ -53,7 +58,7 @@ public static class LibraryFiles
             inherited[name] = el;
         foreach (var (name, param, _) in op.Parameters())
         {
-            if (style.Values.TryGetValue(name, out var own))
+            if (ownValues && style.Values.TryGetValue(name, out var own))
             {
                 CbParams.Read(param, own);
                 continue;

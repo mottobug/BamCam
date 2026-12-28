@@ -119,6 +119,9 @@ public sealed partial class PropertyGrid : DockPanel
 
     private List<object> _others = [];
 
+    /// <summary>Raised when an object is shown, also the same one again (not by <see cref="Refresh"/>).</summary>
+    public event EventHandler? ObjectShown;
+
     /// <summary>Objects edited together with <see cref="SelectedObject"/> (operations selected with it in the tree).</summary>
     public IReadOnlyList<object> OtherObjects => _others;
 
@@ -134,6 +137,7 @@ public sealed partial class PropertyGrid : DockPanel
         _target = primary;
         _others = list;
         Rebuild();
+        ObjectShown?.Invoke(this, EventArgs.Empty);
     }
 
     public void Refresh() => Rebuild();

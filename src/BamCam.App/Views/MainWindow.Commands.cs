@@ -819,6 +819,12 @@ public partial class MainWindow
 
     private void PasteFormat()
     {
+        // A style chosen in the System tab gets the settings, not the operation behind it.
+        if (_stylePanel is { } shown)
+        {
+            PasteFormatInto(shown.Library, shown.Style);
+            return;
+        }
         if (_clipboardOp == null)
         {
             Log(T("Paste Format: first copy a machining operation (right-click ▸ Copy)."));
