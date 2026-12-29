@@ -20,4 +20,13 @@ public class DemoSpeechTests
     [InlineData("The boxes plugin", "en", "The boxes plugin")]
     public void Units_and_formulas_are_written_out(string caption, string language, string spoken) =>
         Assert.Equal(spoken, MainWindow.SpokenText(caption, language));
+
+    /// <summary>The same names as docs/tutorials/speech/speak.py gives them.</summary>
+    [Fact]
+    public void A_sound_file_is_named_after_the_text_it_speaks()
+    {
+        Assert.Equal("81b82d6446490963.opus", MainWindow.SpeechFile("Eine Kante bekommt ihre Länge."));
+        Assert.Equal(MainWindow.SpeechFile("Eine Kante bekommt ihre Länge."), MainWindow.SpeechFile(" Eine Kante bekommt ihre Länge. "));
+        Assert.NotEqual(MainWindow.SpeechFile("Eine Kante bekommt ihre Länge."), MainWindow.SpeechFile("Eine Kante bekommt ihre Länge!"));
+    }
 }

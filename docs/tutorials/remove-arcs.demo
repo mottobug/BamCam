@@ -10,32 +10,41 @@ pace 1.4
 
 open ../../examples_to_test/Remove arcs (video).cb
 zoom
+say de: Das Community-Plugin Remove Arcs von Geoffrey Roy ersetzt Bögen, Kreise und Splines durch Geraden. | en: The community plugin Remove Arcs by Geoffrey Roy replaces arcs, circles and splines by straight lines
 caption de: Das Community-Plugin Remove Arcs von Geoffrey Roy ersetzt Bögen, Kreise und Splines durch Geraden | en: The community plugin Remove Arcs by Geoffrey Roy replaces arcs, circles and splines by straight lines
 wait 0.5
+say de: Das hilft bei Maschinen und Plugins, die im G-Code keine Bögen verstehen. | en: Useful for machines and plugins that do not understand arcs in the G-code
 caption de: Das braucht man für Maschinen und Plugins, die keine Bögen im G-Code verstehen | en: Useful for machines and plugins that do not understand arcs in the G-code
 wait 0.5
 
+say de: Zuerst werden die Objekte ausgewählt, hier alle. | en: First select the objects, here all of them
 caption de: Zuerst die Objekte auswählen, hier alle | en: First select the objects, here all of them
 menu Edit > Select All
 wait 0.5
 
+say de: Dann geht es über Bearbeiten zu Bögen entfernen. | en: Then Edit, Remove Arcs
 caption de: Dann Bearbeiten, Bögen entfernen | en: Then Edit, Remove Arcs
 answer 0.5
 menu de: Bearbeiten > Bögen entfernen | en: Edit > Remove Arcs
+say de: Die Sehnentoleranz ist der größte Abstand einer Geraden vom Bogen. Hier war sie mit einem halben Millimeter grob gewählt, damit die Geraden zu sehen sind. | en: The chord tolerance was the largest distance of a line from the arc, here a rough 0.5 mm so that the lines can be seen
 caption de: Die Sehnentoleranz war der größte Abstand einer Geraden vom Bogen, hier grob 0,5 mm, damit man die Geraden sieht | en: The chord tolerance was the largest distance of a line from the arc, here a rough 0.5 mm so that the lines can be seen
 wait 1
 
+say de: Jedes Objekt ist jetzt eine Polylinie, die nur aus Geraden besteht. | en: Each object is now a polyline of straight lines only
 caption de: Jedes Objekt ist jetzt eine Polylinie nur aus Geraden | en: Each object is now a polyline of straight lines only
 wheel 40,70 5
 wait 1.5
 zoom
 
 highlight messages
+say de: In den Meldungen steht, wie viele Objekte ersetzt wurden. | en: The messages say how many objects were replaced
 caption de: Die Meldungen sagen, wie viele Objekte ersetzt wurden | en: The messages say how many objects were replaced
 wait 1
 highlight none
 
+say de: Bearbeitungen, die diese Objekte nutzen, finden sie weiterhin. Und Rückgängig stellt alles wieder her. | en: Operations that use the objects still find them; Undo takes it all back
 caption de: Bearbeitungen, die die Objekte nutzen, finden sie weiter; Rückgängig macht alles wieder zurück | en: Operations that use the objects still find them; Undo takes it all back
 wait 1
+say de: Für die Fräse sind fünf Tausendstel Millimeter ein guter Wert. Damit bleibt die Bahn so genau wie mit Bögen. | en: For milling 0.005 mm is a good value: the path stays as exact as with arcs
 caption de: Für die Fräse ist 0,005 mm ein guter Wert: die Bahn bleibt so genau wie mit Bögen | en: For milling 0.005 mm is a good value: the path stays as exact as with arcs
 wait 1.5

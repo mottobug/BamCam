@@ -10,26 +10,33 @@ pace 1.4
 
 open ../../examples_to_test/Revolve (video).cb
 zoom
+say de: Das Community-Plugin Revolve XY von Geoffrey Roy macht aus einem Profil eine Drehfläche. | en: The community plugin Revolve XY by Geoffrey Roy turns a profile into a surface of revolution
 caption de: Das Community-Plugin Revolve XY von Geoffrey Roy macht aus einem Profil eine Drehfläche | en: The community plugin Revolve XY by Geoffrey Roy turns a profile into a surface of revolution
 wait 0.5
+say de: Das Profil liegt in der XY-Ebene. X ist der Radius, und Y ist die Höhe. | en: The profile lies in the XY plane: X is the radius, Y the height
 caption de: Das Profil liegt in der XY-Ebene: X ist der Radius, Y die Höhe | en: The profile lies in the XY plane: X is the radius, Y the height
 wait 1
 
+say de: Zuerst wird das Profil ausgewählt. | en: Select the profile
 caption de: Das Profil auswählen | en: Select the profile
 click 40,15
 wait 0.5
 
+say de: Dann geht es über Plugins zur Rotationsfläche XY. | en: Then Plugins, Revolve XY
 caption de: Dann Plugins, Rotationsfläche XY | en: Then Plugins, Revolve XY
 answer 270
 menu de: Plugins > Rotationsfläche XY... | en: Plugins > Revolve XY...
+say de: Der Winkel war hier 270 Grad, damit man hineinsehen kann. Mit 360 Grad entsteht der ganze Körper. | en: The angle was 270 degrees, so that one can look inside; 360 degrees give the whole body
 caption de: Der Winkel war 270 Grad, damit man hineinsehen kann; 360 Grad ergeben den ganzen Körper | en: The angle was 270 degrees, so that one can look inside; 360 degrees give the whole body
 wait 1
 
+say de: Das Profil wird um die Z-Achse gedreht und ergibt eine neue Fläche. Das Profil selbst bleibt erhalten. | en: The profile is turned about the Z axis and gives a new surface; the profile itself stays
 caption de: Das Profil wird um die Z-Achse gedreht und ergibt eine neue Fläche; das Profil selbst bleibt | en: The profile is turned about the Z axis and gives a new surface; the profile itself stays
 axis ISO
 zoom
 wait 1
 wait 1.5
 
+say de: Die Fläche lässt sich bearbeiten wie jede andere, zum Beispiel mit einem 3D-Profil. | en: The surface can be machined like any other, for example with a 3D profile
 caption de: Die Fläche lässt sich wie jede andere bearbeiten, zum Beispiel mit einem 3D-Profil | en: The surface can be machined like any other, for example with a 3D profile
 wait 1.5

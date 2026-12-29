@@ -8,23 +8,30 @@ size 1280 720
 fps 25
 pace 1.4
 
+say de: Das mitgelieferte Plugin Boxes zeichnet Kisten, deren Platten mit Fingerzinken ineinandergreifen. | en: The boxes plugin that comes with BamCam draws boxes of panels with finger joints
 caption de: Das mitgelieferte Plugin Boxes zeichnet Kisten aus Platten mit Fingerzinken | en: The boxes plugin that comes with BamCam draws boxes of panels with finger joints
 wait 0.5
 button Box with Finger Joints
+say de: Es öffnet ein Fenster mit allen Werten, und rechts daneben die Vorschau. | en: A window with all values, on the right the preview
 caption de: Ein Fenster mit allen Werten, rechts die Vorschau | en: A window with all values, on the right the preview
 wait 0.5
+say de: Zuerst die Größe. Die Kiste wird 160 Millimeter breit, 100 tief und 60 hoch. | en: The size: 160 wide, 100 deep, 60 high
 caption de: Die Größe: Breite 160, Tiefe 100, Höhe 60 | en: The size: 160 wide, 100 deep, 60 high
 value Width 160
 value Depth 100
 value Height 60
+say de: Es soll eine offene Kiste werden, also mit Wänden und Boden, aber ohne Deckel. | en: An open box: walls and bottom, no lid
 caption de: Eine offene Kiste: Wände und Boden, ohne Deckel | en: An open box: walls and bottom, no lid
 value Kind Open
+say de: Das Material ist Sperrholz mit sechs Millimetern. Die Finger werden etwa 15 Millimeter breit. | en: Plywood of 6 mm, the fingers about 15 mm wide
 caption de: Sperrholz von 6 mm, die Finger etwa 15 mm breit | en: Plywood of 6 mm, the fingers about 15 mm wide
 value Thickness 6
 value FingerWidth 15
+say de: Dazu kommen eine Trennwand längs und zwei quer. Ihre Zapfen stecken in Schlitzen in den Wänden und im Boden. | en: One divider lengthwise and two across; their tabs go into slots in the walls and the bottom
 caption de: Eine Trennwand längs und zwei quer; ihre Zapfen stecken in Schlitzen in Wänden und Boden | en: One divider lengthwise and two across; their tabs go into slots in the walls and the bottom
 value DividersX 1
 value DividersY 2
+say de: Die Bearbeitungen legt das Plugin gleich mit an, für einen Fräser mit drei Millimetern. | en: And the operations as well, with a 3 mm tool
 caption de: Dazu gleich die Bearbeitungen, mit einem 3-mm-Fräser | en: And the operations as well, with a 3 mm tool
 value CreateMachining true
 value ToolDiameter 3
@@ -32,25 +39,31 @@ ok
 zoom
 
 highlight drawing
+say de: Die Platten liegen flach nebeneinander, mit der Innenseite nach oben. Unten liegen die vier Wände, darüber der Boden und die Trennwände. | en: The panels lie flat side by side, inside up: the four walls below, the bottom and the dividers above
 caption de: Die Platten liegen flach nebeneinander, Innenseite oben: unten die vier Wände, darüber Boden und Trennwände | en: The panels lie flat side by side, inside up: the four walls below, the bottom and the dividers above
 wait 1
+say de: In den Wänden und im Boden sitzen kurze Schlitze für die Zapfen der Trennwände. Dazwischen bleibt volles Material stehen. | en: In the walls and the bottom short slots for the tabs of the dividers, with full material between them
 caption de: In Wänden und Boden kurze Schlitze für die Zapfen der Trennwände; dazwischen bleibt volles Material | en: In the walls and the bottom short slots for the tabs of the dividers, with full material between them
 wait 1
 highlight none
 
 highlight tree
+say de: Es gibt zwei Bearbeitungen. Ein Profil fräst innen die Schlitze, ein zweites fräst außen die Platten und lässt Haltestege stehen. | en: Two operations: a profile inside for the slots and a profile outside with holding tabs for the panels
 caption de: Zwei Bearbeitungen: ein Profil innen für die Schlitze und ein Profil außen mit Haltestegen für die Platten | en: Two operations: a profile inside for the slots and a profile outside with holding tabs for the panels
 wait 1
 highlight none
 button Generate toolpaths (Ctrl+T)
 wait 1.5
 
+say de: Ein runder Fräser kann keine eckigen Innenecken schneiden. Deshalb stellen beide Profile die Ecken frei. | en: A round tool cannot cut square inside corners: both profiles clear the corners
 caption de: Ein runder Fräser schneidet keine eckigen Innenecken: beide Profile stellen die Ecken frei | en: A round tool cannot cut square inside corners: both profiles clear the corners
 wheel 0,25 7
 wait 2.5
 zoom
 
+say de: Ein Doppelklick auf die Kiste öffnet die Werte wieder. Kiste, Schlitze und Bearbeitungen folgen jeder Änderung. | en: A double-click on the box opens its values again; box, slots and operations follow
 caption de: Ein Doppelklick auf die Kiste öffnet die Werte wieder; Kiste, Schlitze und Bearbeitungen folgen | en: A double-click on the box opens its values again; box, slots and operations follow
 wait 1.5
+say de: Auch Kisten mit drei bis zwanzig Seiten sind möglich, und Kisten mit Deckel. | en: Boxes of 3 to 20 sides and with a lid are possible too
 caption de: Auch Kisten mit 3 bis 20 Seiten und mit Deckel sind möglich | en: Boxes of 3 to 20 sides and with a lid are possible too
 wait 1.5

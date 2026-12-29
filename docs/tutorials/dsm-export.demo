@@ -11,37 +11,44 @@ pace 1.4
 
 open ../../examples_to_test/DSM export (video).cb
 zoom
-say de: Das Community-Plugin DSM-Export von Geoffrey Roy bringt 2D-Formen aus BamCam nach DesignSpark Mechanical | en: The community plugin DSM Export by Geoffrey Roy takes 2D shapes from BamCam to DesignSpark Mechanical
+say de: Das Community-Plugin DSM-Export von Geoffrey Roy bringt 2D-Formen aus BamCam nach DesignSpark Mechanical. | en: The community plugin DSM Export by Geoffrey Roy takes 2D shapes from BamCam to DesignSpark Mechanical
 caption de: Das Community-Plugin DSMExport von Geoffrey Roy bringt 2D-Formen aus BamCam nach DesignSpark Mechanical | en: The community plugin DSMExport by Geoffrey Roy takes 2D shapes from BamCam to DesignSpark Mechanical
 wait 0.5
+say de: Die kostenlose Version von DesignSpark liest kaum CAD-Dateien, wohl aber Textdateien mit Punkten. | en: The free version of DesignSpark reads hardly any CAD files, but text files of points
 caption de: Die kostenlose Version von DesignSpark liest kaum CAD-Dateien, aber Textdateien mit Punkten | en: The free version of DesignSpark reads hardly any CAD files, but text files of points
 wait 0.5
+say de: Hier ist ein Halter gezeichnet, aus einem Rechteck mit runden Ecken, zwei Bohrungen und einem Bogen. Zuerst wird alles ausgewählt. | en: Here a bracket: a rectangle with rounded corners, two holes and an arc. Select all
 caption de: Hier ein Halter: ein Rechteck mit runden Ecken, zwei Bohrungen und ein Bogen. Alles auswählen | en: Here a bracket: a rectangle with rounded corners, two holes and an arc. Select all
 menu Edit > Select All
 wait 0.5
-
-say de: Plugins, DSM-Export: zuerst die Art der Linien | en: Plugins, DSM Export: first the kind of lines
+say de: Dann geht es über das Menü Plugins zu DSM-Export. Als Erstes wird die Art der Linien gewählt. | en: Plugins, DSM Export: first the kind of lines
 caption de: Plugins, DSMExport: zuerst die Art der Linien | en: Plugins, DSMExport: first the kind of lines
 menu de: Plugins > DSMExport... | en: Plugins > DSMExport...
 wait 0.5
+say de: Mit Splines werden Bögen und Kreise in DesignSpark zu glatten Kurven. Gerade Kanten bleiben Linien. | en: Splines: arcs and circles become smooth curves in DesignSpark, straight edges stay lines
 caption de: Splines: Bögen und Kreise werden in DesignSpark glatte Kurven, gerade Kanten bleiben Linien | en: Splines: arcs and circles become smooth curves in DesignSpark, straight edges stay lines
 value LineType Spline
 wait 0.5
+say de: Die Toleranz bestimmt, wie dicht die Punkte auf den Kurven liegen. | en: The tolerance sets how close together the points on the curves are
 caption de: Die Toleranz bestimmt, wie dicht die Punkte auf den Kurven liegen | en: The tolerance sets how close together the points on the curves are
 value Tolerance 0.05
 wait 0.5
+say de: Dann öffnet sich der Speichern-Dialog von BamCam. Hier bekommt die Textdatei ihren Namen. | en: Then BamCam's save dialog: the name of the text file
 caption de: Dann BamCams Speichern-Dialog: der Name der Textdatei | en: Then BamCam's save dialog: the name of the text file
 file Bracket.txt
 ok
 wait 0.5
 highlight messages
+say de: Das Plugin meldet, wie viele Formen es geschrieben hat. | en: The plugin reports how many shapes it wrote
 caption de: Das Plugin meldet, wie viele Formen es geschrieben hat | en: The plugin reports how many shapes it wrote
 wait 1
 highlight none
 
 show Bracket.txt
+say de: So sieht die Datei aus. Oben steht die Art der Linien, darunter folgt für jede Form ein Block mit Punkten. | en: The file: at the top the kind of lines, then a block of points for each shape
 caption de: Die Datei: oben die Art der Linien, dann je Form ein Block von Punkten | en: The file: at the top the kind of lines, then a block of points for each shape
 wait 2
 close
+say de: In DesignSpark Mechanical wird sie mit dem Knopf Plus Datei geladen, auf der Ebene Z null. | en: In DesignSpark Mechanical it is loaded with the plus File button, on the plane Z zero
 caption de: In DesignSpark Mechanical lädt man sie mit dem Knopf Plus Datei, auf der Ebene Z null | en: In DesignSpark Mechanical it is loaded with the plus File button, on the plane Z zero
 wait 1.5

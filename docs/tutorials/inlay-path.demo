@@ -11,36 +11,41 @@ pace 1.4
 
 open ../../examples_to_test/Inlay path (video).cb
 zoom
+say de: Das Community-Plugin Inlay-Pfad von Geoffrey Roy macht aus einer Form einen Weg für Intarsien. | en: The community plugin Inlay Path by Geoffrey Roy makes a path for inlays from a shape
 caption de: Das Community-Plugin Inlay-Pfad von Geoffrey Roy macht aus einer Form einen Weg für Intarsien | en: The community plugin Inlay Path by Geoffrey Roy makes a path for inlays from a shape
 wait 0.5
+say de: Ein Fräser kann keine spitze Ecke fräsen. Innen rundet er die äußeren Ecken, außen rundet er die inneren. | en: A cutter cannot cut a sharp corner: inside it rounds the outer corners, outside the inner ones
 caption de: Ein Fräser kann keine spitze Ecke fräsen: innen rundet er die äußeren Ecken, außen die inneren | en: A cutter cannot cut a sharp corner: inside it rounds the outer corners, outside the inner ones
 wait 0.5
+say de: Deshalb passen Tasche und Einleger aus derselben spitzen Form nicht zusammen. | en: So a pocket and a plug cut from the same sharp shape do not fit
 caption de: Tasche und Einleger aus derselben spitzen Form passen deshalb nicht zusammen | en: So a pocket and a plug cut from the same sharp shape do not fit
 wait 0.5
+say de: Als Beispiel dient dieser Pfeil. Er wird ausgewählt. | en: Select this arrow
 caption de: Diesen Pfeil auswählen | en: Select this arrow
 click 20,10
 wait 0.5
-
-say de: Dann Plugins, Inlay-Pfad, mit dem Durchmesser des Fräsers: 6 Millimeter | en: Then Plugins, Inlay Path, with the diameter of the cutter: 6 millimeters
+say de: Dann geht es über Plugins zum Inlay-Pfad. Eingetragen wird der Durchmesser des Fräsers, sechs Millimeter. | en: Then Plugins, Inlay Path, with the diameter of the cutter: 6 millimeters
 caption de: Dann Plugins, Inlay-Pfad, mit dem Durchmesser des Fräsers: 6 mm | en: Then Plugins, Inlay Path, with the diameter of the cutter: 6 mm
 answer 6
 menu de: Plugins > Inlay-Pfad... | en: Plugins > Inlay Path...
 wait 1
 wheel 45,10 3
+say de: Jetzt ist jede Ecke mit dem Radius des Fräsers gerundet, die äußeren genauso wie die inneren. | en: Every corner is now rounded with the cutter radius, the outer ones and the inner ones
 caption de: Jede Ecke ist jetzt mit dem Fräserradius gerundet, die äußeren wie die inneren | en: Every corner is now rounded with the cutter radius, the outer ones and the inner ones
 wait 1.5
 zoom
 highlight tree
+say de: Der Inlay-Pfad liegt auf einem neuen Layer und ist schon ausgewählt. | en: The inlay path is on a new layer and selected
 caption de: Der Inlay-Pfad liegt auf einer neuen Ebene und ist ausgewählt | en: The inlay path is on a new layer and selected
 wait 1
 highlight none
-
-say de: Für die Tasche ein Profil innen, mit demselben 6-Millimeter-Fräser | en: For the pocket a profile inside, with the same 6 millimeter cutter
+say de: Für die Tasche entsteht ein Profil innen, mit demselben Fräser von sechs Millimetern. | en: For the pocket a profile inside, with the same 6 millimeter cutter
 caption de: Für die Tasche ein Profil innen, mit demselben 6-mm-Fräser | en: For the pocket a profile inside, with the same 6 mm cutter
 menu Machining > Profile
 property InsideOutside Inside
 property ToolDiameter 6
 property TargetDepth -3
+say de: Für den Einleger entsteht ein Profil außen, ebenfalls mit diesem Fräser. | en: For the plug a profile outside, with the same cutter
 caption de: Für den Einleger ein Profil außen, mit demselben Fräser | en: For the plug a profile outside, with the same cutter
 menu Machining > Profile
 property InsideOutside Outside
@@ -48,7 +53,9 @@ property ToolDiameter 6
 property TargetDepth -3
 button Generate toolpaths (Ctrl+T)
 wait 1.5
+say de: Beide Profile folgen dem Inlay-Pfad genau, ohne Rest in den Ecken. So haben Tasche und Einleger dieselbe Form und passen zusammen. | en: Both profiles follow the inlay path exactly, with nothing left in the corners: pocket and plug have the same shape and fit
 caption de: Beide Profile folgen dem Inlay-Pfad genau, ohne Rest in den Ecken: Tasche und Einleger haben dieselbe Form und passen | en: Both profiles follow the inlay path exactly, with nothing left in the corners: pocket and plug have the same shape and fit
 wait 1
+say de: Stellen, die schmaler sind als der Fräser, ändert das Plugin. Das steht dann in den Meldungen und sollte vor dem Fräsen geprüft werden. | en: Where something is narrower than the cutter, the plugin changes it and says so in the messages: check before cutting
 caption de: Was schmaler als der Fräser ist, ändert das Plugin und sagt es im Meldungsfenster: vor dem Fräsen prüfen | en: Where something is narrower than the cutter, the plugin changes it and says so in the messages: check before cutting
 wait 1.5

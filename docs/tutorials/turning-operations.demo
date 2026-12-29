@@ -8,45 +8,55 @@ fps 25
 pace 1.4
 
 open ../../examples_to_test/Shaft (turning).cb
+say de: Die Welle hat fünf Drehbearbeitungen. Ein Klick zeigt ihre Eigenschaften. | en: The shaft has five turning operations. A click shows their properties
 caption de: Die Welle hat fünf Drehbearbeitungen. Ein Klick zeigt ihre Eigenschaften | en: The shaft has five turning operations. A click shows their properties
 button Generate toolpaths (Ctrl+T)
 wait 1.5
 zoom
 
+say de: Das Plandrehen bearbeitet die Stirnfläche, in Zustellungen von einem halben Millimeter. | en: Facing: the end face, in cuts of 0.5 mm
 caption de: Plandrehen: die Stirnfläche, in Zustellungen von 0,5 mm | en: Facing: the end face, in cuts of 0.5 mm
 tree Facing
 highlight properties
 wait 1.5
 highlight none
 
+say de: Das Längsdrehen bearbeitet die Außenkontur in mehreren Schnitten. | en: Turning: the outer outline in several cuts
 caption de: Längsdrehen: die Außenkontur in mehreren Schnitten | en: Turning: the outer outline in several cuts
 tree Turning
 wait 2
 
+say de: Der Freistich wird in Schritten eingestochen. | en: The relief groove is plunged in steps
 caption de: Der Freistich wird in Schritten eingestochen | en: The relief groove is plunged in steps
 tree Relief groove
 wait 2
 
+say de: Das Gewinde ist ein M sechzehn mal zwei. Die Steigung beträgt zwei Millimeter, und daraus ergibt sich die Tiefe. | en: The thread M16x2: a pitch of 2 mm, the depth follows from the pitch
 caption de: Das Gewinde M16x2: Steigung 2 mm, die Tiefe ergibt sich aus der Steigung | en: The thread M16x2: a pitch of 2 mm, the depth follows from the pitch
 tree Thread M16x2
 wait 1.5
 
+say de: Am Ende stehen zwei Leerschnitte statt einem. Das gibt ein sauberes Gewinde. | en: Two spring passes at the end instead of one: for a clean thread
 caption de: Zwei Leerschnitte am Ende statt einem: für ein sauberes Gewinde | en: Two spring passes at the end instead of one: for a clean thread
 property SpringPasses 2
 wait 0.5
 
+say de: Zuletzt kommt die Zentrierbohrung auf der Drehachse. | en: The centre hole on the axis of rotation
 caption de: Die Zentrierbohrung auf der Drehachse | en: The centre hole on the axis of rotation
 tree Centre hole
 wait 2
 
+say de: Jetzt werden die Werkzeugwege neu erzeugt. | en: Generate the toolpaths again
 caption de: Werkzeugwege neu erzeugen | en: Generate the toolpaths again
 button Generate toolpaths (Ctrl+T)
 wait 1.5
 
+say de: Das ist der G-Code für die Drehmaschine, in der Drehebene G achtzehn. X liegt quer zur Achse, und Z verläuft entlang der Achse. | en: The G-code for the lathe, in the turning plane G18: X across the axis, Z along it
 caption de: Der G-Code für die Drehmaschine, in der Drehebene G18: X quer zur Achse, Z entlang der Achse | en: The G-code for the lathe, in the turning plane G18: X across the axis, Z along it
 gcode
 wait 3.5
 close
 
+say de: Fertig. Die Datei kann jetzt an die Drehmaschine. | en: Done: the file can go to the lathe
 caption de: Fertig: die Datei kann zur Drehmaschine | en: Done: the file can go to the lathe
 wait 1.5

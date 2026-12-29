@@ -2,8 +2,8 @@
 
 The video tutorials on the [website](https://mottobug.github.io/BamCam/#tutorials) are made from the scripts in this
 folder: BamCam plays a script in its window and records itself (the mouse pointer, clicks, keys pressed, value prompts
-and captions are drawn over the window), the captions are spoken with [Piper](https://github.com/rhasspy/piper) and
-ffmpeg makes the video. The website build (`.github/workflows/pages.yml`) records every script in English and German
+and captions are drawn over the window), the captions are spoken by a synthetic voice (see
+[The voice](#the-voice)) and ffmpeg makes the video. The website build (`.github/workflows/pages.yml`) records every script in English and German
 on each change of the scripts and after each release, so the videos always show the current program; they are not
 kept in the repository.
 
@@ -17,7 +17,7 @@ One step per line; `#` starts a comment. Coordinates are drawing coordinates in 
 | `order 1` | Where it goes in that list (smaller first; scripts without it come after the others) |
 | `size 1280 720`, `fps 25` | Size of the video, pictures per second |
 | `pace 1.4` | Slower than the plain timings (waits, pointer moves, typing) |
-| `voice de: de_DE-thorsten-medium \| en: en_US-lessac-medium` | The Piper voice (else the first one of the language) |
+| `voice de: de_DE-thorsten-medium \| en: en_US-lessac-medium` | The Piper voice (else the first one of the language), for captions without a ready sound file |
 | `open file.cb` | Opens a drawing (relative to the script) |
 | `caption de: Text \| en: Text` | Shows and speaks a caption; the steps after it start when it has been spoken |
 | `say de: Text \| en: Text` | Speaks the next caption with this text instead of the shown one. Without it the caption is spoken with units and formulas written out (`6 mm` → "6 Millimeter" / "6 millimeters", `d1 / 4` → "d 1 geteilt durch 4" / "d 1 divided by 4", `M16x2` → "M 16 mal 2" / "M 16 by 2") |
@@ -51,6 +51,23 @@ One step per line; `#` starts a comment. Coordinates are drawing coordinates in 
 | `tree Outline` | Clicks the entry of the drawing tree with this text (the mark of the active layer or part does not count); `tree de: Umrisse \| en: Outlines` for a text that depends on the language; `tree+` adds the entry to what is selected (Ctrl + click) |
 
 Windows BamCam opens (the 3D simulation) are recorded where they are over the main window.
+
+## The voice
+
+The sentences lie ready as sound files in [`speech`](speech), one folder per language (German so far), made once with
+[Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache 2.0) and listened to. The voices are made up: no real person was
+recorded. Each file is named after the text it speaks, so a changed sentence never keeps its old sound. After changing a
+script:
+
+```
+python docs/tutorials/speech/speak.py de --check    # what is missing
+python docs/tutorials/speech/speak.py de            # speaks it (pip install qwen-tts, ffmpeg; about 4.5 GB on first use)
+```
+
+Listen to the new files: such a model sometimes swallows or adds a word; `--again "the sentence"` makes another attempt.
+Write whole sentences into the `say` lines, with decimal numbers in words for German (`null Komma drei Millimeter`): the
+ready sound files get the text as it is, without the replacements described above. A sentence without a sound file is
+spoken by [Piper](https://github.com/rhasspy/piper), as all English ones are.
 
 ## Recording one yourself
 

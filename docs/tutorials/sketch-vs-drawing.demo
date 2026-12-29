@@ -10,43 +10,53 @@ pace 1.4
 
 open ../../examples_to_test/Sketch (video).cb
 zoom
+say de: Diese Platte ist mit den normalen Zeichenwerkzeugen gezeichnet. Sie besteht aus einem Rechteck und zwei Kreisen. | en: This plate is drawn with the plain drawing tools: a rectangle and two circles
 caption de: Diese Platte ist mit den normalen Zeichenwerkzeugen gezeichnet: ein Rechteck und zwei Kreise | en: This plate is drawn with the plain drawing tools: a rectangle and two circles
 wait 0.5
 highlight tree
+say de: Ein Profil schneidet sie aus, ein zweites fräst die Bohrungen. | en: One profile cuts it out, another one the holes
 caption de: Ein Profil schneidet sie aus, ein zweites die Bohrungen | en: One profile cuts it out, another one the holes
 wait 0.5
 highlight none
 
+say de: Soll die Platte 100 statt 80 Millimeter breit werden, wird die Breite des Rechtecks geändert. | en: To make the plate 100 instead of 80 wide, change the width of the rectangle
 caption de: Soll die Platte 100 statt 80 breit werden, ändert man die Breite des Rechtecks | en: To make the plate 100 instead of 80 wide, change the width of the rectangle
 click 40,0
 property Width 100
 zoom
 wait 0.5
+say de: Die Bohrungen bleiben aber, wo sie waren. Jedes Objekt muss einzeln nachgezogen werden. | en: But the holes stay where they were: every object has to be moved on its own
 caption de: Die Bohrungen bleiben aber, wo sie waren: jedes Objekt muss man einzeln nachziehen | en: But the holes stay where they were: every object has to be moved on its own
 wait 1
 menu Edit > Undo
 zoom
 
+say de: In einer Skizze halten Bedingungen und Maße alles zusammen. Vorhandene Objekte lassen sich umwandeln. | en: In a sketch, constraints and dimensions hold everything together. Existing objects can be converted
 caption de: In einer Skizze halten Bedingungen und Maße alles zusammen. Vorhandene Objekte lassen sich umwandeln | en: In a sketch, constraints and dimensions hold everything together. Existing objects can be converted
 menu Edit > Select All
 menu Edit > Convert To > Sketch
 wait 0.5
 highlight tree
+say de: Aus dem Rechteck und den Kreisen wird eine Skizze. Beide Profile arbeiten jetzt mit ihr. | en: The rectangle and circles become one sketch; both profiles now work on it
 caption de: Aus Rechteck und Kreisen wird eine Skizze; beide Profile arbeiten jetzt mit ihr | en: The rectangle and circles become one sketch; both profiles now work on it
 wait 0.5
 highlight messages
+say de: BamCam weist darauf hin, dass ein Profil außen die Bohrungen einer Skizze innen schneidet. | en: BamCam points out: an outside profile cuts the holes of a sketch inside
 caption de: BamCam weist darauf hin: ein Profil außen schneidet die Bohrungen einer Skizze innen | en: BamCam points out: an outside profile cuts the holes of a sketch inside
 wait 1
 highlight none
+say de: Ein Profil genügt also, und das zweite wird gelöscht. | en: So one profile is enough, the second one is deleted
 caption de: Ein Profil genügt also, das zweite wird gelöscht | en: So one profile is enough, the second one is deleted
 tree Holes
 key Delete
 wait 0.5
 
+say de: Ein Doppelklick öffnet die Skizze. Die Ecken und die Bedingungen waagrecht und senkrecht sind schon da, die Maße fehlen noch. | en: A double-click opens the sketch: corners, horizontal and vertical are there, dimensions are still missing
 caption de: Doppelklick öffnet die Skizze: Ecken, waagrecht und senkrecht sind schon da, Maße fehlen noch | en: A double-click opens the sketch: corners, horizontal and vertical are there, dimensions are still missing
 doubleclick 40,0
 wait 1
 
+say de: Zuerst die Breite und die Höhe der Platte. | en: Width and height of the plate
 caption de: Breite und Höhe der Platte | en: Width and height of the plate
 button Dimension
 click 40,0
@@ -58,6 +68,7 @@ answer 50
 click -10,25
 wait 0.5
 
+say de: Dann der Radius einer Bohrung, und beide Bohrungen werden gleich groß. | en: The radius of a hole, and both holes the same size
 caption de: Radius einer Bohrung, und beide Bohrungen gleich groß | en: The radius of a hole, and both holes the same size
 click 26,25
 answer 6
@@ -68,12 +79,14 @@ click 26,25
 click 66,25
 wait 0.5
 
+say de: Beide Mittelpunkte liegen auf einer Höhe. | en: Both centres at one height
 caption de: Beide Mittelpunkte auf einer Höhe | en: Both centres at one height
 button Horizontal
 click 20,25
 click 60,25
 wait 0.5
 
+say de: Jetzt die Lage der Bohrungen. Sie sitzen je 20 Millimeter vom Rand und 25 von unten. | en: Where the holes are: 20 from each side and 25 from the bottom
 caption de: Die Lage der Bohrungen: je 20 vom Rand und 25 von unten | en: Where the holes are: 20 from each side and 25 from the bottom
 button Dimension
 click 20,25
@@ -93,21 +106,26 @@ click 13,12
 wait 0.5
 key Escape
 zoom
+say de: Alles ist grün. Die Skizze ist damit vollständig bestimmt. | en: Green: the sketch is fully defined
 caption de: Grün: die Skizze ist vollständig bestimmt | en: Green: the sketch is fully defined
 wait 1
 
+say de: Jetzt reicht ein einziges Maß. Ein Doppelklick auf die Breite, und dann 100 eintragen. | en: Now one dimension is enough: double-click the width, 100
 caption de: Jetzt reicht ein Maß: Doppelklick auf die Breite, 100 | en: Now one dimension is enough: double-click the width, 100
 answer 100
 doubleclick 40,-9
 zoom
 wait 0.5
+say de: Die rechte Bohrung bleibt 20 Millimeter vom Rand entfernt, und alles andere folgt. | en: The right hole stays 20 from the edge, everything follows
 caption de: Die rechte Bohrung bleibt 20 vom Rand, alles folgt | en: The right hole stays 20 from the edge, everything follows
 wait 1
 
 button Finish
 button Generate toolpaths (Ctrl+T)
 wait 1
+say de: Auch das Profil folgt der geänderten Skizze, außen um die Platte und innen in den Bohrungen. | en: The profile follows the changed sketch: outside around the plate, inside the holes
 caption de: Das Profil folgt der geänderten Skizze: außen um die Platte, innen in den Bohrungen | en: The profile follows the changed sketch: outside around the plate, inside the holes
 wait 1.5
+say de: Normale Objekte passen gut für schnelle Einzelstücke. Skizzen lohnen sich für Teile, die Maße haben und sich ändern. | en: Plain objects for quick one-offs, sketches for parts that have dimensions and change
 caption de: Normale Objekte für schnelle Einzelstücke, Skizzen für Teile, die Maße haben und sich ändern | en: Plain objects for quick one-offs, sketches for parts that have dimensions and change
 wait 1.5

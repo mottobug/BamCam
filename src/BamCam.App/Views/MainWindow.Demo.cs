@@ -69,6 +69,9 @@ public partial class MainWindow
 
     private string? _demoVoice;
 
+    /// <summary>Whether Piper spoke a caption (its loudness needs more evening out than that of the ready sound files).</summary>
+    private bool _demoPiper;
+
     /// <summary>The title of the tutorial (for the list on the website).</summary>
     private string _demoTitle = "";
 
@@ -206,7 +209,7 @@ public partial class MainWindow
                     // before it gives the words to speak instead of the caption.
                     var spoken = _demoSay ?? caption;
                     _demoSay = null;
-                    var speech = spoken.Length > 0 ? Speak(SpokenText(spoken, language), language) : null;
+                    var speech = spoken.Length > 0 ? SpeakReady(spoken, language) ?? Speak(SpokenText(spoken, language), language) : null;
                     Snap(speech is { } seconds ? seconds + 0.4 : Math.Max(1.5, caption.Length * 0.055) * _demoPace);
                     break;
                 }
@@ -886,6 +889,48 @@ public partial class MainWindow
     }
 
     /// <summary>
+    /// The name of the ready sound file of a sentence, after the text itself, so that a changed sentence is never spoken
+    /// with the old words. The same as speech_name in docs/tutorials/speech/speak.py, which makes the files.
+    /// </summary>
+    public static string SpeechFile(string text) =>
+        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(text.Trim())))[..16] + ".opus";
+
+    /// <summary>
+    /// A caption whose sound file lies ready beside the script (speech/de/...), spoken by a better voice than Piper's:
+    /// starting now in the video. Its length in seconds; null when there is none, or no ffmpeg to read it.
+    /// </summary>
+    private double? SpeakReady(string text, string language)
+    {
+        var ready = Path.Combine(_demoBaseDir, "speech", language, SpeechFile(text));
+        if (!File.Exists(ready))
+        {
+            if (Directory.Exists(Path.GetDirectoryName(ready))) Log($"No sound file for: {text}");
+            return null;
+        }
+        var dir = Path.Combine(_demoOut, "speech");
+        Directory.CreateDirectory(dir);
+        var wav = Path.Combine(dir, $"s{_demoSpeech.Count:D3}.wav");
+        try
+        {
+            // At the sample rate of the Piper voices, as all captions of a video go into one track.
+            using var ffmpeg = Process.Start(new ProcessStartInfo("ffmpeg",
+                ["-nostdin", "-y", "-loglevel", "error", "-i", ready, "-ac", "1", "-ar", "22050", "-c:a", "pcm_s16le", wav])
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
+            })!;
+            ffmpeg.StandardInput.Close();
+            if (!ffmpeg.WaitForExit(TimeSpan.FromSeconds(30))) ffmpeg.Kill();
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return null; // without ffmpeg there is no video either
+        }
+        if (!File.Exists(wav) || WavSeconds(wav) is not { } seconds) return null;
+        _demoSpeech.Add((_demoTime, wav));
+        return seconds;
+    }
+
+    /// <summary>
     /// Speaks a caption with Piper into a sound file of the recording, starting now in the video; returns its length in
     /// seconds, or null when Piper or a voice for the language is not there (the video is then silent).
     /// </summary>
@@ -949,6 +994,7 @@ public partial class MainWindow
             piper.WaitForExit();
         }
         if (!File.Exists(wav) || WavSeconds(wav) is not { } seconds) return null;
+        _demoPiper = true;
         _demoSpeech.Add((_demoTime, wav));
         return seconds;
     }
@@ -1150,9 +1196,10 @@ public partial class MainWindow
         if (narration != null) args.AddRange(["-i", narration]);
         args.AddRange(["-vf", $"fps={_demoFps},scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20"]);
         // The encoder chooses the bitrate: a fixed 96k made the AAC encoder hang with some narrations (mono 22 kHz).
-        // The voice drops at the end of some sentences to almost a whisper ("60 hoch"): a compressor evens out the
-        // loudness, a limiter keeps the peaks below full scale.
-        if (narration != null)
+        // The Piper voice drops at the end of some sentences to almost a whisper ("60 hoch"): a compressor evens out the
+        // loudness, a limiter keeps the peaks below full scale. The ready sound files are even already, and only made a little louder.
+        if (narration != null && !_demoPiper) args.AddRange(["-af", "volume=4dB,alimiter=limit=0.9:level=false", "-c:a", "aac"]);
+        else if (narration != null)
             args.AddRange(["-af", "acompressor=threshold=-30dB:ratio=6:attack=5:release=80:makeup=6,alimiter=limit=0.8:level=false", "-c:a", "aac"]);
         args.Add(video);
         try
