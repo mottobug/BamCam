@@ -8,23 +8,23 @@ size 1280 720
 fps 25
 pace 1.1
 
-say de: Dieser Auspuffadapter lässt sich nicht von einer Seite fräsen. | en: This exhaust adapter cannot be milled from one side
+say de: Dieser Auspuffadapter lässt sich nicht von einer Seite fräsen. | en: This exhaust adapter cannot be milled from one side.
 caption de: Dieser Auspuffadapter lässt sich nicht von einer Seite fräsen | en: This exhaust adapter cannot be milled from one side
 file Auspuffadapter.STEP
 menu File > Insert _File...
 wait 0.5
 axis ISO
 zoom
-say de: Der Kanal wird nach unten breiter, und außen gibt es einen Hinterschnitt. | en: The channel gets wider towards the bottom, and there is an undercut outside
+say de: Der Kanal wird nach unten breiter, und außen gibt es einen Hinterschnitt. | en: The channel gets wider towards the bottom, and there is an undercut on the outside.
 caption de: Der Kanal wird nach unten breiter, und außen gibt es einen Hinterschnitt | en: The channel gets wider towards the bottom, and there is an undercut outside
 rotate 60,0
 rotate -60,0
-say de: Der Umriss vom Import wird nicht gebraucht. | en: The outline of the import is not needed
+say de: Der Umriss vom Import wird nicht gebraucht. | en: The outline of the import is not needed.
 caption de: Der Umriss vom Import wird nicht gebraucht | en: The outline of the import is not needed
 tree de: Umrisse | en: Outlines
 key Delete
 
-say de: Mit Fläche nach oben drehen wird die Stirnfläche des Rohrs nach oben gelegt. | en: Turn Face Up: the end face of the tube is to be on top
+say de: Mit Fläche nach oben drehen wird die Stirnfläche des Rohrs nach oben gelegt. | en: With Turn Face Up, the end face of the tube is brought to the top.
 caption de: Fläche nach oben drehen: die Stirnfläche des Rohrs soll oben liegen | en: Turn Face Up: the end face of the tube is to be on top
 rotate 300,0
 zoom
@@ -35,7 +35,7 @@ axis ISO
 zoom
 wait 0.5
 
-say de: Der Nullpunkt liegt in X und Y in der Mitte, und in Z an der Unterseite. | en: The zero point: the centre in X and Y, the underside in Z
+say de: Der Nullpunkt liegt in X und Y in der Mitte, und in Z an der Unterseite. | en: The zero point is at the centre in X and Y, and at the underside in Z.
 caption de: Der Nullpunkt: in X und Y die Mitte, in Z die Unterseite | en: The zero point: the centre in X and Y, the underside in Z
 menu Edit > Select _All
 menu Edit > Transform > A_lign...
@@ -46,12 +46,12 @@ value Reference Origin
 ok
 zoom
 wait 0.5
-say de: Das Rohteil ist ringsum zwei Millimeter größer als das Teil, und oben einen Millimeter. | en: The stock is 2 millimeters larger than the part all round and 1 millimeter at the top
+say de: Das Rohteil ist ringsum zwei Millimeter größer als das Teil, und oben einen Millimeter. | en: The stock is 2 millimeters larger than the part all round, and 1 millimeter at the top.
 caption de: Das Rohteil: ringsum 2 mm größer als das Teil, oben 1 mm | en: The stock: 2 mm larger than the part all round, 1 mm at the top
 tree de: Bearbeitung | en: Machining
 property Stock.Width 37.5
 property Stock.Length 15
-say de: Unten kommen acht Millimeter dazu. Fünf davon sind zum Spannen. | en: 8 mm more at the bottom: 5 of them are for clamping
+say de: Unten kommen acht Millimeter dazu. Fünf davon sind zum Spannen. | en: At the bottom, 8 millimeters are added. Five of them are for clamping.
 caption de: Unten kommen 8 mm dazu: 5 davon sind zum Spannen | en: 8 mm more at the bottom: 5 of them are for clamping
 property Stock.Thickness 31
 property Stock.Surface 23
@@ -59,7 +59,7 @@ property Stock.Corner -18.75,-7.5
 zoom
 wait 1
 
-say de: Nun die Hilfsgeometrie. Ein Stopfen hält das Schruppen aus dem Rohr heraus, und zuerst entsteht sein Kreis. | en: Helper geometry: a plug keeps the roughing out of the tube, first its circle
+say de: Nun die Hilfsgeometrie. Ein Stopfen hält das Schruppen aus dem Rohr heraus, und zuerst entsteht sein Kreis. | en: Now the helper geometry. A plug keeps the roughing out of the tube, and its circle comes first.
 caption de: Hilfsgeometrie: ein Stopfen hält das Schruppen aus dem Rohr heraus, zuerst sein Kreis | en: Helper geometry: a plug keeps the roughing out of the tube, first its circle
 button Circle
 click 0,0
@@ -71,12 +71,12 @@ property Diameter 8.6
 answer -11
 answer 0
 answer 0
-say de: Daraus wird ein Volumenkörper, elf Millimeter nach unten. So tief ist das Rohr rund. | en: Made into a solid, 11 mm down: so deep the tube is round
+say de: Daraus wird ein Volumenkörper, elf Millimeter nach unten. So tief ist das Rohr rund. | en: It is made into a solid, 11 millimeters down. That is how far the tube is round.
 caption de: Daraus ein Volumenkörper, 11 mm nach unten: so tief ist das Rohr rund | en: Made into a solid, 11 mm down: so deep the tube is round
 menu Draw > Surface > Extrude _Solid...
 wait 0.5
 pace 0.7
-say de: Dazu kommen zwei Kreise für die Löcher im Flansch. | en: Two circles for the holes in the flange
+say de: Dazu kommen zwei Kreise für die Löcher im Flansch. | en: Then two circles for the holes in the flange.
 caption de: Zwei Kreise für die Löcher im Flansch | en: Two circles for the holes in the flange
 button Circle
 click 14,0
@@ -92,7 +92,7 @@ key Escape
 tree de: Kreis (6) | en: Circle (6)
 property Center -13.75,0,0
 property Diameter 2.5
-say de: Und ein Rechteck, das später den Kanal von unten begrenzt. | en: And a rectangle that will limit the channel from below
+say de: Und ein Rechteck, das später den Kanal von unten begrenzt. | en: And a rectangle that will limit the channel from below.
 caption de: Und ein Rechteck, das später den Kanal von unten begrenzt | en: And a rectangle that will limit the channel from below
 button Rectangle
 click -11,-3
@@ -104,11 +104,11 @@ property Height 4.8
 wait 0.5
 
 pace 1.1
-say de: Die erste Aufspannung ist ein eigenes Teil, die Oberseite. | en: The first setup is a part of its own: the top side
+say de: Die erste Aufspannung ist ein eigenes Teil, die Oberseite. | en: The first setup is a part of its own, the top side.
 caption de: Die erste Aufspannung ist ein eigenes Teil: die Oberseite | en: The first setup is a part of its own: the top side
 tree Part1
 property Name de: Oberseite | en: Top side
-say de: Im ersten Schritt wird geplant. Ohne ausgewähltes Objekt gilt das ganze Rohteil. | en: First face milling. With no object selected it takes the whole stock
+say de: Im ersten Schritt wird geplant. Ohne ausgewähltes Objekt gilt das ganze Rohteil. | en: The first step is face milling. With no object selected, it takes the whole stock.
 caption de: Erstens planen. Ohne ausgewähltes Objekt gilt das ganze Rohteil | en: First face milling. With no object selected it takes the whole stock
 menu Machining > _Face Milling
 property Name de: Oben planen | en: Face the top
@@ -121,7 +121,7 @@ property ClearancePlane 28
 property TargetDepth 22
 property DepthIncrement 1
 
-say de: Im zweiten Schritt wird trochoidal geschruppt, Körper und Stopfen zusammen. | en: Second roughing, trochoidal: the body and the plug together
+say de: Im zweiten Schritt wird trochoidal geschruppt, Körper und Stopfen zusammen. | en: The second step is trochoidal roughing, of the body and the plug together.
 caption de: Zweitens schruppen, trochoidal: Körper und Stopfen zusammen | en: Second roughing, trochoidal: the body and the plug together
 tree de: Fläche (1) | en: Surface (1)
 tree+ de: Fläche (4) | en: Surface (4)
@@ -131,13 +131,13 @@ property ToolNumber 1
 property ToolDiameter 6
 property StockSurface 22
 property ClearancePlane 28
-say de: Die Außenseite wird gleich ganz fertig. Der Kugelfräser zum Schlichten ist unten rund, darum geht es drei Millimeter unter das Teil. | en: The outside is finished in this setup. The ball nose for finishing is round at its tip, so it goes 3 millimeters below the part
+say de: Die Außenseite wird gleich ganz fertig. Der Kugelfräser zum Schlichten ist unten rund, darum geht es drei Millimeter unter das Teil. | en: The outside is finished in this setup. The ball nose for finishing is round at its tip, so it goes 3 millimeters below the part.
 caption de: Die Außenseite wird hier ganz fertig, darum geht es 3 mm unter das Teil | en: The outside is finished in this setup, so it goes 3 mm below the part
 property TargetDepth -3
 property DepthIncrement 3.125
 property StepOver 0.2
 property RoughingClearance 0.3
-say de: Die Begrenzung Rohteil räumt alles ringsum ab, ganz ohne Rechnen. | en: The boundary Stock clears everything around, with nothing to work out
+say de: Die Begrenzung Rohteil räumt alles ringsum ab, ganz ohne Rechnen. | en: The boundary Stock clears everything around the part, with nothing to work out.
 caption de: Die Begrenzung Rohteil räumt alles ringsum ab, ohne dass man etwas ausrechnet | en: The boundary Stock clears everything around, with nothing to work out
 property BoundaryMethod Stock
 button Generate toolpaths (Ctrl+T)
@@ -145,7 +145,7 @@ wait 2.5
 
 # The settings repeat from here on: faster.
 pace 0.6
-say de: Im dritten Schritt kommt der Kanal. Zuerst wird er mit fünf Millimetern durchgebohrt. | en: Third the channel: first drill through it with 5 mm
+say de: Im dritten Schritt kommt der Kanal. Zuerst wird er mit fünf Millimetern durchgebohrt. | en: The third step is the channel. First, a hole of 5 millimeters is drilled through it.
 caption de: Drittens der Kanal: zuerst mit 5 mm durchbohren | en: Third the channel: first drill through it with 5 mm
 tree de: Kreis (3) | en: Circle (3)
 button Drill
@@ -158,7 +158,7 @@ property ClearancePlane 28
 property TargetDepth -4
 property PeckDistance 3
 
-say de: Im vierten Schritt wird der Kanal geschruppt, mit einem Kugelfräser von vier Millimetern. | en: Fourth rough the channel, with a 4 mm ball nose
+say de: Im vierten Schritt wird der Kanal geschruppt, mit einem Kugelfräser von vier Millimetern. | en: In the fourth step the channel is roughed, with a 4 millimeter ball nose.
 caption de: Viertens den Kanal schruppen, mit einem Kugelfräser von 4 mm | en: Fourth rough the channel, with a 4 mm ball nose
 tree de: Fläche (1) | en: Surface (1)
 button 3D Profile
@@ -172,12 +172,12 @@ property TargetDepth -3
 property DepthIncrement 1
 property StepOver 0.3
 property RoughingClearance 0.3
-say de: Der Kreis des Stopfens begrenzt ihn auf das Rohr. | en: The circle of the plug limits it to the tube
+say de: Der Kreis des Stopfens begrenzt ihn auf das Rohr. | en: The circle of the plug limits it to the tube.
 caption de: Der Kreis des Stopfens begrenzt ihn auf das Rohr | en: The circle of the plug limits it to the tube
 property BoundaryMethod SelectedShapes
 property BoundaryShapes 3
 
-say de: Im fünften Schritt wird außen geschlichtet, mit dem Waterline-Schlichten und null Komma vier Millimetern je Ebene. | en: Fifth finish the outside: Waterline Finish, 0.4 mm per level
+say de: Im fünften Schritt wird außen geschlichtet, mit dem Waterline-Schlichten und null Komma vier Millimetern je Ebene. | en: In the fifth step the outside is finished, with Waterline Finish and 0.4 millimeters per level.
 caption de: Fünftens außen schlichten: Waterline Schlichten, 0,4 mm je Ebene | en: Fifth finish the outside: Waterline Finish, 0.4 mm per level
 tree de: Fläche (1) | en: Surface (1)
 tree+ de: Fläche (4) | en: Surface (4)
@@ -195,7 +195,7 @@ property Profile3DMethod WaterlineFinish
 property BoundaryMethod BoundingBox
 property BoundaryMargin 5
 
-say de: Im sechsten Schritt wird der Kanal genauso geschlichtet. | en: Sixth finish the channel, likewise
+say de: Im sechsten Schritt wird der Kanal genauso geschlichtet. | en: In the sixth step the channel is finished in the same way.
 caption de: Sechstens den Kanal schlichten, ebenso | en: Sixth finish the channel, likewise
 tree de: Fläche (1) | en: Surface (1)
 button 3D Profile
@@ -215,26 +215,26 @@ button Generate toolpaths (Ctrl+T)
 wait 5
 
 pace 1
-say de: Zur besseren Übersicht werden ab jetzt nur die Werkzeugwege gezeigt, die ausgewählt sind. | en: To keep the view clear, from now on show only the toolpaths that are selected
+say de: Zur besseren Übersicht werden ab jetzt nur die Werkzeugwege gezeigt, die ausgewählt sind. | en: To keep the view clear, only the toolpaths that are selected are shown from now on.
 caption de: Der Übersicht wegen ab jetzt nur die Werkzeugwege zeigen, die ausgewählt sind | en: To keep the view clear, from now on show only the toolpaths that are selected
 tree Untitled
 property ToolpathVisibility SelectedOnly
 
-say de: Nun die zweite Aufspannung. Für die Unterseite entsteht ein neues Teil. | en: The second setup: a new part for the underside
+say de: Nun die zweite Aufspannung. Für die Unterseite entsteht ein neues Teil. | en: Now the second setup. The underside gets a new part.
 caption de: Die zweite Aufspannung: ein neues Teil für die Unterseite | en: The second setup: a new part for the underside
 menu Machining > New Part
 property Name de: Unterseite (gewendet) | en: Underside (turned over)
-say de: Das Werkstück wird um die X-Achse gewendet und am fertigen Rohr gespannt, am besten mit einem Dorn darin. | en: The workpiece is turned over about the X axis and clamped at the finished tube, best with a mandrel in it
+say de: Das Werkstück wird um die X-Achse gewendet und am fertigen Rohr gespannt, am besten mit einem Dorn darin. | en: The workpiece is turned over about the X axis and clamped at the finished tube, best with a mandrel in it.
 caption de: Gewendet um X und am fertigen Rohr gespannt, am besten mit einem Dorn darin | en: Turned over about X and clamped at the finished tube, best with a mandrel in it
 tree de: Fläche (1) | en: Surface (1)
 menu Machining > Trochoidal 3D Rough
 property Name de: Unten planen und schruppen | en: Face and rough the underside
 property ToolNumber 1
 property ToolDiameter 6
-say de: Die Einstellung Rückseite dreht das Modell für diese Bearbeitung um. Z null ist jetzt die Unterseite. | en: Back Face turns the model over for this operation, Z 0 is now the underside
+say de: Die Einstellung Rückseite dreht das Modell für diese Bearbeitung um. Z null ist jetzt die Unterseite. | en: The setting Back Face turns the model over for this operation. Z zero is now the underside.
 caption de: Rückseite dreht das Modell für diese Bearbeitung um, Z 0 ist jetzt die Unterseite | en: Back Face turns the model over for this operation, Z 0 is now the underside
 property BackFace true
-say de: Auto nimmt die Oberfläche des gewendeten Rohteils, das sind acht Millimeter. | en: Auto takes the surface of the stock as it lies now: 8 mm
+say de: Auto nimmt die Oberfläche des gewendeten Rohteils, das sind acht Millimeter. | en: Auto takes the surface of the turned stock, which is 8 millimeters.
 caption de: Auto nimmt die Oberfläche des gewendeten Rohteils: 8 mm | en: Auto takes the surface of the stock as it lies now: 8 mm
 property StockSurface auto
 property ClearancePlane 13
@@ -245,7 +245,7 @@ property RoughingClearance 0.3
 property BoundaryMethod Stock
 
 pace 0.6
-say de: Jetzt wird der Kanal von unten geschruppt, begrenzt durch das Rechteck. | en: Rough the channel from below, limited by the rectangle
+say de: Jetzt wird der Kanal von unten geschruppt, begrenzt durch das Rechteck. | en: Now the channel is roughed from below, limited by the rectangle.
 caption de: Den Kanal von unten schruppen, begrenzt durch das Rechteck | en: Rough the channel from below, limited by the rectangle
 tree de: Fläche (1) | en: Surface (1)
 button 3D Profile
@@ -263,7 +263,7 @@ property RoughingClearance 0.3
 property BoundaryMethod SelectedShapes
 property BoundaryShapes 7
 
-say de: Danach werden der Kanal und der äußere Hinterschnitt zusammen geschlichtet. | en: Finish the channel and the undercut outside together
+say de: Danach werden der Kanal und der äußere Hinterschnitt zusammen geschlichtet. | en: Then the channel and the undercut on the outside are finished together.
 caption de: Den Kanal und den Hinterschnitt außen zusammen schlichten | en: Finish the channel and the undercut outside together
 tree de: Fläche (1) | en: Surface (1)
 button 3D Profile
@@ -281,7 +281,7 @@ property Profile3DMethod WaterlineFinish
 property BoundaryMethod BoundingBox
 property BoundaryMargin 5
 
-say de: Zuletzt kommen die beiden Löcher mit zweieinhalb Millimetern. Hier ist die Fläche zum Anbohren eben. | en: Last the two holes, 2.5 mm: here the face to start the drill on is flat
+say de: Zuletzt kommen die beiden Löcher mit zweieinhalb Millimetern. Hier ist die Fläche zum Anbohren eben. | en: Last come the two holes, with 2.5 millimeters. Here the face to start the drill on is flat.
 caption de: Zuletzt die beiden Löcher, 2,5 mm: hier ist die Fläche zum Anbohren eben | en: Last the two holes, 2.5 mm: here the face to start the drill on is flat
 tree de: Kreis (5) | en: Circle (5)
 tree+ de: Kreis (6) | en: Circle (6)
@@ -298,21 +298,21 @@ button Generate toolpaths (Ctrl+T)
 wait 5
 pace 1.1
 tree de: Unterseite (gewendet) | en: Underside (turned over)
-say de: Die Wege liegen so, wie das Teil dann in der Maschine liegt. Z null ist die Unterseite. | en: Its toolpaths lie as the part then lies in the machine: Z 0 is the underside
+say de: Die Wege liegen so, wie das Teil dann in der Maschine liegt. Z null ist die Unterseite. | en: The toolpaths lie the way the part then lies in the machine. Z zero is the underside.
 caption de: Ihre Wege liegen so, wie das Teil dann in der Maschine liegt: Z 0 ist die Unterseite | en: Its toolpaths lie as the part then lies in the machine: Z 0 is the underside
-say de: In den Meldungen stehen die Zeiten, für jedes Teil und zusammen. | en: The messages give the times: of each part and of both together
+say de: In den Meldungen stehen die Zeiten, für jedes Teil und zusammen. | en: The messages give the times, for each part and for both together.
 caption de: Unter den Meldungen stehen die Zeiten: je Teil und zusammen | en: The messages give the times: of each part and of both together
 highlight messages
 wait 1.5
 highlight none
-say de: Die Zeichnung bekommt noch ihren Namen. | en: The drawing gets its name
+say de: Die Zeichnung bekommt noch ihren Namen. | en: The drawing gets its name.
 caption de: Die Zeichnung bekommt noch ihren Namen | en: The drawing gets its name
 tree Untitled
 property Name de: Auspuffadapter | en: Exhaust adapter
 property ToolpathVisibility All
 save part.cb
 
-say de: Die Simulation zeigt beide Aufspannungen an einem Rohteil. | en: The simulation shows both setups on one stock
+say de: Die Simulation zeigt beide Aufspannungen an einem Rohteil. | en: The simulation shows both setups on one stock.
 caption de: Die Simulation zeigt beide Aufspannungen an einem Rohteil | en: The simulation shows both setups on one stock
 tree de: Bearbeitung | en: Machining
 button 3D simulation (Ctrl+Shift+T)
@@ -320,7 +320,7 @@ simresolution Fine
 wait 9
 rotate 120,0
 rotate -120,0
-say de: Von unten ist zu sehen, dass der Kanal, der Hinterschnitt und die Löcher frei sind. | en: From below: the channel, the undercut and the holes are clear
+say de: Von unten ist zu sehen, dass der Kanal, der Hinterschnitt und die Löcher frei sind. | en: Seen from below, the channel, the undercut and the holes are clear.
 caption de: Von unten: der Kanal, der Hinterschnitt und die Löcher sind frei | en: From below: the channel, the undercut and the holes are clear
 rotate 0,-150
 wait 1
@@ -328,11 +328,11 @@ rotate 100,0
 wait 2
 close
 
-say de: Der G-Code wird für jedes Teil einzeln erzeugt, denn dazwischen wird gewendet. Das geht mit einem Rechtsklick auf das Teil. | en: Produce the G-code of each part by itself, as the workpiece is turned over in between: right-click the part
+say de: Der G-Code wird für jedes Teil einzeln erzeugt, denn dazwischen wird gewendet. Das geht mit einem Rechtsklick auf das Teil. | en: The G-code is produced for each part by itself, because the workpiece is turned over in between. A right-click on the part does that.
 caption de: Den G-Code für jedes Teil einzeln erzeugen, denn dazwischen wird gewendet: Rechtsklick auf das Teil | en: Produce the G-code of each part by itself, as the workpiece is turned over in between: right-click the part
 tree de: Oberseite | en: Top side
 gcode part
 wait 2.5
 close
-say de: Vorher werden noch Vorschub und Drehzahl an Maschine und Material angepasst. | en: Before that, adapt feedrates and spindle speed to your machine and material
+say de: Vorher werden noch Vorschub und Drehzahl an Maschine und Material angepasst. | en: Before that, the feedrates and the spindle speed are adapted to the machine and the material.
 caption de: Vorschub und Drehzahl vorher an Maschine und Material anpassen | en: Before that, adapt feedrates and spindle speed to your machine and material

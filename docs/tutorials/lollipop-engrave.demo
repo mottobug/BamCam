@@ -11,58 +11,58 @@ pace 1.4
 open ../../examples_to_test/Lollipop (video).cb
 axis ISO
 zoom
-say de: In die senkrechte Seite dieser Dose soll eine Welle graviert werden. | en: A wave is to be engraved into the vertical side of this box
+say de: In die senkrechte Seite dieser Dose soll eine Welle graviert werden. | en: A wave is to be engraved into the vertical side of this box.
 caption de: Eine Welle soll in die senkrechte Seite dieser Dose graviert werden | en: A wave is to be engraved into the vertical side of this box
 wait 0.5
-say de: Dafür eignet sich ein Lollipop-Fräser, eine Kugel an einem dünnen Hals. Er graviert mit der Seite der Kugel. | en: A lollipop cutter, a ball on a thin neck, engraves with the side of the ball
+say de: Dafür eignet sich ein Lollipop-Fräser, eine Kugel an einem dünnen Hals. Er graviert mit der Seite der Kugel. | en: A lollipop cutter can do that. It is a ball on a thin neck, and it engraves with the side of the ball.
 caption de: Ein Lollipop-Fräser, eine Kugel an einem dünnen Hals, graviert mit der Seite der Kugel | en: A lollipop cutter, a ball on a thin neck, engraves with the side of the ball
 wait 0.5
 axis XY
 zoom
-say de: Die Linie ist so gezeichnet, wie sie von vorn auf der Dose zu sehen ist. X läuft quer, und Y ist die Höhe. | en: The line is drawn in the drawing as the box is seen from the front: X across, Y as the height
+say de: Die Linie ist so gezeichnet, wie sie von vorn auf der Dose zu sehen ist. X läuft quer, und Y ist die Höhe. | en: The line is drawn the way the box is seen from the front. X runs across, and Y is the height.
 caption de: Die Linie ist in der Zeichnung so gezeichnet, wie man die Dose von vorn sieht: X quer, Y als Höhe | en: The line is drawn in the drawing as the box is seen from the front: X across, Y as the height
 wait 1.5
 axis ISO
 zoom
 
-say de: Dose und Linie werden ausgewählt. Dann geht es im Menü Bearbeitung zur 3D-Gravur mit dem Lollipop-Fräser. | en: Select the box and the line, then Machining, 3D Engrave (Lollipop)
+say de: Dose und Linie werden ausgewählt. Dann geht es im Menü Bearbeitung zur 3D-Gravur mit dem Lollipop-Fräser. | en: The box and the line are selected. Then 3D Engrave with the lollipop cutter is chosen in the Machining menu.
 caption de: Dose und Linie auswählen, dann Bearbeitung, 3D-Gravur (Lollipop) | en: Select the box and the line, then Machining, 3D Engrave (Lollipop)
 menu Edit > Select All
 menu de: Bearbeitung > 3D-Gravur (Lollipop) | en: Machining > 3D Engrave (Lollipop)
 wait 0.5
-say de: Die Kugel hat drei Millimeter, und die Linie wird von vorn auf die Dose gelegt. | en: The ball is 3 mm, the line is laid onto the box from the front
+say de: Die Kugel hat drei Millimeter, und die Linie wird von vorn auf die Dose gelegt. | en: The ball is 3 millimeters, and the line is laid onto the box from the front.
 caption de: Die Kugel hat 3 mm, die Linie wird von vorn auf die Dose gelegt | en: The ball is 3 mm, the line is laid onto the box from the front
 property ToolDiameter 3
 property ClearancePlane 25
 property Direction Front
-say de: Graviert wird null Komma drei Millimeter tief, senkrecht zur Oberfläche gemessen. | en: It engraves 0.3 millimeters deep, measured square to the surface
+say de: Graviert wird null Komma drei Millimeter tief, senkrecht zur Oberfläche gemessen. | en: It engraves 0.3 millimeters deep, measured square to the surface.
 caption de: Graviert wird 0,3 mm tief, senkrecht zur Oberfläche gemessen | en: It engraves 0.3 mm deep, measured square to the surface
 property EngraveDepth 0.3
-say de: Der Hals ist zwei Millimeter dick und acht Millimeter lang. Darüber sitzt ein Schaft von sechs Millimetern. | en: A neck of 2 mm, 8 mm long, above it a shank of 6 mm
+say de: Der Hals ist zwei Millimeter dick und acht Millimeter lang. Darüber sitzt ein Schaft von sechs Millimetern. | en: The neck is 2 millimeters thick and 8 millimeters long. Above it is a shank of 6 millimeters.
 caption de: Ein Hals von 2 mm, 8 mm lang, darüber ein Schaft von 6 mm | en: A neck of 2 mm, 8 mm long, above it a shank of 6 mm
 property NeckDiameter 2
 property NeckLength 8
 property ShankDiameter 6
 
-say de: Jetzt werden die Werkzeugwege erzeugt. | en: Generate the toolpaths
+say de: Jetzt werden die Werkzeugwege erzeugt. | en: Now the toolpaths are generated.
 caption de: Werkzeugwege erzeugen | en: Generate the toolpaths
 button Generate toolpaths (Ctrl+T)
 wait 1.5
 highlight messages
-say de: BamCam prüft Kugel, Hals und Schaft. Unten an der Welle würde der Schaft an die Dose stoßen. | en: BamCam checks the ball, the neck and the shank: low on the wave the shank would hit the box
+say de: BamCam prüft Kugel, Hals und Schaft. Unten an der Welle würde der Schaft an die Dose stoßen. | en: BamCam checks the ball, the neck and the shank. Low on the wave, the shank would hit the box.
 caption de: BamCam prüft Kugel, Hals und Schaft: unten an der Welle würde der Schaft an die Dose stoßen | en: BamCam checks the ball, the neck and the shank: low on the wave the shank would hit the box
 wait 1
-say de: Diese Punkte lässt es aus und meldet, wie viele es sind. | en: It leaves those points out and says how many
+say de: Diese Punkte lässt es aus und meldet, wie viele es sind. | en: It leaves those points out, and says how many there are.
 caption de: Diese Punkte lässt es aus und sagt, wie viele | en: It leaves those points out and says how many
 wait 1
 highlight none
 
-say de: Mit einem längeren Hals reicht der Schaft über die Dose hinaus. | en: With a longer neck the shank reaches over the box
+say de: Mit einem längeren Hals reicht der Schaft über die Dose hinaus. | en: With a longer neck, the shank reaches over the box.
 caption de: Mit einem längeren Hals reicht der Schaft über die Dose | en: With a longer neck the shank reaches over the box
 property NeckLength 14
 button Generate toolpaths (Ctrl+T)
 wait 1.5
-say de: Jetzt folgt die Kugel der ganzen Welle auf der senkrechten Wand. | en: Now the ball follows the whole wave on the vertical wall
+say de: Jetzt folgt die Kugel der ganzen Welle auf der senkrechten Wand. | en: Now the ball follows the whole wave on the vertical wall.
 caption de: Jetzt folgt die Kugel der ganzen Welle auf der senkrechten Wand | en: Now the ball follows the whole wave on the vertical wall
 wait 1
 axis XZ
@@ -70,9 +70,9 @@ zoom
 wait 1.5
 axis ISO
 zoom
-say de: Unter kleinen Überhängen fährt das Werkzeug erst seitlich weg und dann nach oben. | en: Under small overhangs the tool first moves away sideways before it goes up
+say de: Unter kleinen Überhängen fährt das Werkzeug erst seitlich weg und dann nach oben. | en: Under small overhangs, the tool moves away sideways first, and then goes up.
 caption de: Unter kleinen Überhängen fährt das Werkzeug erst seitlich weg, bevor es nach oben geht | en: Under small overhangs the tool first moves away sideways before it goes up
 wait 1.5
-say de: Graviert werden kann auch aus anderen Richtungen, nämlich von oben, von hinten, von links und von rechts. | en: More directions: from above, the back, the left and the right
+say de: Graviert werden kann auch aus anderen Richtungen, nämlich von oben, von hinten, von links und von rechts. | en: Engraving works from other directions too, from above, from the back, from the left and from the right.
 caption de: Mehr Richtungen: von oben, hinten, links und rechts | en: More directions: from above, the back, the left and the right
 wait 1.5

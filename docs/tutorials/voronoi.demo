@@ -11,46 +11,46 @@ pace 1.4
 
 open ../../examples_to_test/Voronoi (video).cb
 zoom
-say de: Das Community-Plugin Voronoi-Muster von Geoffrey Roy füllt eine geschlossene Form mit Zellen. | en: The community plugin Voronoi Pattern by Geoffrey Roy fills a closed shape with cells
+say de: Das Community-Plugin Voronoi-Muster von Geoffrey Roy füllt eine geschlossene Form mit Zellen. | en: The community plugin Voronoi Pattern by Geoffrey Roy fills a closed shape with cells.
 caption de: Das Community-Plugin Voronoi-Muster von Geoffrey Roy füllt eine geschlossene Form mit Zellen | en: The community plugin Voronoi Pattern by Geoffrey Roy fills a closed shape with cells
 wait 0.5
-say de: Hier ist es eine Platte von 120 mal 80 Millimetern mit runden Ecken. Sie wird ausgewählt. | en: Here a panel of 120 by 80 millimeters with rounded corners: select it
+say de: Hier ist es eine Platte von 120 mal 80 Millimetern mit runden Ecken. Sie wird ausgewählt. | en: Here it is a panel of 120 by 80 millimeters with rounded corners. It is selected.
 caption de: Hier eine Platte von 120 mal 80 mm mit runden Ecken: sie auswählen | en: Here a panel of 120 by 80 mm with rounded corners: select it
 click 60,0
 wait 0.5
 
-say de: Dann geht es über Plugins zum Voronoi-Muster. Es öffnet sich ein Fenster mit den Werten und einer Vorschau. | en: Then Plugins, Voronoi Pattern: a window with the values and a preview
+say de: Dann geht es über Plugins zum Voronoi-Muster. Es öffnet sich ein Fenster mit den Werten und einer Vorschau. | en: Then Voronoi Pattern is chosen in the Plugins menu. It opens a window with the values and a preview.
 caption de: Dann Plugins, Voronoi-Muster: ein Fenster mit den Werten und einer Vorschau | en: Then Plugins, Voronoi Pattern: a window with the values and a preview
 menu de: Plugins > Voronoi-Muster... | en: Plugins > Voronoi Pattern...
 wait 0.5
-say de: Die Ausgangspunkte liegen auf einem Sechseckraster, 14 Millimeter auseinander. | en: The seed points lie on a hexagonal grid, 14 millimeters apart
+say de: Die Ausgangspunkte liegen auf einem Sechseckraster, 14 Millimeter auseinander. | en: The seed points lie on a hexagonal grid, 14 millimeters apart.
 caption de: Die Ausgangspunkte liegen auf einem Sechseckraster, 14 mm auseinander | en: The seed points lie on a hexagonal grid, 14 mm apart
 value Grid Hexagonal
 value Spacing 14
-say de: Ohne Zufallsversatz entstehen regelmäßige Waben. | en: Without perturbation they make a regular honeycomb
+say de: Ohne Zufallsversatz entstehen regelmäßige Waben. | en: Without perturbation, they make a regular honeycomb.
 caption de: Ohne Zufallsversatz entstehen regelmäßige Waben | en: Without perturbation they make a regular honeycomb
 value Perturbation 0
 wait 1
-say de: Mit Zufallsversatz werden die Zellen unregelmäßig, wie gewachsen. | en: With perturbation the cells become irregular, as if grown
+say de: Mit Zufallsversatz werden die Zellen unregelmäßig, wie gewachsen. | en: With perturbation, the cells become irregular, as if they had grown.
 caption de: Mit Zufallsversatz werden die Zellen unregelmäßig, wie gewachsen | en: With perturbation the cells become irregular, as if grown
 value Perturbation 0.6
 value Seed 7
 wait 1
-say de: Mit einer Stegbreite von drei Millimetern werden die Zellen zu Taschen, mit Stegen dazwischen. | en: With a border thickness of 3 millimeters the cells become pockets with walls between them
+say de: Mit einer Stegbreite von drei Millimetern werden die Zellen zu Taschen, mit Stegen dazwischen. | en: With a border thickness of 3 millimeters, the cells become pockets with walls between them.
 caption de: Mit einer Stegbreite von 3 mm werden die Zellen zu Taschen mit Stegen dazwischen | en: With a border thickness of 3 mm the cells become pockets with walls between them
 value Thickness 3
-say de: Zu kleine Zellen am Rand lässt die Mindestgröße weg. | en: The minimum size leaves out cells at the edge that are too small
+say de: Zu kleine Zellen am Rand lässt die Mindestgröße weg. | en: The minimum size leaves out cells at the edge that are too small.
 caption de: Zu kleine Zellen am Rand lässt die Mindestgröße weg | en: The minimum size leaves out cells at the edge that are too small
 value MinimumSize 5
 wait 0.5
 ok
 zoom
 highlight tree
-say de: Die Zellen liegen auf einem neuen Layer und sind schon ausgewählt. | en: The cells are on a new layer and selected
+say de: Die Zellen liegen auf einem neuen Layer und sind schon ausgewählt. | en: The cells are on a new layer, and are already selected.
 caption de: Die Zellen liegen auf einer neuen Ebene und sind ausgewählt | en: The cells are on a new layer and selected
 wait 1
 highlight none
-say de: Daraus wird gleich eine Tasche, über das Menü Bearbeitung, mit einem Fräser von drei Millimetern und drei Millimeter tief. | en: Make a pocket of them right away: Machining, Pocket, with a 3 millimeter tool, 3 millimeters deep
+say de: Daraus wird gleich eine Tasche, über das Menü Bearbeitung, mit einem Fräser von drei Millimetern und drei Millimeter tief. | en: They are made into a pocket right away, in the Machining menu, with a 3 millimeter tool and 3 millimeters deep.
 caption de: Gleich eine Tasche daraus: Bearbeitung, Tasche, mit einem 3-mm-Fräser, 3 mm tief | en: Make a pocket of them right away: Machining, Pocket, with a 3 mm tool, 3 mm deep
 menu Machining > Pocket
 property ToolDiameter 3
@@ -59,11 +59,11 @@ property DepthIncrement 1.5
 button Generate toolpaths (Ctrl+T)
 wait 1.5
 
-say de: Die Simulation zeigt die Platte mit den Waben. | en: The simulation shows the panel with the honeycomb
+say de: Die Simulation zeigt die Platte mit den Waben. | en: The simulation shows the panel with the honeycomb.
 caption de: Die Simulation zeigt die Platte mit den Waben | en: The simulation shows the panel with the honeycomb
 button 3D simulation (Ctrl+Shift+T)
 wait 10
 close
-say de: Jeder Lauf legt einen neuen Layer an. Steht der Zufallsstartwert auf null, wird jedes Muster anders. | en: Each run makes a new layer; with random seed 0 every pattern is different
+say de: Jeder Lauf legt einen neuen Layer an. Steht der Zufallsstartwert auf null, wird jedes Muster anders. | en: Each run makes a new layer. When the random seed is zero, every pattern is different.
 caption de: Jeder Lauf legt eine neue Ebene an; mit Zufallsstartwert 0 wird jedes Muster anders | en: Each run makes a new layer; with random seed 0 every pattern is different
 wait 1.5

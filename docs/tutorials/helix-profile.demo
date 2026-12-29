@@ -8,57 +8,57 @@ fps 25
 pace 1.4
 
 open ../../examples/Helix profile.cb
-say de: Mit dem Helix-Profil lassen sich Schalen, Kuppeln und andere Drehkörper fräsen, und zwar mit einem Kugelfräser. | en: The helix profile mills bowls, domes and other bodies of revolution, with a ball nose tool
+say de: Mit dem Helix-Profil lassen sich Schalen, Kuppeln und andere Drehkörper fräsen, und zwar mit einem Kugelfräser. | en: The helix profile mills bowls, domes and other bodies of revolution, with a ball nose tool.
 caption de: Mit dem Helix-Profil fräst man Schalen, Kuppeln und andere Drehkörper, mit einem Kugelfräser | en: The helix profile mills bowls, domes and other bodies of revolution, with a ball nose tool
 wait 0.5
 
 highlight drawing
-say de: Gezeichnet wird nur das Profil, vom Ursprung aus. X ist der Radius, und Y ist die Höhe. | en: Only the profile is drawn, from the origin: X is the radius, Y the height
+say de: Gezeichnet wird nur das Profil, vom Ursprung aus. X ist der Radius, und Y ist die Höhe. | en: Only the profile is drawn, starting at the origin. X is the radius, and Y is the height.
 caption de: Gezeichnet wird nur das Profil, vom Ursprung aus: X ist der Radius, Y die Höhe | en: Only the profile is drawn, from the origin: X is the radius, Y the height
 wait 0.5
-say de: Hier ist es eine S-förmige Linie, vom Boden der Schale bis zu ihrem Rand. | en: Here an S-shaped wall, from the bottom of the bowl out to its rim
+say de: Hier ist es eine S-förmige Linie, vom Boden der Schale bis zu ihrem Rand. | en: Here it is an S-shaped wall, from the bottom of the bowl out to its rim.
 caption de: Hier ein S-förmiger Rand, vom Boden der Schale bis zu ihrem Rand | en: Here an S-shaped wall, from the bottom of the bowl out to its rim
 wait 0.8
 highlight none
 
-say de: Im Menü Bearbeitung steht das Helix-Profil. Zuerst kommt das Schruppen. | en: Machining, Helix Profile: first the roughing
+say de: Im Menü Bearbeitung steht das Helix-Profil. Zuerst kommt das Schruppen. | en: Helix Profile is in the Machining menu. Roughing comes first.
 caption de: Bearbeitung, Helix-Profil: zuerst das Schruppen | en: Machining, Helix Profile: first the roughing
 tree Bowl roughing
 highlight properties
-say de: Der Mittelpunkt legt fest, wo die Schale im Rohteil entsteht. | en: The centre says where in the stock the bowl is made
+say de: Der Mittelpunkt legt fest, wo die Schale im Rohteil entsteht. | en: The centre says where in the stock the bowl is made.
 caption de: Der Mittelpunkt legt fest, wo die Schale im Rohteil entsteht | en: The centre says where in the stock the bowl is made
 wait 0.8
-say de: Geschruppt wird Ebene für Ebene, je drei Millimeter tief. Ein halber Millimeter bleibt als Aufmaß stehen. | en: Roughing: level by level, 3 mm deep, keeping 0.5 mm off the surface
+say de: Geschruppt wird Ebene für Ebene, je drei Millimeter tief. Ein halber Millimeter bleibt als Aufmaß stehen. | en: Roughing goes level by level, 3 millimeters deep, and leaves half a millimeter on the surface.
 caption de: Schruppen: Ebene für Ebene, 3 mm tief, mit 0,5 mm Aufmaß zur Oberfläche | en: Roughing: level by level, 3 mm deep, keeping 0.5 mm off the surface
 wait 1
 highlight none
 
-say de: Danach folgt das Schlichten mit einem kleineren Kugelfräser. | en: Then the finishing with a smaller ball nose tool
+say de: Danach folgt das Schlichten mit einem kleineren Kugelfräser. | en: Then comes the finishing, with a smaller ball nose tool.
 caption de: Dann das Schlichten mit einem kleineren Kugelfräser | en: Then the finishing with a smaller ball nose tool
 tree Bowl finishing, one helix
 highlight properties
-say de: Er fährt eine einzige, durchgehende Helix entlang des Profils, ohne Sprünge zwischen den Bahnen. | en: One continuous helix along the profile, without steps between the passes
+say de: Er fährt eine einzige, durchgehende Helix entlang des Profils, ohne Sprünge zwischen den Bahnen. | en: It runs along the profile in one continuous helix, without steps between the passes.
 caption de: Eine einzige durchgehende Helix entlang des Profils, ohne Sprünge zwischen den Bahnen | en: One continuous helix along the profile, without steps between the passes
 wait 1
 highlight none
 
-say de: Jetzt werden die Werkzeugwege erzeugt. | en: Generate the toolpaths
+say de: Jetzt werden die Werkzeugwege erzeugt. | en: Now the toolpaths are generated.
 caption de: Werkzeugwege erzeugen | en: Generate the toolpaths
 button Generate toolpaths (Ctrl+T)
 wait 1.5
 axis ISO
 zoom
-say de: Schräg von oben ist die Spirale gut zu sehen, die dem Profil folgt. | en: At an angle from above, the spiral that follows the profile
+say de: Schräg von oben ist die Spirale gut zu sehen, die dem Profil folgt. | en: At an angle from above, the spiral that follows the profile is easy to see.
 caption de: Schräg von oben sieht man die Spirale, die dem Profil folgt | en: At an angle from above, the spiral that follows the profile
 wait 2
 
 tree Bowl
-say de: Die Simulation zeigt das ganze Teil. Erst wird es geschruppt, dann glatt geschlichtet. | en: The simulation of the whole part: roughed first, then finished smooth
+say de: Die Simulation zeigt das ganze Teil. Erst wird es geschruppt, dann glatt geschlichtet. | en: The simulation shows the whole part. It is roughed first, and then finished smooth.
 caption de: Die Simulation des ganzen Teils: erst geschruppt, dann glatt geschlichtet | en: The simulation of the whole part: roughed first, then finished smooth
 button 3D simulation (Ctrl+Shift+T)
 wait 10
 close
 
-say de: Fertig. Die Schale ist bereit für den G-Code. | en: Done: the bowl is ready for the G-code
+say de: Fertig. Die Schale ist bereit für den G-Code. | en: Done. The bowl is ready for the G-code.
 caption de: Fertig: die Schale ist bereit für den G-Code | en: Done: the bowl is ready for the G-code
 wait 1.5

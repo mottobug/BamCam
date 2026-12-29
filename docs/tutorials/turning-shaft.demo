@@ -8,41 +8,41 @@ fps 25
 pace 1.4
 
 open ../../examples_to_test/Shaft (turning).cb
-say de: In diesem Video geht es um das Drehen mit BamCam, am Beispiel einer Welle. | en: Turning with BamCam, with a shaft as the example
+say de: In diesem Video geht es um das Drehen mit BamCam, am Beispiel einer Welle. | en: This video is about turning with BamCam, with a shaft as the example.
 caption de: Drehen mit BamCam, am Beispiel einer Welle | en: Turning with BamCam, with a shaft as the example
 wait 0.5
 
 highlight drawing
-say de: Gezeichnet wird nur die halbe Kontur, auf einer Seite der Drehachse. | en: Only half of the outline is drawn, on one side of the axis of rotation
+say de: Gezeichnet wird nur die halbe Kontur, auf einer Seite der Drehachse. | en: Only half of the outline is drawn, on one side of the axis of rotation.
 caption de: Gezeichnet wird nur die halbe Kontur, auf einer Seite der Drehachse | en: Only half of the outline is drawn, on one side of the axis of rotation
 wait 0.5
-say de: Die Drehachse ist die X-Achse der Zeichnung. Das Rohteil ist der orange Zylinder. | en: The axis of rotation is the X axis of the drawing, the stock is the cylinder in orange
+say de: Die Drehachse ist die X-Achse der Zeichnung. Das Rohteil ist der orange Zylinder. | en: The axis of rotation is the X axis of the drawing. The stock is the orange cylinder.
 caption de: Die Drehachse ist die X-Achse der Zeichnung, das Rohteil ist der Zylinder in Orange | en: The axis of rotation is the X axis of the drawing, the stock is the cylinder in orange
 wait 0.5
 highlight none
 
 highlight tree
-say de: Es gibt fünf Bearbeitungen, nämlich Plandrehen, Längsdrehen, Freistich, Gewinde und Zentrierbohrung. | en: Five operations: facing, turning, a relief groove, a thread and a centre hole
+say de: Es gibt fünf Bearbeitungen, nämlich Plandrehen, Längsdrehen, Freistich, Gewinde und Zentrierbohrung. | en: There are five operations, facing, turning, a relief groove, a thread and a centre hole.
 caption de: Fünf Bearbeitungen: plandrehen, längsdrehen, Freistich, Gewinde und Zentrierbohrung | en: Five operations: facing, turning, a relief groove, a thread and a centre hole
 wait 0.8
 highlight none
 
-say de: Jetzt werden die Werkzeugwege erzeugt. | en: Generate the toolpaths
+say de: Jetzt werden die Werkzeugwege erzeugt. | en: Now the toolpaths are generated.
 caption de: Werkzeugwege erzeugen | en: Generate the toolpaths
 button Generate toolpaths (Ctrl+T)
 wait 1.5
 zoom
 
-say de: Blau sind die Schnitte des Drehmeißels, rot gestrichelt die Eilgänge. | en: In blue the cuts of the tool, dashed red the rapid moves
+say de: Blau sind die Schnitte des Drehmeißels, rot gestrichelt die Eilgänge. | en: The cuts of the tool are blue, and the rapid moves are dashed red.
 caption de: Blau die Schnitte des Drehmeißels, rot gestrichelt die Eilgänge | en: In blue the cuts of the tool, dashed red the rapid moves
 wait 1.5
 
-say de: Die Drehsimulation zeigt das Werkstück nach jeder Bearbeitung. | en: The turning simulation shows the part after each operation
+say de: Die Drehsimulation zeigt das Werkstück nach jeder Bearbeitung. | en: The turning simulation shows the part after each operation.
 caption de: Die Drehsimulation zeigt das Werkstück nach jeder Bearbeitung | en: The turning simulation shows the part after each operation
 button 3D simulation (Ctrl+Shift+T)
 wait 5
 close
 
-say de: Wie die einzelnen Bearbeitungen eingestellt werden, zeigt das nächste Video. | en: How each operation is set up is shown in the next video
+say de: Wie die einzelnen Bearbeitungen eingestellt werden, zeigt das nächste Video. | en: The next video shows how each of these operations is set up.
 caption de: Wie die einzelnen Bearbeitungen eingestellt werden, zeigt das nächste Video | en: How each operation is set up is shown in the next video
 wait 1.5

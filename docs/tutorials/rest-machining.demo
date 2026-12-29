@@ -7,7 +7,7 @@ size 1280 720
 fps 25
 pace 1.4
 
-say de: Diese Tasche hat spitze Ecken und einen schmalen Schlitz von vier Millimetern. | en: A pocket with sharp corners and a slot only 4 mm wide
+say de: Diese Tasche hat spitze Ecken und einen schmalen Schlitz von vier Millimetern. | en: This pocket has sharp corners, and a narrow slot of 4 millimeters.
 caption de: Eine Tasche mit spitzen Ecken und einem 4 mm schmalen Schlitz | en: A pocket with sharp corners and a slot only 4 mm wide
 wait 0.5
 button Polyline
@@ -24,7 +24,7 @@ key Escape
 zoom
 wait 0.5
 
-say de: Ein Fräser mit sechs Millimetern räumt die Fläche schnell aus. | en: A 6 mm cutter clears the area quickly
+say de: Ein Fräser mit sechs Millimetern räumt die Fläche schnell aus. | en: A 6 millimeter cutter clears the area quickly.
 caption de: Ein 6-mm-Fräser räumt die Fläche schnell aus | en: A 6 mm cutter clears the area quickly
 button Pocket
 property ToolDiameter 6
@@ -33,13 +33,13 @@ property DepthIncrement 3
 button Generate toolpaths (Ctrl+T)
 wait 1
 
-say de: Aber er kommt nicht in die Ecken, und auch nicht in den Schlitz. | en: But it does not reach into the corners or the slot
+say de: Aber er kommt nicht in die Ecken, und auch nicht in den Schlitz. | en: But it does not reach into the corners, and not into the slot either.
 caption de: Aber er kommt nicht in die Ecken und nicht in den Schlitz | en: But it does not reach into the corners or the slot
 button 3D simulation (Ctrl+Shift+T)
 wait 4
 close
 
-say de: Deshalb bekommt dieselbe Kontur eine zweite Tasche, mit einem Fräser von zwei Millimetern. | en: A second pocket on the same outline, with a 2 mm cutter
+say de: Deshalb bekommt dieselbe Kontur eine zweite Tasche, mit einem Fräser von zwei Millimetern. | en: So the same outline gets a second pocket, with a 2 millimeter cutter.
 caption de: Eine zweite Tasche auf dieselbe Kontur, mit einem 2-mm-Fräser | en: A second pocket on the same outline, with a 2 mm cutter
 click 0,25
 button Pocket
@@ -47,23 +47,23 @@ property ToolDiameter 2
 property TargetDepth -3
 property DepthIncrement 3
 
-say de: Als vorheriger Werkzeugdurchmesser wird sechs eingetragen. Gefräst wird dann nur, was der große Fräser übrig gelassen hat. | en: Previous Tool Diameter 6: only what the 6 mm cutter left is cut
+say de: Als vorheriger Werkzeugdurchmesser wird sechs eingetragen. Gefräst wird dann nur, was der große Fräser übrig gelassen hat. | en: Previous Tool Diameter is set to 6. Then only what the large cutter has left is cut.
 caption de: Vorheriger Werkzeugdurchmesser 6: gefräst wird nur, was der 6-mm-Fräser übrig ließ | en: Previous Tool Diameter 6: only what the 6 mm cutter left is cut
 property PreviousToolDiameter 6
 button Generate toolpaths (Ctrl+T)
 wait 1.5
 
-say de: Das sind nur die Ecken und der Schlitz, statt noch einmal die ganze Fläche. | en: Only the corners and the slot, instead of the whole area again
+say de: Das sind nur die Ecken und der Schlitz, statt noch einmal die ganze Fläche. | en: That is just the corners and the slot, instead of the whole area again.
 caption de: Nur die Ecken und der Schlitz, statt die ganze Fläche noch einmal | en: Only the corners and the slot, instead of the whole area again
 wait 1.5
 
-say de: Die Simulation zeigt beide Taschen zusammen. Ecken und Schlitz sind jetzt frei. | en: The simulation of both pockets: the corners and the slot are clear now
+say de: Die Simulation zeigt beide Taschen zusammen. Ecken und Schlitz sind jetzt frei. | en: The simulation shows both pockets together. The corners and the slot are clear now.
 caption de: Die Simulation beider Taschen: Ecken und Schlitz sind jetzt frei | en: The simulation of both pockets: the corners and the slot are clear now
 tree Part1
 button 3D simulation (Ctrl+Shift+T)
 wait 5
 close
 
-say de: Noch ein Tipp. Wird die Bearbeitung dupliziert und dann ein kleineres Werkzeug gewählt, trägt BamCam den alten Durchmesser selbst ein. | en: Tip: duplicate the operation and choose a smaller tool, and the old diameter is filled in by itself
+say de: Noch ein Tipp. Wird die Bearbeitung dupliziert und dann ein kleineres Werkzeug gewählt, trägt BamCam den alten Durchmesser selbst ein. | en: One more tip. When the operation is duplicated and a smaller tool is chosen, BamCam fills in the old diameter by itself.
 caption de: Tipp: Operation duplizieren und ein kleineres Werkzeug wählen trägt den alten Durchmesser selbst ein | en: Tip: duplicate the operation and choose a smaller tool, and the old diameter is filled in by itself
 wait 2

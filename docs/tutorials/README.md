@@ -54,7 +54,7 @@ Windows BamCam opens (the 3D simulation) are recorded where they are over the ma
 
 ## The voice
 
-The sentences lie ready as sound files in [`speech`](speech), one folder per language (German so far), made once with
+The sentences lie ready as sound files in [`speech`](speech), one folder per language, made once with
 [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache 2.0) and listened to. The voices are made up: no real person was
 recorded. Each file is named after the text it speaks, so a changed sentence never keeps its old sound. After changing a
 script:
@@ -67,7 +67,7 @@ python docs/tutorials/speech/speak.py de            # speaks it (pip install qwe
 Listen to the new files: such a model sometimes swallows or adds a word; `--again "the sentence"` makes another attempt.
 Write whole sentences into the `say` lines, with decimal numbers in words for German (`null Komma drei Millimeter`): the
 ready sound files get the text as it is, without the replacements described above. A sentence without a sound file is
-spoken by [Piper](https://github.com/rhasspy/piper), as all English ones are.
+spoken by [Piper](https://github.com/rhasspy/piper).
 
 ## Recording one yourself
 

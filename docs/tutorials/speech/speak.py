@@ -71,7 +71,9 @@ def speak(language, texts, first_seed):
             best = None
             for seed in (first_seed, first_seed + 14, first_seed + 35):
                 torch.manual_seed(seed)
-                sounds, rate = model.generate_voice_clone(text=text, language=LANGUAGES[language], voice_clone_prompt=prompt)
+                # At most about twice the usual length (12.5 tokens a second): now and then the model finds no end.
+                sounds, rate = model.generate_voice_clone(text=text, language=LANGUAGES[language], voice_clone_prompt=prompt,
+                                                          max_new_tokens=int(12.5 * (len(text) / 16 * 2 + 3)))
                 x = sounds[0]
                 loud = np.where(abs(x) > 0.012)[0]
                 if not len(loud):
