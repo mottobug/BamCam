@@ -553,7 +553,9 @@ Everything can be undone with `Ctrl+Z`.
    compares the cut with the transformed surface. The properties show the transform in words, e.g. "Mirror Y".
 4. **Generate toolpaths** (`Ctrl+T`) and check them in the drawing; View ▸ Toolpath View Filter (`Ctrl+F`) steps
    through them. View ▸ Show Cut Widths fills the area the tool sweeps, in every view: a band as wide as the tool at
-   the depth of the pass, of a hole the disc at the bottom. The message window gives the estimated time of each operation, of each part when there are several
+   the depth of the pass, of a hole the disc at the bottom. If that hides too much of deep contours with many
+   passes, set *Cut Widths In* (Tools ▸ Options, Display) to *Top View Only*: they then show from above only, turned about
+   Z in any way and tilted a little too. The message window gives the estimated time of each operation, of each part when there are several
    (nested copies included), and of all together. Tool changes are not in it, and rapids count with 5000 units/min.
 5. **Choose the post processor** (Machining ▸ Post Processor, or the list *Post Processor* of the machining options
    in the drawing tree; it is saved in the drawing, so each file can have its own machine. Without a choice the default

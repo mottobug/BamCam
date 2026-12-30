@@ -55,6 +55,9 @@ public sealed class AppSettings
     [Category("Display"), DisplayName("Shade Surfaces"), Description("Show meshes as shaded surfaces instead of wireframes.")]
     public bool ShadeSurfaces { get; set; } = true;
     [Category("Display"), DisplayName("Show Nests")] public bool ShowNests { get; set; } = true;
+    [Category("Display"), DisplayName("Cut Widths In"),
+     Description("Where View > Show Cut Widths fills the area the tool sweeps. Every View: also at an angle. Top View Only: seen from above, turned about Z as you like and tilted up to about 10 degrees; at a steeper angle the paths of deep contours with many passes stay readable.")]
+    public CutWidthViews CutWidthViews { get; set; } = CutWidthViews.EveryView;
     [Category("Display"), DisplayName("Select Fade"), Description("Fade unselected objects while something is selected.")]
     public bool SelectFade { get; set; } = true;
     [Category("Display"), DisplayName("Holding Tab Drag Toolpath Refresh"), Description("Regenerate the toolpath while a holding tab is dragged.")]
@@ -325,6 +328,7 @@ public sealed class AppSettings
         v.SnapToObjects = SnapToPoints;
         v.ObjectSnapKinds = ObjectSnap;
         v.RotationMode = RotationMode;
+        v.CutWidthViews = CutWidthViews;
         v.Background = C(ViewBackColor);
         v.GridMinorColor = C(GridMinorColor);
         v.GridMajorColor = C(GridMajorColor);

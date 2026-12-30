@@ -19,6 +19,25 @@ public class SideViewDrawingTests
         Assert.Equal(edgeOn, view.SeesXYEdgeOn);
     }
 
+    /// <summary>
+    /// Cut widths in the top view only: the slightest rotation must not hide them, as it once did (cnc-aus-holz.at forum).
+    /// </summary>
+    [Theory]
+    [InlineData(0, 0, true)]
+    [InlineData(0.002, 0.002, true)]      // a tenth of a degree
+    [InlineData(2.5, 0, true)]            // turned about Z
+    [InlineData(-1, 0.16, true)]          // tilted 9°
+    [InlineData(0, 0.21, false)]          // 12°
+    [InlineData(0.6, -0.9, false)]        // isometric
+    [InlineData(0, Math.PI / 2, false)]   // front view
+    [InlineData(0, Math.PI, false)]       // from below
+    public void Nearly_from_above_counts_as_the_top_view(double yaw, double pitch, bool near)
+    {
+        var view = new ViewTransform();
+        view.SetRotation(yaw, pitch);
+        Assert.Equal(near, view.IsNearTopView);
+    }
+
     /// <summary>Cut widths are drawn through this matrix: it must match the view, also turned a little about Z (forum).</summary>
     [Theory]
     [InlineData(0, 0)]

@@ -1196,7 +1196,7 @@ public sealed partial class DrawingView : Control, IToolHost
     {
         var session = _session!;
         var doc = session.Document;
-        if (cutWidthsPass && !doc.ShowCutWidths) return;
+        if (cutWidthsPass && !(doc.ShowCutWidths && (Settings.CutWidthViews == CutWidthViews.EveryView || _view.IsNearTopView))) return;
 
         var a = (byte)Math.Clamp(Settings.Filter.Alpha * 255, 0, 255);
         var w = Settings.Filter.LineWidth;
@@ -1406,6 +1406,12 @@ public sealed partial class DrawingView : Control, IToolHost
 /// </summary>
 public enum RotationMode { AltLeft, LeftMiddle, LeftRight, MiddleDrag, RightDrag }
 
+/// <summary>
+/// The views the cut widths are drawn in: every one, or only (nearly) from above, where they do not hide the passes of a
+/// deep contour (wished for in the cnc-aus-holz.at forum).
+/// </summary>
+public enum CutWidthViews { EveryView, TopViewOnly }
+
 public sealed class ViewSettings
 {
     public bool ShowGrid { get; set; } = true;
@@ -1427,6 +1433,8 @@ public sealed class ViewSettings
     public SnapKinds ObjectSnapKinds { get; set; } = SnapKinds.All;
     /// <summary>Mouse buttons that rotate the view besides Alt + left drag (CamBam's Rotation Mode).</summary>
     public RotationMode RotationMode { get; set; } = RotationMode.AltLeft;
+    /// <summary>In which views the cut widths are drawn, when the drawing shows them.</summary>
+    public CutWidthViews CutWidthViews { get; set; } = CutWidthViews.EveryView;
     public bool SelectFade { get; set; } = true;
     /// <summary>Show nest copies while their Part is selected.</summary>
     public bool ShowNests { get; set; } = true;

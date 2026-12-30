@@ -28,6 +28,9 @@ public sealed class ViewTransform
 
     public bool IsTopView => Math.Abs(Yaw) < 1e-12 && Math.Abs(Pitch) < 1e-12;
 
+    /// <summary>Seen from above, turned about Z in any way and tilted by no more than about 10°.</summary>
+    public bool IsNearTopView => _r22 > 0.984;
+
     public void SetRotation(double yaw, double pitch)
     {
         Yaw = yaw;
