@@ -19,6 +19,23 @@ public partial class MainWindow
     /// <summary>Script texts run while editing (allowed for this session only; the final one is saved).</summary>
     private readonly HashSet<string> _triedScripts = [];
 
+    /// <summary>The texts of the script objects shown in the properties, before the value being edited changed.</summary>
+    private Dictionary<ScriptEntity, string> _scriptsBeforeEdit = [];
+
+    /// <summary>The drawing objects edited in the properties: the inspected one, or several selected together.</summary>
+    private List<Entity> EditedEntities() =>
+        Properties.SelectedObject is Entity first ? [first, .. Properties.OtherObjects.OfType<Entity>()] : [];
+
+    public static Dictionary<ScriptEntity, string> ScriptTexts(IEnumerable<Entity> entities) =>
+        entities.OfType<ScriptEntity>().ToDictionary(s => s, s => s.Script);
+
+    /// <summary>
+    /// The scripts whose text was changed by an edit: only those count as written by the user. A script object of which
+    /// something else was edited stays as it was, also refused.
+    /// </summary>
+    public static List<string> TypedScripts(IEnumerable<Entity> edited, IReadOnlyDictionary<ScriptEntity, string> before) =>
+        edited.OfType<ScriptEntity>().Where(s => before.TryGetValue(s, out var text) && text != s.Script).Select(s => s.Script).ToList();
+
     /// <summary>Remembers that the user allows this script text (written or confirmed by the user).</summary>
     private void AllowScript(string script)
     {

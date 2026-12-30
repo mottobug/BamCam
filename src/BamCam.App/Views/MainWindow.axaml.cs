@@ -81,6 +81,7 @@ public partial class MainWindow : Window
         object? activeEdited = null;
         Properties.ValueChanging += (_, _) =>
         {
+            _scriptsBeforeEdit = ScriptTexts(EditedEntities());
             activeEdited = _session.Document.IsActive(Properties.SelectedObject) ? Properties.SelectedObject : null;
             // Configuration edits are not part of the drawing's undo history.
             if (Properties.SelectedObject is not (AppSettings or Core.Cam.ToolDefinition or Core.Cam.PlasmaCutData or Core.Post.PostProcessorDefinition)) _session.BeginEdit();
@@ -256,12 +257,12 @@ public partial class MainWindow : Window
     /// <param name="quietTool">The tool of an operation was edited: its own message says what the tool values are.</param>
     private void OnPropertyEdited(bool quietTool = false)
     {
-        // The drawing objects edited: the inspected one, or several selected together.
-        var editedEntities = Properties.SelectedObject is Entity first ? Properties.OtherObjects.OfType<Entity>().Prepend(first).ToList() : [];
+        var editedEntities = EditedEntities();
+        // A script typed by the user in the properties may run; another property says nothing about the script.
+        foreach (var script in TypedScripts(editedEntities, _scriptsBeforeEdit)) AllowScript(script);
         foreach (var entity in editedEntities)
         {
             if (entity is TextEntity t) t.InvalidateOutlines();
-            if (entity is ScriptEntity edited) AllowScript(edited.Script); // typed by the user in the properties
             if (entity is ParametricEntity parametric) parametric.Invalidate();
         }
         // The operations edited together with it too.
