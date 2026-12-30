@@ -87,10 +87,10 @@ public partial class MainWindow
         if (FocusManager?.GetFocusedElement() is TreeView && DeleteTreeItem()) return;
         if (_session.Selection.Count == 0) return;
         var sel = Selected;
-        _session.Execute(T("Delete"), () =>
+        _session.Execute(T("Delete"), () => _session.Document.DeleteWithDimensions(() =>
         {
             foreach (var e in sel) _session.Document.RemoveEntity(e);
-        });
+        }));
         _session.ClearSelection();
     }
 

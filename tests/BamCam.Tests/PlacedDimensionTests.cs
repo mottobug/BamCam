@@ -146,6 +146,69 @@ public class PlacedDimensionTests
     }
 
     [Fact]
+    public void Deleting_an_object_deletes_its_dimensions_and_leaves_the_others()
+    {
+        // Issue 70: they stayed as "? 80" and had to be deleted one by one.
+        var (between, doc) = Place([Rect(), Circle(200, 0, 25)], (80, 0), (200, 0), (140, -30));
+        var rect = doc.AllEntities().OfType<RectEntity>().Single();
+        var circle = doc.AllEntities().OfType<CircleEntity>().Single();
+        DrawingDimension Dimension(Entity e, DrawingDimensionKind kind, params string[] keys)
+        {
+            var d = new DrawingDimension { Kind = kind };
+            d.Anchors.AddRange(keys.Select(k => DimensionAnchor.To(e, DimensionAnchor.PointsOf(e).First(p => p.Key == k))));
+            doc.Dimensions.Add(d);
+            return d;
+        }
+        Dimension(rect, DrawingDimensionKind.Distance, "v0", "v1");
+        var diameter = Dimension(circle, DrawingDimensionKind.Diameter, "c0");
+        // One that lost its object some other way, before: it is not this deletion's business.
+        var old = Dimension(circle, DrawingDimensionKind.Diameter, "c0");
+        old.Anchors[0].Entity = 999;
+        old.Anchors[0].At = new Point2(-500, -500);
+        doc.NotifyChanged();
+        Assert.True(old.Lost);
+        Assert.False(between.Lost);
+
+        doc.DeleteWithDimensions(() => doc.RemoveEntity(rect));
+
+        Assert.Equal([diameter, old], doc.Dimensions);
+    }
+
+    [Fact]
+    public void Deleting_a_layer_deletes_the_dimensions_of_its_objects()
+    {
+        var (_, doc) = Place([Rect()], (25, 0), (40, -20));
+        doc.Layers.Add(new Layer("Other"));
+        doc.DeleteWithDimensions(() => doc.Layers.RemoveAt(0));
+        Assert.Empty(doc.Dimensions);
+    }
+
+    [Fact]
+    public void Deleted_with_an_equal_object_in_its_place_the_dimension_holds_on_to_that()
+    {
+        var (d, doc) = Place([Rect(), Rect()], (25, 0), (40, -20));
+        var held = doc.AllEntities().Single(e => e.Id == d.Anchors[0].Entity);
+        doc.DeleteWithDimensions(() => doc.RemoveEntity(held));
+        Assert.Same(d, Assert.Single(doc.Dimensions));
+        Assert.False(d.Lost);
+        Assert.Equal(80, d.Value, 9);
+    }
+
+    [Fact]
+    public void Undo_brings_the_object_and_its_dimension_back_in_one_step()
+    {
+        var (_, doc) = Place([Rect()], (25, 0), (40, -20));
+        var meshes = new CbMeshStore();
+        var session = new DocumentSession(doc) { Snapshot = d => CbWriter.ToSnapshot(d, meshes), Restore = t => CbReader.FromSnapshot(t, meshes) };
+        session.Execute("Delete", () => session.Document.DeleteWithDimensions(() => session.Document.RemoveEntity(session.Document.AllEntities().Single())));
+        Assert.Empty(session.Document.Dimensions);
+        session.Undo();
+        Assert.Single(session.Document.AllEntities());
+        Assert.Equal(80, Assert.Single(session.Document.Dimensions).Value, 6);
+        Assert.False(session.Document.Dimensions[0].Lost);
+    }
+
+    [Fact]
     public void Without_its_object_it_stays_where_it_was_and_is_marked()
     {
         var (d, doc) = Place([Rect()], (25, 0), (40, -20));

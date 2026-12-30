@@ -133,6 +133,19 @@ public sealed class CadDocument
         foreach (var a in Dimensions.SelectMany(d => d.Anchors)) a.Follow(this, cache);
     }
 
+    /// <summary>
+    /// Deletes objects by <paramref name="delete"/>, and with them the dimensions that lose what they measure (issue 70).
+    /// Those that find the same point on another object hold on to it, and those marked as lost before stay. Not for
+    /// objects that are replaced (converted, trimmed): there the mark shows which dimension has to be placed again.
+    /// </summary>
+    public void DeleteWithDimensions(Action delete)
+    {
+        var lostBefore = Dimensions.Where(d => d.Lost).ToHashSet();
+        delete();
+        UpdateDimensions();
+        Dimensions.RemoveAll(d => d.Lost && !lostBefore.Contains(d));
+    }
+
     /// <summary>Raised after any structural or geometric modification.</summary>
     public event EventHandler? Changed;
 

@@ -309,7 +309,7 @@ public partial class MainWindow
         var tags = SelectedTags().ToList();
         if (!tags.Any(t => t is Layer or Part or MachineOp)) return false;
         var doc = _session.Document;
-        _session.Execute(T("Delete"), () =>
+        _session.Execute(T("Delete"), () => doc.DeleteWithDimensions(() =>
         {
             foreach (var t in tags)
             {
@@ -329,7 +329,7 @@ public partial class MainWindow
                         break;
                 }
             }
-        });
+        }));
         _session.Inspect(null);
         return true;
     }
@@ -432,10 +432,11 @@ public partial class MainWindow
                 Add(layer.Locked ? T("Unlock") : T("Lock"), () => _session.Execute(T("Lock layer"), () => layer.Locked = !layer.Locked));
                 Sep();
                 Add(T("Select All On Layer"), () => _session.Select(layer.Entities));
-                Add(T("Clear"), () => _session.Execute(T("Clear layer"), () => { foreach (var e in layer.Entities.ToList()) doc.RemoveEntity(e); }));
+                Add(T("Clear"), () => _session.Execute(T("Clear layer"), () =>
+                    doc.DeleteWithDimensions(() => { foreach (var e in layer.Entities.ToList()) doc.RemoveEntity(e); })));
                 Add(T("Paste"), () => _ = Paste());
                 Add(T("Rename"), () => _ = RenameSelected());
-                Add(T("Delete"), () => { if (doc.Layers.Count > 1) _session.Execute(T("Delete layer"), () => doc.Layers.Remove(layer)); });
+                Add(T("Delete"), () => { if (doc.Layers.Count > 1) _session.Execute(T("Delete layer"), () => doc.DeleteWithDimensions(() => doc.Layers.Remove(layer))); });
                 break;
 
             case MachiningOptions:
